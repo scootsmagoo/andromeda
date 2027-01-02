@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { facets, flat } from '../ball';
+import { TAU, lerp } from '../../core/math';
+import { Rng } from '../../core/rng';
+import { spend } from '../../core/spare';
+import { patchLit } from '../lit';
+import { DEPTH_GLSL } from '../shaders/common';
+import { Floating, K, Kit, hullMaterial, hullUniforms, livery, oval, type Prof, type Ring } from '../stationkit';
+import type { World } from '../world';
+
+type V3 = THREE.Vector3; type Rgb = [number, number, number];
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+/** Company colours: old red lead, tallow yellow, and grease over both. */
+const RED: Rgb = [0.3, 0.07, 0.045], FAT: Rgb = [0.56, 0.45, 0.22], IRON: Rgb = [0.13, 0.13, 0.135], SOOT: Rgb = [0.045, 0.045, 0.05], STEEL: Rgb = [0.3, 0.29, 0.27], LAMP: Rgb = [1, 0.72, 0.36], STOLEN: Rgb = [0.3, 1, 0.9];
+const box = (k: Kit, x: number, y: number, z: number, sx: number, sy: number, sz: number, b = 0) => k.box(x, y - sy / 2, z, sx, sy, sz, b);
+/** Front is -Z, as with any ship. */
+const gunMount = (k: Kit, x: number, y: number, z: number, s: number) => k.at(x, y, z, () => { k.mat(IRON).lathe([[9, 0], [9, 3], [6.5, 5]] as Prof[], 12); k.mat(RED, K.hull, 0.3); box(k, 0, 8, 1, 9, 6, 13, 1); k.mat(STEEL).rod([0, 9, -4], [0, 10.5, -27], 1.5, 8, 1.1, true); k.mat(FAT).rod([0, 10.4, -25], [0, 11.4, -41], 0.5, 6, 0.4); k.mat(STEEL).toward([0, 11.3, -40], [0, 12, -51], () => k.lathe([[2.9, 0], [0.05, 11]] as Prof[], 6, { flat: true })); }, 0, 0, 0, s);
+const jar = (k: Kit, x: number, y: number, z: number, r: number, h: number, on = 7) => k.at(x, y, z, () => { k.mat(IRON).lathe([[r * 1.12, -h * 0.5], [r * 1.12, -h * 0.4], [r * 0.9, -h * 0.38]] as Prof[], 14); k.glow(STOLEN, on).lathe([[r * 0.8, -h * 0.4], [r * 0.95, -h * 0.2], [r * 0.95, h * 0.22], [r * 0.7, h * 0.4]] as Prof[], 14); k.mat(IRON).lathe([[r * 0.95, h * 0.37], [r * 1.1, h * 0.4], [r * 0.9, h * 0.5], [0, h * 0.55]] as Prof[], 14); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; k.bar([Math.cos(a) * r * 1.05, -h * 0.42, Math.sin(a) * r * 1.05], [Math.cos(a) * r * 1.05, h * 0.42, Math.sin(a) * r * 1.05], r * 0.09); } });
+const drum = (k: Kit, x: number, y: number, z: number, r: number, w: number) => k.at(x, y, z, () => { k.mat(FAT).rod([-w / 2, 0, 0], [w / 2, 0, 0], r * 0.72, 18, r * 0.72, true); k.mat(IRON); for (const s of [-1, 1]) k.rod([s * w * 0.5, 0, 0], [s * w * 0.56, 0, 0], r, 18, r, true); for (let i = 0; i < 9; i++) k.mat(i % 2 ? STEEL : SOOT).rod([-w * 0.44 + i * w * 0.1, 0, 0], [-w * 0.44 + i * w * 0.1 + w * 0.06, 0, 0], r * 0.77, 14, r * 0.77); k.mat(RED, K.hull, 0.6); for (const s of [-1, 1]) box(k, s * w * 0.68, -r * 0.3, 0, w * 0.14, r * 1.9, r * 1.3, 1); });
+
+/** The boats: a small quick one that throws nets, and the harpoon barge, 230 metres of bad intentions. */
+export const netterKit = () => { const k = new Kit(); k.fine = 1; k.mat(RED, K.hull, 0.2).loft([oval(-21, 1.5, 1.2, 0, 3, 12), oval(-14, 5, 3.4, 0, 3, 12), oval(-2, 6.4, 4.6, 0.3, 3.4, 12), oval(13, 5.4, 4, 0.4, 3.4, 12), oval(19, 3.4, 2.8, 0.4, 3, 12)] as Ring[]); k.mat(SOOT, K.glass); box(k, 0, 4.2, -9, 4.4, 2.2, 7, 0.8); for (const s of [-1, 1]) { k.mat(IRON).bar([s * 4, 0, 2], [s * 13, -2.5, 6], 1.2, 3); k.mat(FAT, K.hull, 0.5).rod([s * 13, -2.5, -5], [s * 13, -2.5, 15], 2.4, 10, 2.1, true); k.glow([1, 0.5, 0.2], 9, K.engine).rod([s * 13, -2.5, 15], [s * 13, -2.5, 15.6], 1.9, 10, 1.7, true); k.mat(STEEL).bar([s * 5, -3, -14], [s * 10, -5, -26], 0.7); k.glow([1, 0.25, 0.1], 9); box(k, s * 13, -0.2, -5, 0.6, 0.6, 0.6); } k.mat(FAT).rod([-6, -4.6, -8], [6, -4.6, -8], 2.6, 12, 2.6, true); jar(k, 0, 5.4, 6, 2.2, 7, 9); return k; };
+export const bargeKit = () => {
+  const k = new Kit(), r = new Rng(41); k.mat(RED, K.hull, 0.2).loft([oval(-112, 5, 9, 4, 3.5, 16), oval(-96, 17, 15, 1, 3.8, 16), oval(-55, 25, 19, 0, 4.4, 16), oval(40, 27, 20, 0, 4.6, 16), oval(88, 24, 19, 0, 4.4, 16), oval(104, 18, 15, 1, 4, 16)] as Ring[], { paint: (_i, j) => { k.mat(j % 8 > 1 && j % 8 < 6 ? RED : SOOT, K.hull, 0.2); } });
+  k.mat(FAT, K.hull, 0.4); box(k, 0, 27, 58, 34, 16, 34, 2); box(k, 0, 40, 62, 24, 11, 20, 1.5); k.mat(SOOT, K.windows, 0.3); box(k, 0, 47, 60, 26, 5, 18, 0.5); k.mat(IRON).rod([0, 47, 66], [0, 78, 68], 0.8, 6); k.glow([1, 0.2, 0.1], 14); k.ball(0, 79, 68, 1.4, 8);
+  for (const s of [-1, 1]) { k.mat(IRON).rod([s * 9, 36, 80], [s * 9, 64, 83], 3.6, 12, 3.1); k.glow([1, 0.45, 0.12], 5).rod([s * 9, 63, 83], [s * 9, 64.2, 83], 2.6, 10, 2.5, true); k.glow([1, 0.5, 0.2], 9, K.engine).rod([s * 11, 0, 104], [s * 11, 0, 107], 6.6, 14, 6, true); k.mat(IRON).rod([s * 11, 0, 97], [s * 11, 0, 107], 7.8, 14, 7.4); }
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) jar(k, s * 13, 25, 26 - i * 17, 5.2, 14);
+  drum(k, 0, 24, -52, 9, 24); gunMount(k, 0, 17, -80, 1.25); k.mat(STEEL); for (const s of [-1, 1]) { k.truss([s * 22, 18, -30], [s * 46, 44, -46], 5, 0.9); k.mat(STEEL).rod([s * 46, 44, -46], [s * 46, 20, -46], 0.4, 4); k.mat(IRON); box(k, s * 46, 18, -46, 5, 4, 5); k.glow(LAMP, 9); box(k, s * 26, 21, -66, 1.6, 1.6, 1.6); }
+  for (let i = 0; i < 26; i++) { k.mat(r.next() < 0.5 ? IRON : STEEL); box(k, r.range(-20, 20), 20 + r.range(0, 2), r.range(-34, 40), r.range(2, 6), r.range(2, 5), r.range(2, 9)); } return k;
+};
+/** Where the winches and the guns are on the factory ship, before it is broken: its own axes. */
+export const WINCH = [[-215, 118, -560], [215, 118, -560], [-235, 128, 60], [235, 128, 60]] as const, GUNS = [[0, 205, -770], [-260, -30, -260], [260, -30, -260], [0, 262, 420]] as const;
+export const FACTORY = { half: 1050, x: 235, y: 170 };
+/** The factory ship, in two halves that part amidships: a mouth at the front, a slipway, boilers, chimneys, and jars and jars of other people's light. */
+export function factoryKit(half: 0 | 1): Kit {
+  const k = new Kit(), r = new Rng(91 + half), ring = (z: number, w: number, h: number, y: number) => oval(z, w, h, y, 5, 28); k.fine = 0.55; const rust = (j: number, i: number) => { k.mat(j > 15 && j < 27 ? SOOT : (i + j) % 7 === 0 ? FAT : RED, (i + j) % 3 ? K.windows : K.hull, 0.21 + i * 0.1); };
+  if (half === 0) {
+    k.loft([ring(-900, 150, 105, 10), ring(-820, 205, 140, 5), ring(-600, 228, 160, 0), ring(-300, 235, 168, 0), ring(0, 235, 170, 0)] as Ring[], { caps: [false, true], paint: (i, j) => rust(j, i) });
+    // The mouth: two doors like jaws, and a throat with a fire at the end of it.
+    k.mat(IRON).loft([ring(-900, 150, 105, 10), ring(-880, 128, 86, 10), ring(-640, 120, 80, 10), ring(-560, 92, 60, 10)] as Ring[], { caps: false }); k.glow([1, 0.36, 0.1], 5).at(0, 10, -562, () => { k.sheet([-92, -60, 0], [184, 0, 0], [0, 120, 0], 30); }, Math.PI); for (const s of [1, -1]) { k.mat(RED, K.hull, 0.7); k.loft([oval(-905, 150, 14, 10 + s * 100, 5, 14), oval(-990, 118, 12, 10 + s * 128, 5, 14), oval(-1050, 62, 8, 10 + s * 138, 5, 14)] as Ring[]); for (let i = 0; i < 9; i++) { const x = -112 + i * 28; k.mat(FAT).toward([x, 10 + s * 96, -930 - (4 - Math.abs(i - 4)) * 18], [x * 0.92, 10 + s * 52, -945 - (4 - Math.abs(i - 4)) * 20], () => k.lathe([[8, 0], [0.4, 46]] as Prof[], 7)); } }
+    for (let i = 0; i < 7; i++) { k.glow(LAMP, 8); box(k, -108 + i * 36, 108, -906, 6, 3, 3); }
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { k.mat(STEEL).truss([s * 200, 120, -760 + i * 190], [s * 330, 230 - i * 20, -820 + i * 190], 22, 3); k.mat(STEEL).rod([s * 330, 230 - i * 20, -820 + i * 190], [s * 330, 60, -820 + i * 190], 1.3, 5); k.mat(IRON); box(k, s * 330, 54, -820 + i * 190, 16, 14, 16, 2); }
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) jar(k, s * 92, 196, -470 + i * 58, 20, 52, 6); k.mat(IRON, K.deck); box(k, 0, 168, -270, 300, 10, 520, 2);
+  } else {
+    k.loft([ring(0, 235, 170, 0), ring(320, 235, 172, 0), ring(640, 215, 160, 0), ring(860, 178, 130, 5), ring(930, 150, 105, 10)] as Ring[], { paint: (i, j) => rust(j, i) });
+    k.mat(FAT, K.windows, 0.4); box(k, 0, 200, 470, 250, 74, 330, 6); box(k, 0, 262, 520, 190, 56, 210, 6); k.mat(RED, K.windows, 0.7); box(k, 0, 312, 560, 130, 48, 120, 5); k.mat(SOOT, K.windows, 0.2); box(k, 0, 345, 540, 150, 18, 70, 3); k.mat(STEEL).truss([0, 354, 570], [0, 520, 580], 14, 2); k.glow([1, 0.2, 0.1], 20).ball(0, 524, 580, 5, 8);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const z = 660 + i * 76; k.mat(SOOT, K.hull, 0.3).rod([s * 78, 130, z], [s * 84, 370 - i * 26, z + 16], 27, 18, 22); k.mat(FAT).rod([s * 82, 318 - i * 26, z + 13], [s * 83, 338 - i * 26, z + 14], 25.6, 18, 25); k.glow([1, 0.42, 0.12], 4).rod([s * 84, 366 - i * 26, z + 16], [s * 84, 369 - i * 26, z + 16], 18, 14, 18, true); }
+    for (const [x, y] of [[-88, 50], [88, 50], [0, -48]] as const) { k.mat(IRON).rod([x, y, 900], [x, y, 985], 56, 24, 48); k.glow([1, 0.48, 0.18], 9, K.engine).rod([x, y, 965], [x, y, 972], 42, 20, 40, true); }
+    // A great many jars, in racks, where anybody can see them.
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) jar(k, s * (222 + j * 34), 66 - j * 92, 60 + i * 66, 21, 56, 7); k.mat(IRON, K.deck); box(k, 0, 168, 150, 300, 10, 290, 2);
+  }
+  for (let i = 0; i < 54; i++) { const z = half ? r.range(20, 860) : r.range(-820, -20), s = r.next() < 0.5 ? -1 : 1, up = r.next() < 0.5; k.mat(r.next() < 0.4 ? IRON : r.next() < 0.5 ? STEEL : RED, r.next() < 0.4 ? K.hull : K.metal, 0.4); if (up) box(k, r.range(-130, 130), 178, z, r.range(8, 34), r.range(8, 26), r.range(8, 40), 1); else { const y = r.range(-120, 100); box(k, s * 232, y, z, r.range(8, 22), r.range(8, 40), r.range(12, 60), 1); } }
+  for (let i = 0; i < 14; i++) for (const s of [-1, 1]) { const z = half ? 40 + i * 62 : -40 - i * 60; k.mat(STEEL).rod([s * 236, -110, z], [s * 230, 132, z + 8], 4, 6); } k.mat(IRON); for (const s of [-1, 1]) k.rod([s * 190, 160, half ? 10 : -10], [s * 190, 160, half ? 800 : -800], 9, 8); return k;
+}
+const winchKit = () => { const k = new Kit(); drum(k, 0, 0, 0, 34, 70); k.mat(IRON, K.hull, 0.3); box(k, 0, -34, 0, 96, 22, 74, 3); k.glow([1, 0.3, 0.1], 12); box(k, 0, 40, 0, 5, 5, 5); return k; }, turretKit = () => { const k = new Kit(); k.mat(IRON).lathe([[30, -18], [30, 0], [23, 10], [10, 17], [0, 19]] as Prof[], 16); for (const s of [-1, 1]) k.mat(STEEL).rod([s * 9, 5, -14], [s * 9, 5, -58], 3.6, 9, 3, true); k.glow([1, 0.25, 0.1], 12); box(k, 0, 20, 4, 5, 4, 5); return k; };
+
+/** Everything the hunters have, drawn: one coat of paint for all of it, built a little at a time before it is wanted. */
+export class Yard {
+  private geo = new Map<string, THREE.BufferGeometry>(); private mat: THREE.Material; private u; private todo: (readonly [string, () => Kit])[] = [['netter', netterKit], ['barge', bargeKit], ['winch', winchKit], ['turret', turretKit], ['bow', () => factoryKit(0)], ['stern', () => factoryKit(1)]];
+  constructor(private world: World) { this.u = hullUniforms(world.tex.detail, { ...livery(null), light: LAMP, trim: FAT, patch: 0.75 }, null); this.mat = hullMaterial(world.lit, this.u, 'station'); }
+  /** True once all of it is there. */
+  work() { if (!this.todo.length) return true; return spend(3, () => { const q = this.todo.shift(); if (q) this.geo.set(q[0], q[1]().build()); return !this.todo.length; }); }
+  tick(time: number) { this.u.uTime!.value = time; }
+  put(what: string, at: V3): Floating { const f = new Floating(this.world, at), m = new THREE.Mesh(this.geo.get(what)!, this.mat); m.frustumCulled = what !== 'winch' && what !== 'turret'; f.add(m); this.world.scene.add(f); return f; }
+  mesh(what: string) { return new THREE.Mesh(this.geo.get(what)!, this.mat); }
+  dispose() { for (const g of this.geo.values()) g.dispose(); this.geo.clear(); this.mat.dispose(); }
+}
+
+/** Cables, and nets. `lay` some every frame, then `flush`. */
+export class Cords {
+  private mesh; private A; private B; private C; private n = 0; private time = { value: 0 }; private ref = V(); private hold: Floating;
+  constructor(world: World, readonly cap = 40) {
+    const g = new THREE.InstancedBufferGeometry(), p: number[] = [], I: number[] = [], S = 26, R = 5; for (let j = 0; j <= S; j++) for (let i = 0; i < R; i++) p.push(Math.cos((i / R) * TAU), Math.sin((i / R) * TAU), j / S); for (let j = 0; j < S; j++) for (let i = 0; i < R; i++) { const o = j * R + i, q = j * R + ((i + 1) % R); I.push(o, q, o + R, o + R, q, q + R); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); const mk = (name: string) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, q); return q; }; this.A = mk('aA'); this.B = mk('aB'); this.C = mk('aC');
+    this.mesh = new THREE.Mesh(g, patchLit(new THREE.MeshStandardMaterial({ color: 0x8a7a55, roughness: 0.7, side: THREE.DoubleSide }), world.lit, { key: 'whale-cord', uniforms: { uTime: this.time }, vertPars: `attribute vec4 aA, aB, aC; uniform float uTime; varying float vF, vL, vHot; vec3 cP, cN; void cord() { vec3 d = aB.xyz - aA.xyz; float l = max(length(d), 0.1), f = position.z; vec3 t = d / l, x = normalize(abs(t.y) < 0.9 ? cross(t, vec3(0.0, 1.0, 0.0)) : cross(t, vec3(1.0, 0.0, 0.0))), y = cross(x, t); float hang = sin(f * 3.14159); vec3 c = aA.xyz + d * f - vec3(0.0, 1.0, 0.0) * hang * aB.w + x * sin(f * 21.0 - uTime * 24.0) * hang * aC.x; float w = max(aA.w, 0.0011 * length(c)); cN = x * position.x + y * position.y; cP = c + cN * w; vF = f; vL = l; vHot = aC.y; }`, vertNormal: 'cord(); objectNormal = cN;', vertBegin: 'transformed = cP;', fragPars: 'varying float vF, vL, vHot; uniform float uTime;', color: 'float cw = fract(vF * vL / 9.0); diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 0.2, cw) * smoothstep(1.0, 0.8, cw);',
+      emissive: 'float run = fract(vF * vL / 260.0 - uTime * 1.4), bead = smoothstep(0.9, 1.0, run); totalEmissiveRadiance += vec3(0.95, 0.38, 0.1) * (0.35 + 0.65 * vHot) * 0.8 + vec3(0.2, 1.0, 0.85) * bead * vHot * 5.0;' })); this.mesh.frustumCulled = false; this.hold = new Floating(world, this.ref); this.hold.add(this.mesh); world.scene.add(this.hold);
+  }
+  begin(time: number, cam: V3) { this.ref.copy(cam); this.n = 0; this.time.value = time % 1000; }
+  /** `sag` metres in the middle, `shake` metres it trembles by, `lit` how much light is being drawn along it. */
+  lay(a: V3, b: V3, cam: V3, r: number, sag = 0, shake = 0, lit = 0) { if (this.n >= this.cap) return; const i = this.n++; this.A.setXYZW(i, a.x - cam.x, a.y - cam.y, a.z - cam.z, r); this.B.setXYZW(i, b.x - cam.x, b.y - cam.y, b.z - cam.z, sag); this.C.setXYZW(i, shake, lit, 0, 0); }
+  flush() { this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; this.A.needsUpdate = this.B.needsUpdate = this.C.needsUpdate = true; }
+  dispose() { this.hold.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
+/** A net round something. */
+export class Net {
+  readonly mesh; private u; readonly at = V(); private hold: Floating;
+  constructor(world: World) { this.hold = new Floating(world, this.at); this.u = { uOpen: { value: 0 }, uTime: { value: 0 }, ...world.pipe.depthUniforms }; this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 5), new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 vP; varying float vW; uniform float uTime; void main() { vP = normalize(position); vec3 p = position * (1.0 + 0.05 * sin(position.y * 9.0 + uTime * 7.0) * sin(position.x * 7.0 - uTime * 5.0)); vec4 v = modelViewMatrix * vec4(p, 1.0); vW = -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: `varying vec3 vP; varying float vW; uniform float uOpen, uTime; uniform vec2 uRes; ${DEPTH_GLSL} void main() { if (viewDepth(gl_FragCoord.xy / uRes) < vW) discard; vec3 n = normalize(vP); vec2 q = vec2(atan(n.z, n.x + 1e-5) * 3.8197, asin(clamp(n.y, -1.0, 1.0)) * 6.0); vec2 r = vec2(q.x + q.y, q.x - q.y), g = abs(fract(r) - 0.5), w = fwidth(r) + 0.001; float line = max(smoothstep(0.44 - w.x, 0.48, g.x), smoothstep(0.44 - w.y, 0.48, g.y)) * step(max(w.x, w.y), 0.9), knot = smoothstep(0.35, 0.45, min(g.x, g.y)); float on = step(n.z * 0.5 + 0.5, uOpen * 1.02); vec3 c = vec3(1.0, 0.45, 0.12) * line * (0.7 + 0.4 * sin(uTime * 9.0 + q.y * 3.0)) + vec3(1.0, 0.8, 0.4) * knot * 3.0; gl_FragColor = vec4(c * on, line * 0.7 * on); }` })); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 4; this.hold.add(this.mesh); world.fx.add(this.hold); }
+  show(at: V3, r: number, open: number, time: number) { this.mesh.visible = true; this.at.copy(at); this.mesh.scale.setScalar(r); this.u.uOpen.value = open; this.u.uTime.value = time % 1000; }
+  hide() { this.mesh.visible = false; }
+  dispose() { this.hold.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
+/** Has a look round just before everything is placed for a picture. */
+class Picks extends THREE.Object3D { constructor(private run: () => void) { super(); } override updateMatrixWorld() { this.run(); } }
+/** The Snag: dark ice, tumbled together in the middle of the road, with old nets still on it. */
+export class Snag {
+  readonly rocks: { p: V3; r: number; s: V3; q: THREE.Quaternion }[] = []; /** Behind the biggest of them, on the far side from everybody. */ readonly nook = V(); private group: Floating; private bin: { dispose(): void }[] = [];
+  constructor(world: World, mid: V3, seed: number) {
+    const r = new Rng(seed ^ 0x51a6), n = world.tier === 'least' ? 60 : 110; for (let i = 0; i < n; i++) { const big = i === 0 ? 520 : i < 7 ? r.range(170, 330) : r.range(12, 90) * (1 + r.next()), d = i === 0 ? 0 : 480 + 2600 * r.next() ** 0.8 + big, a = r.range(0, TAU), z = r.range(-0.55, 0.55); const p = V(Math.cos(a) * d, z * d * 0.8, Math.sin(a) * d); if (i && i < 60 && this.rocks.some((o) => o.p.distanceTo(p) < (o.r + big) * 1.25)) continue; this.rocks.push({ p, r: big, s: V(r.range(0.75, 1.1), r.range(0.7, 1), r.range(0.8, 1.15)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(0, 6), r.range(0, 6), r.range(0, 6))) }); }
+    this.nook.set(330, 60, 720).normalize().multiplyScalar(760); this.group = new Floating(world, mid);
+    const v = V(), cuts = Array.from({ length: 26 }, () => ({ n: V(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), d: r.range(0.68, 0.94) })), block = (fine: number) => { const g = facets(1, fine), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).normalize(); let h = 1; for (const c of cuts) { const k = v.dot(c.n); if (k > 0) h = Math.min(h, c.d / Math.max(k, 0.3)); } h *= 1 + 0.02 * Math.sin(v.x * 17 + v.y * 11) * Math.sin(v.z * 19); v.multiplyScalar(h); P.setXYZ(i, v.x, v.y, v.z); } return flat(g); }, lean = world.tier === 'least' || world.tier === 'low';
+    const m = patchLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }), world.lit, { key: 'whale-ice', uniforms: { uDetail: { value: world.tex.detail } }, vertPars: 'varying vec3 vL, vN0; varying float vR;', vertBegin: 'vL = position; vN0 = normal; vR = length(instanceMatrix[0].xyz);', fragPars: 'varying vec3 vL, vN0; varying float vR; uniform sampler2D uDetail; float iH = 0.0, iG = 0.0;', color: '{ vec3 n = abs(normalize(vN0)); vec2 q = n.x > n.y && n.x > n.z ? vL.yz : n.y > n.z ? vL.xz : vL.xy; q *= vR; vec4 a = texture2D(uDetail, q / 420.0), b = texture2D(uDetail, q / 70.0), c = texture2D(uDetail, q / 11.0); float vein = smoothstep(0.035, 0.0, abs(a.r + 0.3 * b.g - 0.62)); diffuseColor.rgb = mix(vec3(0.03, 0.05, 0.075), vec3(0.2, 0.3, 0.38), smoothstep(0.35, 0.75, a.r * 0.6 + b.r * 0.5)) * (0.7 + 0.6 * c.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.72, 0.8), vein * 0.7); iG = vein * (0.5 + 0.5 * b.g); iH = a.r * 30.0 + b.r * 7.0 + c.r * 1.2; }', normal: '{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float det = dot(sx, q1); vec2 dh = vec2(dFdx(iH), dFdy(iH)); vec3 nn = abs(det) * normal - sign(det) * (dh.x * q1 + dh.y * q2); float ln = length(nn); if (ln > 1e-12) normal = nn / ln; }', emissive: 'totalEmissiveRadiance += vec3(0.08, 0.5, 0.6) * iG * 0.35 + vec3(0.01, 0.03, 0.045) * diffuseColor.g * 4.0;' });
+    // The seven great ones, and the rest: those are the same shape with a fifth of the corners from some way off, and always on a slow machine.
+    const M = new THREE.Matrix4(), near = block(12), far = block(5), lots: { I: THREE.InstancedMesh; slim: number }[] = []; this.bin.push(near, far, m);
+    for (const [L, slim] of [[this.rocks.slice(0, 7), lean ? 22e3 : Infinity], [this.rocks.slice(7), lean ? 0 : 16e3]] as const) {
+      const I = new THREE.InstancedMesh(near, m, L.length); L.forEach((o, i) => I.setMatrixAt(i, M.compose(o.p, o.q, o.s.clone().multiplyScalar(o.r)))); I.frustumCulled = false; this.group.add(I); this.bin.push(I); lots.push({ I, slim });
+    }
+    this.group.add(new Picks(() => { const d = world.camPos.distanceTo(mid); for (const { I, slim } of lots) I.geometry = d > slim ? far : near; }));
+    // Old nets, stretched from one to the next and forgotten.
+    const Q: number[] = [], U: number[] = [], X: number[] = []; let c = 0; const big = this.rocks.slice(0, 26); for (let i = 1; i < big.length; i++) { const a = big[i]!, b = big[(i * 7 + 3) % big.length]!; if (a === b || a.p.distanceTo(b.p) > 1700) continue; const d = b.p.clone().sub(a.p), y = V(0, 1, 0).cross(d).cross(d).normalize(), w0 = a.r * 0.7, w1 = b.r * 0.7, l = d.length(); for (let j = 0; j <= 14; j++) for (const s of [0, 1]) { const f = j / 14, w = lerp(w0, w1, f) * (1 - 0.5 * Math.sin(f * Math.PI)); const p = a.p.clone().addScaledVector(d, f).addScaledVector(y, (s - 0.5) * 2 * w).add(V(0, -130 * Math.sin(f * Math.PI), 0)); Q.push(p.x, p.y, p.z); U.push((f * l) / 26, (s * 2 * w) / 26); if (j < 14 && s) X.push(c - 1, c, c + 1, c + 1, c, c + 2); c++; } }
+    const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); ng.setIndex(X); ng.computeVertexNormals(); const nm = patchLit(new THREE.MeshStandardMaterial({ color: 0x6b5f45, roughness: 0.9, side: THREE.DoubleSide }), world.lit, { key: 'whale-oldnet', vertPars: 'varying vec2 vU;', vertBegin: 'vU = uv;', fragPars: 'varying vec2 vU;', color: '{ vec2 r = vec2(vU.x + vU.y, vU.x - vU.y), g = abs(fract(r) - 0.5), w = fwidth(r); float t = 0.5 - 0.05 - min(max(w.x, w.y), 0.3) * 0.4; if (max(g.x, g.y) < t || fract(sin(dot(floor(r * 0.23), vec2(12.98, 78.2))) * 43758.5) < 0.16) discard; }' }); const nets = new THREE.Mesh(ng, nm); this.group.add(nets); this.bin.push(ng, nm); world.scene.add(this.group);
+  }
+  /** Metres to the nearest of them, from a place in its own axes. */
+  gap(l: V3) { const d = l.length(); if (d > 6200) return d - 4300; let g = Infinity; for (const o of this.rocks) g = Math.min(g, o.p.distanceTo(l) - o.r * 0.86); return g; }
+  dispose() { this.group.removeFromParent(); for (const q of this.bin) q.dispose(); }
+}

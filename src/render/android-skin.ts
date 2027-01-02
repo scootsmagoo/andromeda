@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Body } from './android-body';
+import { FIGURE_PARS } from './capital/shopwear';
 import { patchLit } from './lit';
 import { nearDepth } from './sidearms';
 import type { World } from './world';
@@ -9,7 +10,7 @@ export const EYE = new THREE.Vector3(0.0335, 1.63, -0.0695), EYE_R = 0.0205;
 
 const PARS = /* glsl */ `
   varying vec3 vBP; varying vec3 vBN; varying vec2 vAt; varying float vKind;
-  uniform sampler2D uShape, uPaint, uStuff, uDetail; uniform float uFill, uGain, uJet, uDusty, uSpan; uniform vec3 uDust; uniform vec4 uEye; uniform vec2 uLids; uniform vec3 uBounce; uniform vec4 uCoat, uScarf;
+  uniform sampler2D uShape, uPaint, uStuff, uDetail; uniform float uFill, uGain, uJet, uDusty, uSpan; uniform vec3 uDust; uniform vec4 uEye; uniform vec2 uLids; uniform vec3 uBounce; uniform vec4 uCoat, uScarf; ${FIGURE_PARS}
   int gK; float gRough, gMetal, gH, gAo, gLid; vec3 gLight, gTilt;
   // Bends the normal by a height in metres, whatever the surface is doing.
   vec3 raise(vec3 n, float h) {
@@ -42,18 +43,20 @@ const COLOR = /* glsl */ `
       gRough += (grit.r - 0.5) * 0.12 * close + (fine.r - 0.5) * 0.08; gH = grit.a * 0.00006 * close * (1.0 - gMetal);
       gLight = c * stuff.b * 5.0;
       if (stuff.b > 0.02) c *= 0.4;
+      // Painted over by somebody who was paid to: the joints keep their own colour.
+      else if (uHull.a > 0.5) { float l = clamp(dot(c, vec3(0.3, 0.6, 0.1)) * 1.9, 0.12, 1.15), on = gK == 0 ? 1.0 : 0.0; vec3 pc = mix(uHull.rgb, uHullB.rgb, figure(vBP, uHullB.a, uHullB.a > 2.5 && uHullB.a < 3.5 ? 22.0 : 11.0, px)); c = mix(c, pc * l, on); gMetal = mix(gMetal, uHullK.x, on); gRough = mix(gRough, clamp(1.02 - uHullK.y + (grit.r - 0.5) * 0.06, 0.05, 1.0), on); }
     } else if (gK == 1) {
       // Basket weave over rubber.
       vec2 q = m * 1500.0; float f = 1.0 - smoothstep(0.0006, 0.0018, px), over = step(0.0, sin(q.x * 0.5) * sin(q.y * 0.5)), wv = mix(abs(sin(q.x)), abs(sin(q.y)), over);
       c *= 1.0 + (0.7 * wv - 0.4) * f; gH = 0.00016 * wv * f;
     } else if (gK == 4) {
-      float l = dot(c, vec3(0.3, 0.6, 0.1)) / 0.150; c = mix(c, uCoat.rgb * l, uCoat.a * step(0.02, stuff.b));
+      float l = dot(c, vec3(0.3, 0.6, 0.1)) / 0.150; c = mix(c, mix(uCoat.rgb, uCoatB.rgb, figure(vBP, uCoatB.a, uCoatB.a < 1.5 ? 42.0 : uCoatB.a < 3.5 ? 26.0 : 15.0, px)) * l, uCoat.a * step(0.02, stuff.b));
       float tw = sin((m.x + m.y) * 3300.0), f = 1.0 - smoothstep(0.0004, 0.0013, px);
       c *= 1.0 + 0.17 * tw * f + 0.25 * (fine.r - 0.5); gH = 0.00007 * tw * f + 0.00025 * fine.r;
     } else if (gK == 5) {
       c *= 1.0 + 0.3 * (fine.r - 0.5); gH = 0.0002 * grit.r * close;
     } else if (gK == 6) {
-      float l = dot(c, vec3(0.3, 0.6, 0.1)) / 0.215; c = mix(c, uScarf.rgb * l, uScarf.a * step(0.02, stuff.b));
+      float l = dot(c, vec3(0.3, 0.6, 0.1)) / 0.215; c = mix(c, mix(uScarf.rgb, uScarfB.rgb, figure(vBP.yxz * vec3(1.0, 1.0, -1.0), uScarfB.a, 34.0, px)) * l, uScarf.a * step(0.02, stuff.b));
       float f = 1.0 - smoothstep(0.0005, 0.0017, px), kn = sin(m.x * 2100.0) * sin(m.y * 2100.0);
       c *= 1.0 + 0.26 * kn * f + 0.3 * (fine.r - 0.5); gH = 0.00012 * kn * f + 0.0003 * fine.r;
     } else if (gK == 7) {

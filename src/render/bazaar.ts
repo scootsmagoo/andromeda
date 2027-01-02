@@ -414,7 +414,7 @@ export class Bazaar {
     for (const s of [-1, 1]) {
       const x = s * (HX - 0.1);
       k.mat(DARK, K.metal).box(x, 3.72, 0, 0.18, 0.78, 5.3, 0.05);
-      k.at(x + s * 0.1, 4.11, 0, () => k.text(signs, s < 0 ? 'Port market' : 'Mind the ships', 0, 0, 0, s < 0 ? 0.56 : 0.4, L.light, 8, 4.8), (s * Math.PI) / 2);
+      k.at(x + s * 0.1, 4.11, 0, () => s < 0 && k.text(signs, 'Port market', 0, 0, 0, 0.56, L.light, 8, 4.8), (s * Math.PI) / 2);
       lamps.push({ x: x + s * 0.8, y: 3.6, z: 0, c: L.light, p: 9, r: 6 });
       for (const t of [-1, 1]) {
         const px = s * (HX + 0.75), pz = t * 3.6;

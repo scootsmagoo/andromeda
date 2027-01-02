@@ -96,9 +96,22 @@ describe('stopping a ship', () => {
     expect(s.adrift).toBe(true);
     expect(tr.axes).not.toHaveBeenCalled();
   });
-  it('leaves ships in dock alone', () => {
-    const { s, p } = setup({ job: 'parked' });
-    expect(p.heave(s, true)).toBe(false);
+  it('hauls a ship out of its dock before anybody ties up to it', () => {
+    const st = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), slots: [{ pos: new THREE.Vector3(10, 0, 0) }], toLocal: (v: THREE.Vector3, o: THREE.Vector3) => o.copy(v), toWorld: (v: THREE.Vector3, o: THREE.Vector3) => o.copy(v) };
+    const { tr, s, p, run } = setup({ job: 'parked', slot: 0, tow: null, station: st as unknown as Ship['station'], p: new THREE.Vector3(10, 0, 0), v: new THREE.Vector3(), hostile: false });
+    Object.defineProperty(s, 'snug', { get: () => !!s.tow || Prizes.docked(s) });
+    tr.detach.mockImplementation(() => { s.slot = -1; });
     expect(p.hold(s, true)).toBe(false);
+    expect(p.heave(s, true)).toBe(true);
+    expect(s.snug).toBe(true);
+    run(1);
+    // Up before out.
+    expect(s.p.z).toBeLessThan(20);
+    expect(p.hold(s, true)).toBe(false);
+    run(12);
+    expect(s.snug).toBe(false);
+    expect(s.p.z).toBeGreaterThan(370);
+    expect(s.p.y).toBeCloseTo(14, 0);
+    expect(p.hold(s, true)).toBe(true);
   });
 });

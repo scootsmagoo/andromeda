@@ -5,7 +5,7 @@ import type { Life } from './life';
 import { cellsAround, type Cell } from './life-mesh';
 
 /** What a kind of creature is, for whoever wants to know from outside. */
-export type Plan = 'titan' | 'jelly' | 'burrower' | 'herd' | 'hunter' | 'small' | 'shore' | 'crag' | 'flock' | 'soarer' | 'murmur' | 'shoal' | 'leaper' | 'fin' | 'deep' | 'flutter' | 'hopper' | 'firefly';
+export type Plan = 'titan' | 'jelly' | 'burrower' | 'herd' | 'hunter' | 'small' | 'shore' | 'crag' | 'flock' | 'soarer' | 'murmur' | 'shoal' | 'leaper' | 'fin' | 'deep' | 'flutter' | 'hopper' | 'firefly' | 'school' | 'ray' | 'glider' | 'medusa' | 'circler' | 'shy';
 export type Hours = 'day' | 'dusk' | 'night' | 'any';
 export interface Coat { a: Rgb; b: Rgb; belly: Rgb; glow: Rgb }
 
@@ -29,11 +29,16 @@ export function awake(h: Hours, mu: number): number {
   return 1;
 }
 
+/** What became of a creature that was hit. */
+export interface Wound { name: string; /** Metres through the middle. */ size: number; /** This is what finished it. */ down: boolean }
+/** One solid creature, in planet axes: a middle, which way it lies, half its length and its thickness. `hurt` takes the damage, the way it was going and where. */
+export type BodyCall = (p: THREE.Vector3, along: THREE.Vector3 | null, half: number, r: number, hurt: (damage: number, dir: THREE.Vector3, at: THREE.Vector3) => Wound | null, /** The same thing every time, for the same one. */ who: object) => void;
+
 /** What all species share: a name for the scanner and cells that fill and empty around the player. */
 export abstract class Species {
   cells: Cell[] = [];
   protected live = new Set<string>();
-  private center = new THREE.Vector3();
+  private center = new THREE.Vector3(); /** Every cell round here has been seen to. */ private full = false;
   abstract readonly size: number;
   abstract readonly range: number;
   name = '';
@@ -42,9 +47,11 @@ export abstract class Species {
   /** 0 to 1: how much noise they make about being alive. */
   voice = 0.3;
   constructor(protected life: Life, readonly plan: Plan, readonly note: string, readonly hours: Hours, protected salt: number) {}
+  /** How soon a mesh is wanted, for `Life.grow`: not at all until one of them is within `m` metres. Most of a world is never met. */
+  protected within(m: number, rank: number) { return this.closest < m ? rank : Infinity; }
   roam(f: THREE.Vector3) {
     if (this.center.distanceToSquared(f) > (this.size * 0.25) ** 2) {
-      this.center.copy(f);
+      this.center.copy(f); this.full = false;
       this.cells = cellsAround(vq.copy(f).normalize(), this.life.R, this.size, this.range, hash32(this.life.body.def.seed, this.salt));
       const keep = new Set(this.cells.map((c) => c.key));
       for (const k of this.live) if (!keep.has(k)) {
@@ -52,6 +59,7 @@ export abstract class Species {
         this.drop(k);
       }
     }
+    if (this.full) return;
     // Fill the nearest empty cells while there are terrain lookups to spend.
     for (const c of this.cells) {
       if (this.live.has(c.key)) continue;
@@ -60,12 +68,15 @@ export abstract class Species {
       this.spawn(c, new Rng(c.seed));
       return;
     }
+    this.full = true;
   }
   protected abstract spawn(c: Cell, rng: Rng): void;
   protected abstract drop(key: string): void;
   abstract update(dt: number, time: number, f: THREE.Vector3): void;
   /** Calls back with each visible creature's position in planet axes. */
   abstract each(cb: (p: THREE.Vector3) => void): void;
+  /** Calls back with everybody who can be hit. The very small and the very wispy cannot. */
+  bodies(_cb: BodyCall, _fine?: boolean): void {}
 }
 
 /** A patch of flat map around a group: x east, z north, metres from `o`. */

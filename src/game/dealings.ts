@@ -1,16 +1,29 @@
+import { freshField, type FieldSave } from './field-save';
+import { freshCheats, type CheatState } from './cheats';
+import { bareSuit, type Suit } from '../universe/bench';
+import { freshStable, type Stable } from '../universe/beasts';
+import type { Mined } from '../universe/lodes';
 import type { Colony } from '../universe/colony';
 import type { Errand } from '../universe/favours';
+import type { KinSave } from '../universe/enclave-life';
 import type { Contact, Traffic } from '../render/traffic';
+import type { RoverSave } from '../universe/rover';
 import { Rng } from '../core/rng';
-import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId, type ModelId, type PrizeId, type ShipId, type ShotKind } from '../universe/arms';
+import { FITS, WEAPONS, fitScale, modelOf, resale, tooBig, type FitId, type ModelId, type PrizeId, type ShipId, type ShotKind } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
 import { generateSystem } from '../universe/system';
+import type { Host } from './legion';
+import { DEATHSTAR, type Posse } from '../universe/deathstar';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
-import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
+import { battleAt, freshWar, type WarSave } from '../universe/war';
+import { bountiesAt, type Bounty, type Front } from '../universe/trouble';
+import type { Losses } from '../universe/lost';
 import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
+import type { LawSave } from './law';
+import { shipLoad } from './steads/load';
 
 /** What is bolted to one ship. */
 export interface Fitout {
@@ -20,9 +33,11 @@ export interface Fitout {
   /** What is left of the hull, 0 to 1, and of the missiles. */
   hull: number; missiles: number;
 }
-export const freshFit = (): Fitout => ({ weapons: ['pulse'], weapon: 'pulse', fits: { shield: 0, armour: 0, engine: 0, reactor: 0, rack: 0 }, hull: 1, missiles: 2 });
+/** Missiles a ship can carry: one for each gun and six for luck, and four more for every rack added. */
+export const rackOf = (guns: number, rack: number) => 6 + guns + 4 * rack;
+export const freshFit = (): Fitout => ({ weapons: ['pulse'], weapon: 'pulse', fits: { shield: 0, armour: 0, engine: 0, reactor: 0, rack: 0 }, hull: 1, missiles: 8 });
 /** The command ship, once there is one. */
-export interface Flag { name: string; hull: number; shield: number; morale: MoraleSave | null }
+export interface Flag { name: string; hull: number; shield: number; morale: MoraleSave | null; /** She has a small moon bolted to the bottom of her: see universe/deathstar.ts. */ moon?: boolean }
 /** What a fitted ship can do. */
 export interface Stats { hull: number; shield: number; energy: number; missiles: number; speed: number; turn: number; guns: number; /** Bigger ships carry bigger guns. */ punch: number }
 
@@ -50,6 +65,12 @@ export interface Purse {
   /** Keepers of counters met: how often, and what was spent there last. */
   met: Record<string, { n: number; bought: number }>;
   flag: Flag | null;
+  /** What is no longer on any map because of the player: see universe/lost.ts. Older games have none. */
+  lost?: Losses;
+  /** Who is following the death star about, if it has given anybody cause. */
+  posse?: Posse | null;
+  /** What the legions have been told to do, and what they have taken. */
+  legion?: Host;
   bounties: Bounty[];
   /** Ships beaten, bounties paid, battles won, machines stopped, ships taken. */
   score: { kills: number; bounties: number; battles: number; engines: number; prizes: number };
@@ -63,12 +84,30 @@ export interface Purse {
   colonies: Colony[];
   /** Life in cities: favours under way and done, back doors that have been pointed out, and what the player has on. */
   town: { open: Errand[]; done: string[]; dens: string[]; scarf: Tint | null; coat: Tint | null };
+  /** What the peoples of the cities think of the player, and what has gone on with them: see universe/enclave-life.ts. Older games have none. */
+  kin?: KinSave;
+  /** Small things picked up on foot, by id: see universe/items.ts. */
+  pack: Record<string, number>;
+  /** Ore taken lately, so that it stays taken: see lodes.ts. And what has been done to the suit: see bench.ts. */
+  mined: Mined; suit: Suit;
+  /** Everything with legs that has agreed to come along: see universe/beasts.ts. */
+  beasts: Stable;
+  /** What has been done at places out in the open: see field.ts. */
+  field: FieldSave;
+  /** The rover, and where it was left: see universe/rover.ts. Older games have none until it is asked for. */
+  rover?: RoverSave;
+  /** Warrants out for the player, by town, and what an evidence locker has of theirs. Older games have none. */
+  law?: LawSave;
+  /** Who has won what, and what the player had to do with it: see universe/war.ts. Older games are at peace until loaded. */
+  war?: WarSave;
+  /** What has been typed into the console and left on. */
+  cheats: CheatState;
 }
 export type Tint = readonly [number, number, number];
 /** `past` counts how much of their story they have told, last at `spoke`. `party` walks with the player on foot. */
 export interface Hand { id: string; since: number; past: number; spoke: number; party: boolean }
-export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
-  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], town: { open: [], done: [], dens: [], scarf: null, coat: null } });
+export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: FACTIONS.map(() => 0), group: null, quiet: 0, delivered: 0,
+  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], pack: {}, mined: {}, suit: bareSuit(), beasts: freshStable(), field: freshField(), town: { open: [], done: [], dens: [], scarf: null, coat: null }, cheats: freshCheats(), war: freshWar() });
 export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;
 
@@ -112,9 +151,10 @@ export class Dealings {
 
   // ---- Crew
 
+  get cheats() { return (this.p.cheats ??= freshCheats()); }
   /** Those with a bunk on the ship being flown. The rest follow on the next freighter. */
   get aboardship(): Hand[] { return this.p.hands.slice(0, bunks(this.p.ship)); }
-  has(trade: Trade) { return this.aboardship.some((h) => HAND[h.id]?.trade === trade); }
+  has(trade: Trade) { return (this.cheats.crew ? this.p.hands : this.aboardship).some((h) => HAND[h.id]?.trade === trade); }
 
   // ---- Hold
 
@@ -125,7 +165,7 @@ export class Dealings {
     let n = 0;
     for (const id in this.p.cargo) n += this.p.cargo[id]!.n;
     for (const j of this.p.jobs) n += j.units;
-    return n;
+    return n + shipLoad(this.save.life);
   }
   /** The locker is extra space, but only for things you would rather not discuss. */
   get free() {
@@ -159,9 +199,9 @@ export class Dealings {
   canJoin(id: number, port = this.port): string | null {
     const g = GROUPS[id]!;
     if (this.p.group?.id === id) return 'You are a member';
-    if (!port) return 'Sign up at a port';
-    if (g.faction >= 0 && port.faction !== g.faction) return `Sign up at any ${FACTIONS[g.faction]!.short} port`;
-    if (g.faction < 0) return this.p.quiet > 0 ? null : 'Finish one quiet job first';
+    if (!port) return 'You can only join at a port';
+    if (g.faction >= 0 && port.faction !== g.faction) return `You can only join at a ${FACTIONS[g.faction]!.short} port`;
+    if (g.faction < 0) return this.p.quiet > 0 ? null : 'Deliver one smuggling contract first';
     return this.p.standing[g.faction]! >= 3 ? null : `Do some trade with ${g.faction === 2 ? 'Rustwake' : FACTIONS[g.faction]!.name.replace(/^The /, 'the ')} first`;
   }
   join(id: number) {
@@ -257,7 +297,7 @@ export class Dealings {
     if (cost === null || cost > this.p.credits || !this.port) return;
     this.p.credits -= cost;
     this.p[what]++;
-    this.say(what === 'hold' ? `The hold now takes ${this.room} units` : `Hidden locker: ${this.secret} units`, what === 'hold' ? '' : 'Patrols will not find it.');
+    this.say(what === 'hold' ? `The hold now takes ${this.room} units` : `Hidden locker: ${this.secret} units`, what === 'hold' ? '' : 'Patrols cannot find what is in it.');
     this.changed();
   }
 
@@ -268,7 +308,7 @@ export class Dealings {
   get stats(): Stats {
     const m = this.model, f = this.fitout.fits, tough = this.has('engineer') ? 1.2 : 1, quick = this.has('pilot') ? 1.1 : 1;
     return {
-      hull: Math.round(m.hull * (1 + 0.3 * f.armour) * tough), shield: Math.round(m.shield * (1 + 0.35 * f.shield) * tough), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: 2 + 4 * f.rack,
+      hull: Math.round(m.hull * (1 + 0.3 * f.armour) * tough), shield: Math.round(m.shield * (1 + 0.35 * f.shield) * tough), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: rackOf(m.guns, f.rack),
       speed: m.speed * (1 + 0.12 * f.engine) * quick, turn: m.turn * (1 + 0.12 * f.engine) * quick, guns: m.guns, punch: Math.sqrt(Math.max(1, m.length / 17)) * (this.has('gunner') ? 1.25 : 1),
     };
   }
@@ -290,7 +330,7 @@ export class Dealings {
     if (id === 'sovereign') {
       if (this.p.flag || !this.port || !this.spend(m.cost)) return;
       this.p.flag = { name: name.trim().slice(0, 18) || m.name, hull: 1, shield: 1, morale: null };
-      this.say(`The ${this.p.flag.name} is yours`, 'She is standing off nearby, with eleven hundred people wondering what you are like.');
+      this.say(`The ${this.p.flag.name} is yours`, 'It is waiting nearby. Press N and pick it to go aboard.');
       this.changed();
       this.onFlag();
       return;
@@ -301,10 +341,35 @@ export class Dealings {
     if (this.used <= this.roomOn(id)) this.fly(id);
     this.changed();
   }
+  /** What the yard wants for a death star. A command ship is taken in part exchange: they build the rest onto it. */
+  get moonCost() { return DEATHSTAR.cost - (this.p.flag ? modelOf('sovereign').cost : 0); }
+  buyMoon(name = '') {
+    if (this.p.flag?.moon || !this.port || !this.spend(this.moonCost)) return;
+    this.giveMoon(name);
+    this.say(`The ${this.p.flag!.name} is yours`, 'It is waiting nearby with its escort. Press N and pick it to go aboard.');
+    this.changed();
+    this.onFlag();
+  }
+  /** Hers, however it was paid for. */
+  giveMoon(name = '') {
+    const f = this.p.flag, called = name.trim().slice(0, 18);
+    this.p.flag = { name: called || (f && f.name !== modelOf('sovereign').name ? f.name : DEATHSTAR.name), hull: 1, shield: 1, morale: f?.morale ?? null, moon: true };
+  }
+  /** Drops whatever was bound for somewhere that no longer exists. How many contracts and colonies that was. */
+  bereave(star: string, keys: (key: string) => boolean, planets: (id: number) => boolean) {
+    const L = this.p.legion;
+    if (L) { L.realm = L.realm.filter((h) => h.star !== star || !keys(h.key)); L.jobs = L.jobs.filter((j) => j.star !== star || !keys(j.key)); }
+    const P = this.p, jobs = P.jobs.length, homes = P.colonies.length;
+    P.jobs = P.jobs.filter((j) => j.to.star !== star || !keys(j.to.key));
+    P.colonies = P.colonies.filter((c) => c.star !== star || !planets(c.planet));
+    this.far = null;
+    this.changed();
+    return { jobs: jobs - P.jobs.length, homes: homes - P.colonies.length };
+  }
   whyNotFly(id: ShipId): string | null {
-    if (!this.yard) return 'Change ships at a port';
-    if (tooBig(id) && (this.port?.kind === 'city' || this.port?.kind === 'world')) return 'Too big to land. Pick her up at a station';
-    return this.used > this.roomOn(id) ? 'Your cargo does not fit in it' : null;
+    if (!this.yard) return 'You can only change ships at a port with a shipyard';
+    if (tooBig(id) && (this.port?.kind === 'city' || this.port?.kind === 'world')) return 'This ship is too big to land. Pick it up at a station';
+    return this.used > this.roomOn(id) ? 'Your cargo does not fit in this ship' : null;
   }
   fly(id: ShipId) {
     if (!this.p.ships[id] || this.p.ship === id || this.whyNotFly(id)) return;
@@ -313,26 +378,34 @@ export class Dealings {
     this.onShip(true);
     this.changed();
   }
-  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold. */
-  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { flown: boolean; kept: number } {
-    this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 0 };
-    this.p.score.prizes++;
-    const flown = this.used <= this.roomOn(cls);
-    if (flown) this.p.ship = cls;
-    let kept = 0;
-    if (flown) for (const g of goods) kept += this.stow(g.good, g.n);
-    if (flown) this.onShip(true);
+  /** One of the armada's, for as long as it is wanted. It comes as it is and goes on the list with the rest. */
+  draw(id: ShipId) {
+    this.p.ships[id] ??= freshFit();
+    this.p.ship = id;
+    this.service();
+    this.onShip(true);
     this.changed();
-    return { flown, kept };
+  }
+  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold; what the player had comes along whether it fits or not. */
+  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { cramped: boolean; kept: number } {
+    this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 2 };
+    this.p.score.prizes++;
+    const cramped = this.used > this.roomOn(cls);
+    this.p.ship = cls;
+    let kept = 0;
+    for (const g of goods) kept += this.stow(g.good, g.n);
+    this.onShip(true);
+    this.changed();
+    return { cramped, kept };
   }
   whyNotSell(id: ShipId): string | null {
-    return !this.yard ? 'Ships are sold at a port' : this.p.ship === id ? 'You came in it' : id === 'wayfarer' ? 'She was your first' : null;
+    return !this.yard ? 'You can only sell ships at a port with a shipyard' : this.p.ship === id ? 'You are flying it. Switch ships first' : id === 'wayfarer' ? 'Your first ship cannot be sold' : null;
   }
   sellShip(id: ShipId) {
     if (!this.p.ships[id] || this.whyNotSell(id)) return;
     const pay = resale(id);
     delete this.p.ships[id];
-    this.say(`Sold the ${modelOf(id).name.toLowerCase()} for ${cr(pay)}`, readPrize(id) ? 'Nobody asked where it came from. One of them winked.' : 'They promise to look after her.');
+    this.say(`Sold the ${modelOf(id).name.toLowerCase()} for ${cr(pay)}`, '');
     this.earn(pay);
   }
   /** Finds room for goods nobody paid for. Returns how many fitted. */
@@ -382,7 +455,7 @@ export class Dealings {
   /** Comes to rest aboard the command ship. */
   come() {
     this.aboard = true;
-    if (this.fitout.hull < 0.99) this.say('The deck crew has patched the ship', 'They have opinions about how you fly.');
+    if (this.fitout.hull < 0.99) this.say('Hull repaired', 'Free on your command ship.');
     this.service();
     this.onShip(false);
   }
@@ -396,7 +469,7 @@ export class Dealings {
   /** Battles here and in the systems around. */
   fronts(): { front: Front; star: Neighbour['star']; ly: number }[] {
     if (!this.home) return [];
-    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = frontAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
+    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = battleAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
   }
   /** The battle already settled here. */
   over = '';
@@ -415,7 +488,7 @@ export class Dealings {
     this.p.bounties = this.p.bounties.filter((q) => q.id !== b.id);
     this.p.score.bounties++;
     this.regard(b.faction, 2 + b.level * 1.5);
-    this.say(`${b.who} is done`, `${cr(b.pay)} paid by ${FACTIONS[b.faction]!.name.replace(/^The /, 'the ')}.`);
+    this.say(`Bounty collected: ${b.who}`, `${cr(b.pay)} paid by ${FACTIONS[b.faction]!.name.replace(/^The /, 'the ')}.`);
     this.earn(b.pay);
   }
   /** Whatever was drifting in the wreck, if there is room for it. */
@@ -449,9 +522,9 @@ export class Dealings {
     return Math.round(j.pay * (1 + k));
   }
   whyNot(j: Job): string | null {
-    if (this.p.jobs.length >= MAX_JOBS) return 'You have enough on';
-    if (j.units > this.freeFor({ kind: j.hot ? 'hot' : '' })) return 'No room';
-    if ((this.p.standing[j.faction] ?? 0) <= -40 && !j.hot) return 'They do not trust you';
+    if (this.p.jobs.length >= MAX_JOBS) return `You can only carry ${MAX_JOBS} contracts at once`;
+    if (j.units > this.freeFor({ kind: j.hot ? 'hot' : '' })) return 'Not enough room in your hold';
+    if ((this.p.standing[j.faction] ?? 0) <= -40 && !j.hot) return 'Your standing with them is too low';
     return null;
   }
   take(j: Job) {
@@ -472,7 +545,7 @@ export class Dealings {
     this.port = port;
     this.aboard = false;
     if (!port) return;
-    if (this.fitout.hull < 0.99) this.say('The dock crew has patched the hull', 'No charge. They enjoyed it.');
+    if (this.fitout.hull < 0.99) this.say('Hull repaired', 'Free at any port.');
     this.service();
     this.onShip(false);
     this.dockside(port);
@@ -484,11 +557,11 @@ export class Dealings {
       if (j.hot) this.p.quiet++;
       this.regard(j.faction, j.hot ? 0.5 : 3);
       this.regard(port.faction, j.hot ? 0 : 1.5);
-      this.say(`Delivered: ${j.what}`, late ? `Late, so ${cr(pay)}.` : `${cr(pay)} paid.`);
+      this.say(`Delivered: ${j.what}`, late ? `${cr(pay)} paid, reduced for being late.` : `${cr(pay)} paid.`);
       const g = this.p.group;
       if (g) {
         const was = rankOf(g.done++), now = rankOf(g.done);
-        if (now > was) this.say(`${GROUPS[g.id]!.name}: you are now ${now === 2 ? 'an' : 'a'} ${RANKS[now]}`, 'Your member benefit just got better.');
+        if (now > was) this.say(`${GROUPS[g.id]!.name}: you are now ${now === 2 ? 'an' : 'a'} ${RANKS[now]}`, 'Your member benefit is now bigger.');
       }
     }
     this.changed();
@@ -502,7 +575,7 @@ export class Dealings {
     const n = this.exposed(port.faction);
     if (!n) return;
     if (this.rng.chance(this.perk(5) ? 0.12 : 0.25)) this.caught(port.faction, 'Dock inspectors');
-    else this.say('Nobody looked in the hold', 'This time.');
+    else this.say('No inspection at this port', 'Your illegal cargo was not found.');
   }
   private caught(faction: number, who: string) {
     let worth = 0, units = 0, spare = this.secret;
@@ -538,7 +611,7 @@ export class Dealings {
     if (!n) return false;
     for (const g of GOODS) if (g.kind === 'hot') delete this.p.cargo[g.id];
     for (const j of this.p.jobs.filter((q) => q.hot)) this.p.jobs = this.p.jobs.filter((q) => q !== j);
-    this.say(`${n} units went out of the airlock`, 'Officially, there was never anything there.');
+    this.say(`Threw ${n} units of illegal cargo overboard`, '');
     this.changed();
     return true;
   }
@@ -562,7 +635,7 @@ export class Dealings {
       const by = s.traffic?.intercept();
       if (!by) return;
       this.stop = { by, left: 13, near: false, age: 0 };
-      this.say(`${by.name} wants a look in your hold`, hot ? 'Hold still and be searched, or run: J, or put 8 km behind you. X throws it overboard.' : 'Nothing to hide. Fly steady for a moment.', hot);
+      this.say(`${by.name} wants to search your ship`, hot ? 'You carry illegal cargo. Press J to run, or X to throw it overboard.' : 'You carry nothing illegal. Wait for it to finish.', hot);
       return;
     }
     const q = this.stop, d = s.pos.distanceTo(q.by.pos);
@@ -572,7 +645,7 @@ export class Dealings {
     if (s.pulsing || (q.near && d > 8000)) {
       s.traffic?.standDown();
       if (hot) this.regard(s.settled, -1.5);
-      this.stand(hot ? 'You lost them' : '');
+      this.stand(hot ? 'You escaped the search' : '');
       return;
     }
     if (q.age > 75 || !s.traffic?.contacts.includes(q.by)) {
@@ -588,7 +661,7 @@ export class Dealings {
     if (hot) this.caught(s.settled, q.by.name);
     else {
       this.regard(s.settled, 0.6);
-      this.say(`${q.by.name}: all in order`, FACTIONS[s.settled]!.style === 'patched' ? 'You could use more junk in there, though.' : 'Thank you for your patience. Safe travels.');
+      this.say('Search over: nothing illegal found', 'You are free to go.');
       this.changed();
     }
   }

@@ -38,21 +38,22 @@ describe('ships that used to be somebody else’s', () => {
   const id = prizeId('courier', 0, 1, 'a1'), big = prizeId('hauler', 2, 0, 'b2');
   it('become the ship being flown, scars, cargo and all', () => {
     const { d, swaps } = make();
-    expect(d.seize(id, 0.4, [{ good: 'tea', n: 5 }, { good: 'ore', n: 400 }])).toEqual({ flown: true, kept: d.room });
+    expect(d.seize(id, 0.4, [{ good: 'tea', n: 5 }, { good: 'ore', n: 400 }])).toEqual({ cramped: false, kept: d.room });
     expect(d.p.ship).toBe(id);
     expect(d.fitout.hull).toBeCloseTo(0.4);
     expect(d.used).toBe(d.room);
     expect(swaps).toEqual([true]);
     expect(d.p.score.prizes).toBe(1);
   });
-  it('are sent home if what the player carries will not fit', () => {
+  it('are flown whether or not what the player carries fits', () => {
     const { d } = make();
     d.p.hold = 1;
     d.stow('ore', d.room);
     const small = prizeId('shuttle', 0, 0, 's');
-    expect(d.seize(small, 1, []).flown).toBe(false);
-    expect(d.p.ship).toBe('wayfarer');
-    expect(d.p.ships[small]).toBeDefined();
+    const had = d.used;
+    expect(d.seize(small, 1, [{ good: 'tea', n: 3 }])).toEqual({ cramped: true, kept: 0 });
+    expect(d.p.ship).toBe(small);
+    expect(d.used).toBe(had);
   });
   it('sell once, at a port, and never from under the player', () => {
     const { d } = make(), was = d.p.credits;

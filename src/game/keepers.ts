@@ -118,6 +118,7 @@ const HOUSE: readonly { chat: string[]; bye: string[] }[] = [
   { chat: ['This stall used to be an airlock. If I shout, hold on to something.', 'In Rustwake we do not say stolen. We say pre-found.', 'Lean on anything except that pillar. That pillar is leaning on us.'], bye: ['May your bits stay on.', 'If anything drops off, we saw it first.'] },
   { chat: ['We are eleven minds at this counter. Ten of us agree about you.', 'I had a body with wings once. Terrible for retail.', 'The hum you hear is the station thinking. It thinks about you, a little, when you pass.'], bye: ['Go in tune, cousin.', 'We will hold your note until you return.'] },
   { chat: ['The counter is still growing. By spring I will need a taller stool.', 'We prune the station on Thursdays. Do not leave anything lying about on a Thursday.', 'That moss is a colleague. Say hello to the moss.'], bye: ['Grow well.', 'Take the long way. It has more leaves on it.'] },
+  { chat: ['This portrait of the Paramount is compulsory. The second one is a gift. The third one follows you.', 'Prices are set by the Ministry. The Ministry has never been to a shop.', 'We used to sell round bread. It is all very square now. It does not roll away, I will give it that.'], bye: ['Chins up!', 'Walk in a straight line, please. They count.'] },
 ];
 /** Aboard the player's own ship they are crew, and it shows. */
 const ABOARD = { chat: ['Best ship I ever served on, Captain. Also the only one with a noodle bar.', 'The children come down after school to watch the fighters. I let them hold the clipboard.', 'She is a mile long, Captain. I have walked it. My feet send their regards.'], bye: ['Aye, Captain.', 'We will keep her warm for you, Captain.'] };
@@ -169,6 +170,7 @@ const PLACES: readonly Ask[][] = [
   [{ q: 'Is this station safe?', a: 'It has never fallen apart twice in the same place. That is called learning.' }, { q: 'Where did you get all this?', a: 'Around. "Around" is a big place, and most of it was not nailed down.' }],
   [{ q: 'What is it like, being the Choir?', a: 'Like being a person in a warm room full of people who all know the words. You would like it. There is no rush.' }, { q: 'Do machines dream here?', a: 'In rounds. I come in on the second verse.' }],
   [{ q: 'Is the station really alive?', a: 'She prefers "in season". Compliment the ceiling. Go on. See? It got brighter.' }, { q: 'What do you grow here?', a: 'Tomatoes, corridors and old. In that order.' }],
+  [{ q: 'What is it like living here?', a: 'Perfect. Ask me again when that camera has turned round.' }, { q: 'What did the Paramount do before all this?', a: 'He sold blinds. Vertical ones. He was very persuasive about the horizontal ones.' }],
 ];
 const CREW: readonly Ask[] = [{ q: 'How is the crew?', a: 'Fed, rested and arguing about football. That is as good as it gets, Captain.' }, { q: 'Anything I should know?', a: 'Somebody has been feeding the cats in the hangar. It is me, Captain. I am telling you before Accounts does.' }];
 

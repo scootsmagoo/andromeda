@@ -67,6 +67,9 @@ export class BuildPool {
     return this.queue.length + this.running.size;
   }
 
+  /** Whether any of the ground still to come would be plainly missed: its pieces are due for splitting at about 3. */
+  get urgent() { const l = (j: Job) => !j.cancelled && j.req.kind === 'chunk' && j.priority < 1; return this.queue.some(l) || [...this.running.values()].some(l); }
+
   /** Call once a frame, after all requests are in. */
   pump() {
     if (this.queue.length > 1) {

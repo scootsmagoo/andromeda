@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU, clamp, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
 import type { Life } from './life';
-import { Patch, Species, awake, vp, vq, vx, vy, vz, type Coat, type Hours, type Swarm } from './life-core';
+import { Patch, Species, awake, vp, vq, vx, vy, vz, type BodyCall, type Coat, type Hours, type Swarm } from './life-core';
 import { blade, egg, smin, table, tangents, type Cell, type SdfJob } from './life-mesh';
 import { FX_DEPTH, SKIN_BEGIN } from './life-skin';
 import { LIT_PARS } from './shaders/common';
@@ -11,7 +11,7 @@ import { LIT_PARS } from './shaders/common';
 
 export interface SwimShape { kind: 'fish' | 'shark' | 'whale'; deep: number; fin: number; pec: number; tail: number; snout: number; lumps: number }
 
-function swimmerJob(s: SwimShape, q: number, fat = 0): SdfJob {
+export function swimmerJob(s: SwimShape, q: number, fat = 0): SdfJob {
   const whale = s.kind === 'whale', fish = s.kind === 'fish';
   const w = whale ? 0.1 : fish ? 0.062 : 0.08, h = whale ? 0.095 : (fish ? 0.125 : 0.088) * s.deep;
   const prof = [[-0.5, 0.1], [-0.4, 0.2], [-0.18, 0.62], [0.08, 0.98], [0.24, 1], [0.38, 0.8], [0.47, s.snout], [0.5, 0.12]] as const;
@@ -31,7 +31,7 @@ function swimmerJob(s: SwimShape, q: number, fat = 0): SdfJob {
   };
 }
 
-const SWIM_VERT = /* glsl */ `
+export const SWIM_VERT = /* glsl */ `
   attribute vec4 aPose; uniform vec4 uSwim; varying vec3 vOP, vON; varying vec4 vX;
   // aPose: beat, arch of the back, roll, own number. uSwim: sideways, up and down, reach.
   void rig(inout vec3 p, inout vec3 n) {
@@ -39,7 +39,7 @@ const SWIM_VERT = /* glsl */ `
     float k = clamp(0.42 - p.z, 0.0, 1.1), a = sin(aPose.x * 6.28318 + p.z * 5.0) * k * k * uSwim.z, b = cos(aPose.x * 6.28318 + p.z * 5.0) * k * k * 5.0 * uSwim.z;
     p.x += a * uSwim.x; p.y += a * uSwim.y - aPose.y * p.z * p.z; n = normalize(n - vec3(0.0, 0.0, b * uSwim.x * n.x + (b * uSwim.y - 2.0 * aPose.y * p.z) * n.y));
   }`;
-const SWIM_COLOR = /* glsl */ `
+export const SWIM_COLOR = /* glsl */ `
   {
     ${SKIN_BEGIN}
     float y = vOP.y / uMark.x, band = uMark.y > 1.5 ? smoothstep(0.1, 0.4, sin(vOP.z * 38.0 + sk3.r * 4.0)) : uMark.y > 0.5 ? smoothstep(0.5, 0.62, sk3.r * 0.8 + sk1.r * 0.25) : 0.0;
@@ -55,15 +55,17 @@ const SWIM_COLOR = /* glsl */ `
     // deeper than it is keeps swimmers from wearing the beach.
     vec3 q0 = -vViewPosition, q1 = q0 - uPC; float d = uPR - length(q1), slant = max(0.12, dot(normalize(q0), -normalize(q1)));
     #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
-      gl_FragDepth = log2(1.0 + (vFragDepth - 1.0) * (1.0 + uPush * smoothstep(0.0, 0.2, d) / (slant * length(q0)))) * logDepthBufFC * 0.5;
+      gl_FragDepth = log2(1.0 + (vFragDepth - 1.0) * (1.0 + uPush * (1.0 - uSea.w) * smoothstep(0.0, 0.2, d) / (slant * length(q0)))) * logDepthBufFC * 0.5;
+    #elif defined(USE_REVERSED_DEPTH_BUFFER)
+      gl_FragDepth = gl_FragCoord.z / (1.0 + uPush * (1.0 - uSea.w) * smoothstep(0.0, 0.2, d) / (slant * length(q0)));
     #endif
   }`;
 
 export interface PodSpec { plan: 'leaper' | 'fin' | 'deep'; shape: SwimShape; size: number; group: [number, number]; often: number; hours: Hours; coat: Coat; pattern: number; voice: number }
-interface Pod extends Patch { a: number; b: number; w: number; ph: number; need: number; list: { lag: number; side: number; s: number; ph: number; wet: boolean; p: THREE.Vector3; y: number }[]; d: number }
+interface Pod extends Patch { a: number; b: number; w: number; ph: number; need: number; list: { lag: number; side: number; s: number; ph: number; wet: boolean; p: THREE.Vector3; f: THREE.Vector3; y: number; beat: number; /** Which jump it last breathed out after. */ blew: number; hp: number; /** Seconds since it died, or -1, and where round the loop that was. */ dead: number; stop: number; turn: number }[]; d: number; /** How far round they are, and how much of a hurry they are in. */ u: number; fear: number }
 
 const swimMat = (life: Life, s: SwimShape, coat: Coat, pattern: number, scars: number) =>
-  life.skin('swim', SWIM_VERT, SWIM_COLOR, coat, s.kind === 'whale' ? 4 : 2, new THREE.Vector4(s.kind === 'fish' ? 0.125 * s.deep : 0.09, pattern, s.kind === 'fish' ? 0.02 : 0.009, scars), { uSwim: { value: s.kind === 'whale' ? new THREE.Vector4(0, 1, 0.1, 0) : new THREE.Vector4(1, 0, 0.13, 0) }, uPush: { value: 2.4 } }, { pars: 'uniform float uPush;', rough: 'roughnessFactor = 0.22 + 0.2 * sk1.r;' });
+  life.skin('swim', SWIM_VERT, SWIM_COLOR, coat, s.kind === 'whale' ? 4 : 2, new THREE.Vector4(s.kind === 'fish' ? 0.125 * s.deep : 0.09, pattern, s.kind === 'fish' ? 0.02 : 0.009, scars), { uSwim: { value: s.kind === 'whale' ? new THREE.Vector4(0, 1, 0.16, 0) : new THREE.Vector4(1, 0, 0.15, 0) }, uPush: { value: 2.4 } }, { pars: 'uniform float uPush;', rough: 'roughnessFactor = 0.22 + 0.2 * sk1.r;' });
 
 export class Pods extends Species {
   readonly size: number;
@@ -79,8 +81,8 @@ export class Pods extends Species {
     const mat = swimMat(life, spec.shape, spec.coat, spec.pattern, spec.shape.kind === 'whale' ? spec.shape.lumps : 0);
     life.grow(swimmerJob(spec.shape, 2.4, 0.003), (g) => {
       this.far = life.swarm(g, mat, 60, null, false);
-      life.grow(swimmerJob(spec.shape, spec.plan === 'deep' ? 0.8 : 1), (n) => (this.near = life.swarm(n, mat, 12, null, false)), () => 900 + this.closest / 90);
-    }, () => this.closest / this.range + 0.2);
+      life.grow(swimmerJob(spec.shape, spec.plan === 'deep' ? 0.8 : 1), (n) => (this.near = life.swarm(n, mat, 12, null, false)), () => this.within(60 + spec.size * 24, 900 + this.closest / 90));
+    }, () => this.within(this.range * 1.1, this.closest / this.range + 0.2));
   }
   protected spawn(c: Cell, rng: Rng) {
     const { spec, life } = this;
@@ -88,7 +90,8 @@ export class Pods extends Species {
     const [e, n] = tangents(c.dir), need = -spec.size * (spec.plan === 'deep' ? 0.42 : 0.55) - 0.6;
     if (life.height(c.dir) > need) return;
     let a = this.size * rng.range(0.16, 0.42), b = this.size * rng.range(0.16, 0.42);
-    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { a, b, w: 0, ph: rng.range(0, TAU), need, list: [] as Pod['list'], d: 1e9 });
+    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { a, b, w: 0, ph: rng.range(0, TAU), need, list: [] as Pod['list'], d: 1e9, u: 0, fear: 0 });
+    k.u = k.ph;
     // Stay out of the shallows: tighten the loop until it all floats.
     for (let t = 0; t < 4; t++) {
       let ok = true;
@@ -98,20 +101,30 @@ export class Pods extends Species {
       a *= 0.6; b *= 0.6;
     }
     k.a = a; k.b = b;
-    k.w = ((rng.chance(0.5) ? 1 : -1) * (1.6 + 1.5 * Math.sqrt(spec.size)) * (spec.plan === 'fin' ? 0.6 : spec.plan === 'deep' ? 0.55 : 1)) / ((a + b) / 2);
+    k.w = ((rng.chance(0.5) ? 1 : -1) * (1.6 + 1.5 * Math.sqrt(spec.size)) * (spec.plan === 'fin' ? 0.75 : spec.plan === 'deep' ? 0.95 : 1.15)) / ((a + b) / 2);
     const count = rng.int(...spec.group);
-    for (let i = 0; i < count; i++) k.list.push({ lag: i * spec.size * rng.range(0.35, 0.8), side: (rng.next() - 0.5) * spec.size * Math.min(count - 1, 6) * 0.7, s: spec.size * (i && rng.chance(0.25) ? 0.6 : rng.range(0.85, 1.12)), ph: rng.next(), wet: true, p: new THREE.Vector3(), y: 0 });
+    for (let i = 0; i < count; i++) k.list.push({ lag: i * spec.size * rng.range(0.35, 0.8), side: (rng.next() - 0.5) * spec.size * Math.min(count - 1, 6) * 0.7, s: spec.size * (i && rng.chance(0.25) ? 0.6 : rng.range(0.85, 1.12)), ph: rng.next(), wet: true, p: new THREE.Vector3(), f: new THREE.Vector3(0, 0, 1), y: 0, beat: rng.next(), blew: 0, hp: 0, dead: -1, stop: 0, turn: 0 });
+    for (const m of k.list) m.hp = 14 * Math.pow(m.s, 1.3);
     this.pods.push(k);
   }
   protected drop(key: string) {
     this.pods = this.pods.filter((p) => p.key !== key);
+  }
+  private height(m: Pod['list'][0], time: number) { return m.dead >= 0 ? Math.min(-m.s * 0.03, m.y + (-m.s * 0.03 - m.y) * 0.03) + 0.004 * m.s * Math.sin(time * 1.1 + m.ph * 9) : this.rise(m, time); }
+  bodies(cb: BodyCall) {
+    for (const k of this.pods) if (k.d < this.range * 0.8) for (const m of k.list) if (m.p.lengthSq() > 0 && m.y > -m.s * 0.35) cb(m.p, m.f, m.s * 0.34, m.s * 0.1, (damage) => {
+      const was = m.dead < 0;
+      m.hp -= damage; k.fear = Math.min(2, k.fear + 0.5);
+      if (m.hp <= 0 && was) { m.dead = 0; m.stop = k.u - (Math.sign(k.w) * m.lag) / ((k.a + k.b) / 2); this.life.foam.splash(vq.copy(m.p).setLength(this.life.R + 0.05), m.s * 0.6); }
+      return { name: this.name, size: m.s * 0.15, down: was && m.dead >= 0 };
+    }, m);
   }
   /** Height of the body's middle at a moment, relative to the sea. */
   private rise(m: Pod['list'][0], time: number): number {
     const { spec, life } = this, g = Math.max(3, life.body.def.gravity), s = m.s;
     if (spec.plan === 'fin') return -s * (0.135 + 0.45 * smoothstep(0.35, 0.75, Math.sin(time * 0.11 + m.ph * 40)));
     const deep = spec.plan === 'deep', H = s * (deep ? 0.36 : 0.45 + 0.35 * m.ph), v = Math.sqrt(2 * g * H), air = (2 * v) / g;
-    const cycle = air + (deep ? 34 + 26 * m.ph : 2.6 + 4.5 * m.ph), n = Math.floor(time / cycle + m.ph * 7), t = (time / cycle + m.ph * 7 - n) * cycle;
+    const cycle = air + (deep ? 15 + 17 * m.ph : 2.2 + 4 * m.ph), n = Math.floor(time / cycle + m.ph * 7), t = (time / cycle + m.ph * 7 - n) * cycle;
     const base = deep ? -s * 0.3 : -s * 0.32;
     // Only some come right out; the rest just show their backs.
     const full = Math.sin(n * 12.9898 + m.ph * 78) > (deep ? 0.1 : -0.4);
@@ -120,7 +133,8 @@ export class Pods extends Species {
     const q = (t - air) / (cycle - air), dip = Math.sin(q * Math.PI);
     return (full ? base * 0.4 : -s * 0.06) - (D - s * 0.1) * Math.pow(dip, deep ? 0.35 : 0.7);
   }
-  update(_dt: number, time: number, f: THREE.Vector3) {
+  update(dt: number, time: number, f: THREE.Vector3) {
+    dt = Math.min(dt, 0.2);
     const { life, spec } = this, on = awake(spec.hours, life.mu);
     let i = 0, j = 0, closest = 1e9;
     for (const k of this.pods) {
@@ -128,9 +142,12 @@ export class Pods extends Species {
       closest = Math.min(closest, Math.max(0, k.d));
       if (k.d > this.range || on < 0.02) continue;
       const r = (k.a + k.b) / 2, dir = Math.sign(k.w);
+      k.fear = Math.max(0, k.fear - dt * 0.09);
+      k.u += dt * k.w * (1 + 1.2 * Math.min(1, k.fear));
       for (const m of k.list) {
-        const t = k.ph + time * k.w - (dir * m.lag) / r, c = Math.cos(t), s = Math.sin(t);
-        const x = c * (k.a + m.side), z = s * (k.b + m.side), y = this.rise(m, time), y2 = this.rise(m, time + 0.12);
+        if (m.dead >= 0) m.dead += dt;
+        const t = m.dead >= 0 ? m.stop : k.u - (dir * m.lag) / r, c = Math.cos(t), s = Math.sin(t);
+        const x = c * (k.a + m.side), z = s * (k.b + m.side), y = this.height(m, time), y2 = m.dead >= 0 ? y : this.height(m, time + 0.12);
         k.at(x, z, y, vp);
         m.p.copy(vp);
         const sp = Math.abs(k.w) * r, vyv = clamp((y2 - y) / 0.12, -sp * 3, sp * 3);
@@ -138,7 +155,17 @@ export class Pods extends Species {
         vz.copy(k.e).multiplyScalar(-s * dir * k.a).addScaledVector(k.n, c * dir * k.b).normalize().addScaledVector(vy, clamp(vyv / (sp + 1.5), -1.6, 1.6)).normalize();
         vx.crossVectors(vy, vz).normalize();
         vy.crossVectors(vz, vx);
-        const d = vp.distanceTo(f), sc = m.s * smoothstep(this.range, this.range * 0.88, d);
+        m.f.copy(vz);
+        if (m.dead >= 0) {
+          // Belly up, and in no hurry.
+          m.turn += (Math.PI - 0.25 - m.turn) * Math.min(1, dt * 0.8);
+          const a = m.turn + 0.08 * Math.sin(time * 0.9 + m.ph * 9);
+          vq.copy(vx).multiplyScalar(Math.cos(a)).addScaledVector(vy, Math.sin(a)); vy.crossVectors(vz, vq); vx.copy(vq);
+        }
+        m.beat = (m.beat + dt * (2.6 / Math.pow(m.s, 0.6)) * (m.dead >= 0 ? 0.04 : 1 + Math.min(1, k.fear))) % 1;
+        const d = vp.distanceTo(f), sc = m.s * smoothstep(this.range, this.range * 0.88, d) * (m.dead > 0 ? smoothstep(100, 80, m.dead) : 1);
+        // The big ones breathe out as they come up, and everybody on the shore says ooh.
+        if (spec.shape.kind === 'whale' && m.dead < 0 && m.s > 4 && y > -m.s * 0.13 && y < m.s * 0.1 && y2 >= y - 0.02 && time - m.blew > 7 && d < 1500) { m.blew = time; life.foam.plume(vq.copy(vp).addScaledVector(vz, m.s * 0.27).addScaledVector(k.dir, m.s * 0.08), m.s * 0.24); }
         // Breaking the surface costs water.
         const wet = y < -m.s * 0.05;
         if (wet !== m.wet && Math.abs(vyv) > 0.8 && d < 900) life.foam.splash(vq.copy(k.dirAt(x, z, vq)).multiplyScalar(life.R + 0.05), m.s * (wet ? 0.95 : 0.6));
@@ -149,7 +176,7 @@ export class Pods extends Species {
         if (!nearer) continue;
         const at = nearer === this.near ? i++ : j++;
         if (at >= nearer.max) continue;
-        life.put(nearer, at, sc * on, (time * (2.1 / Math.pow(m.s, 0.6)) + m.ph * 9) % 1024, clamp(-(y2 - y) * 0.12, -0.3, 0.3), 0, m.ph);
+        life.put(nearer, at, sc * on, m.beat, clamp(-(y2 - y) * 0.12, -0.3, 0.3), 0, m.ph);
       }
     }
     this.closest = closest;
@@ -157,7 +184,7 @@ export class Pods extends Species {
     if (this.far) life.flush(this.far, j);
   }
   each(cb: (p: THREE.Vector3) => void) {
-    for (const k of this.pods) if (k.d < this.range * 0.6) for (const m of k.list) if (m.p.lengthSq() > 0) cb(m.p);
+    for (const k of this.pods) if (k.d < this.range * 0.6) for (const m of k.list) if (m.p.lengthSq() > 0 && m.dead < 0) cb(m.p);
   }
 }
 
@@ -192,7 +219,7 @@ export class Shoals extends Species {
     super(life, 'shoal', note, 'any', salt);
     this.voice = 0;
     const mat = life.skin('shoal', SHOAL_VERT, SWIM_COLOR, coat, 2, new THREE.Vector4(0.125 * shape.deep, pattern, 0.02, 0), { uSwim: { value: new THREE.Vector4(big, 0.16, 0, 0) }, uPush: { value: 1.5 } }, { pars: 'uniform float uPush;', rough: 'roughnessFactor = 0.25;' });
-    life.grow(swimmerJob(shape, 2.6, 0.003), (g) => { this.swarm = life.swarm(g, mat, 620, null, false); this.stale = true; }, () => this.closest / this.range + 0.3);
+    life.grow(swimmerJob(shape, 2.6, 0.003), (g) => { this.swarm = life.swarm(g, mat, 620, null, false); this.stale = true; }, () => this.within(this.range * 1.1, this.closest / this.range + 0.3));
   }
   protected spawn(c: Cell, rng: Rng) {
     if (!rng.chance(0.75)) return;
@@ -238,7 +265,13 @@ const SPLASH_VERT = /* glsl */ `
     // aPose: birth, size, seed. aBit: random numbers per drop; x below zero is the ring.
     float t = uTime - aPose.x, S = aPose.y; vS = vec4(position.xy, 0.0, 0.0); vec3 p; mat4 mv = modelViewMatrix * instanceMatrix; vec4 q;
     float T = sqrt(S) * 0.75 + 0.35;
-    if (aBit.x < 0.0) {
+    if (aPose.w > 0.5) {
+      // Breath, not water: a column that leans, spreads and is gone.
+      T = 1.1 + 0.5 * sqrt(S * 0.12); float a = aBit.x * 6.28318, v = S * (1.3 + 1.5 * aBit.y), slow = (1.0 - exp(-1.7 * t)) / 1.7;
+      p = vec3(cos(a) * S * 0.22 * aBit.z * slow + 0.12 * S * t, v * slow, sin(a) * S * 0.22 * aBit.z * slow);
+      q = mv * vec4(p, 1.0); q.xy += position.xy * S * (0.07 + 0.2 * min(t / T, 1.5)) * (0.5 + aBit.w);
+      vS.z = 0.42 * step(0.0, aBit.x) * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.35, 2.4, t / T));
+    } else if (aBit.x < 0.0) {
       float r = S * (0.25 + 0.75 * sqrt(clamp(t / (T * 3.0), 0.0, 1.0))); q = mv * vec4(position.x * r, 0.05, position.y * r, 1.0); vS.z = 0.55 * (1.0 - smoothstep(0.3, 3.0, t / T)); vS.w = 1.0;
     } else {
       float a = aBit.x * 6.28318 + aPose.z * 9.0, up = sqrt(uG * S) * (0.5 + 1.0 * aBit.y * aBit.y), out1 = sqrt(uG * S) * 0.36 * (1.25 - aBit.y) * (0.3 + aBit.z);
@@ -304,16 +337,18 @@ export class Foam {
     w.translate(0, 0.5, 0);
     this.wakes = life.swarm(w, mat(WAKE_VERT), 24, null, true);
   }
-  splash(p: THREE.Vector3, size: number) {
+  /** A whale's breath, straight up. */
+  plume(p: THREE.Vector3, size: number) { this.splash(p, size, 1); }
+  splash(p: THREE.Vector3, size: number, kind = 0) {
     const i = this.next++ % 16;
     const a = vp.clone(), z = vz.clone(), x = vx.clone(), y = vy.clone();
     vy.copy(p).normalize();
     const [e, n] = tangents(vy);
     vx.copy(e); vz.copy(n).negate(); vp.copy(p);
-    this.life.put(this.splashes, i, 1, this.life.time.value, size, (this.next * 0.37) % 1, 0);
+    this.life.put(this.splashes, i, 1, this.life.time.value, size, (this.next * 0.37) % 1, kind);
     vp.copy(a); vz.copy(z); vx.copy(x); vy.copy(y);
     this.splashes.pose.needsUpdate = this.splashes.mesh.instanceMatrix.needsUpdate = true;
-    this.quiet = this.life.time.value + 3 * (Math.sqrt(size) + 1);
+    this.quiet = Math.max(this.quiet, this.life.time.value + 4 * (Math.sqrt(size) + 1));
   }
   wake(p: THREE.Vector3, up: THREE.Vector3, t: number, k: { e: THREE.Vector3; n: THREE.Vector3; a: number; b: number }, dir: number, size: number) {
     if (this.n >= 24) return;

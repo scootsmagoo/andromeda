@@ -276,7 +276,7 @@ export class StarBody {
   update(cam: THREE.Vector3, time: number) {
     this.group.position.copy(cam).negate();
     for (const m of this.mats) {
-      if (m.uniforms.uTime) m.uniforms.uTime.value = time;
+      if (m.uniforms.uTime) m.uniforms.uTime.value = time % 3600;
       if (m.uniforms.uCenter) (m.uniforms.uCenter.value as THREE.Vector3).copy(this.group.position);
     }
     if (this.spin) this.spin.rotation.y = time * 2.4;

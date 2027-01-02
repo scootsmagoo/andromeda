@@ -3,8 +3,12 @@ import { clamp, damp, lerp, saturate, smoothstep, type Rgb } from '../core/math'
 import { Rng } from '../core/rng';
 import { FxFollow, SlowWork, sdfMesh, smin, type Sdf } from './life';
 import { patchLit, type LitUniforms } from './lit';
-import { Figures } from './figures';
+import type { Limb } from '../game/gore';
+import { kinOf, PEOPLE_IDS } from '../universe/peoples';
+import { kinDress, kinTall } from './kin';
+import { Figures, type Ground, type Piece } from './figures';
 import type { Doing } from './figure-pose';
+import { first } from './hats';
 import type { World } from './world';
 
 /** Everybody on foot, owned and moved by the caller. Slot order must stay put for strides to stay smooth. */
@@ -24,8 +28,10 @@ export interface Walkers {
   idle?: Uint8Array;
   /** Uniform cloth, linear rgb per walker. Negative red leaves them in their own clothes. */
   uniform?: Float32Array;
-  /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 255 goes by the seed. Read when a slot's seed changes. */
+  /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 6 is a coat buttoned to the neck, 7 one to fly in; 255 goes by the seed. Read when a slot's seed changes. */
   cast?: Uint8Array;
+  /** On their heads: 0 nothing, 1 a peaked cap, 2 a flight helmet. */
+  hat?: Uint8Array;
   /** Second colour to go with `uniform`, linear rgb. Left out, it is made from the first. */
   trim?: Float32Array;
   /**
@@ -39,6 +45,10 @@ export interface Walkers {
    * standing body about its middle, 0.88 up from the feet before scaling, and how far to lift it off the ground. A turn of 0 0 0 0 is none.
    */
   tumble?: Float32Array;
+  /** Forty-six numbers each: how much of them goes by their joints, 0 to 1, and fifteen joints as `Rag` in `ragdoll.ts` has them, metres from `pos` with `dir` for -z and `up` for y. */
+  rag?: Float32Array;
+  /** Two numbers each: where they look, radians left of ahead, and how much, 0 to 1. */
+  gaze?: Float32Array;
 }
 export const ACT = 12;
 
@@ -243,6 +253,8 @@ function folk(kind: number): Folk {
 const KINDS = 6, ROBOT = 5;
 /** Measurements of each body, for whoever puts things in its hands. */
 export const STATURE = Array.from({ length: KINDS }, (_, i) => { const r = folk(i).rig; return { shX: r.shX, shY: r.shY, upper: r.upper, fore: r.fore, hipY: r.hipY, legL: r.hipY - r.ankle, headY: r.headY, tall: r.top - 0.12 }; });
+// The peoples are measured by their own size, so an ordinary pair of arms is near enough.
+PEOPLE_IDS.forEach((_, i) => (STATURE[16 + i] = STATURE[0]!));
 /** Finished bodies, kept for the next city: they are the same people everywhere. */
 const wardrobe = new Map<string, THREE.BufferGeometry>();
 /** Same numbers, own buffers, so one crowd can be thrown away without undressing another. */
@@ -495,7 +507,7 @@ const FRAG_EMIT = /* glsl */ `
   }`;
 
 /** A soft patch of shade under each pair of feet, laid on whatever the depth buffer shows there. */
-const SHADE_VERT = /* glsl */ `
+export const SHADE_VERT = /* glsl */ `
 attribute vec3 aAt, aUp; attribute float aSize;
 varying vec3 vC, vU, vW; varying float vS;
 void main() {
@@ -505,11 +517,11 @@ void main() {
   vec4 v = vec4((viewMatrix * vec4(c + (a * position.x + b * position.z) * aSize + u * position.y * 0.3, 1.0)).xyz, 1.0);
   vW = v.xyz; gl_Position = projectionMatrix * v;
 }`;
-const SHADE_FRAG = /* glsl */ `
+export const SHADE_FRAG = /* glsl */ `
 varying vec3 vC, vU, vW; varying float vS;
 uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
 void main() {
-  vec3 p = vW * ((exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) / max(-vW.z, 1e-3)), d = p - vC;
+  vec3 p = vW * ((eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) / max(-vW.z, 1e-3)), d = p - vC;
   float h = dot(d, vU), r = length(d - vU * h) / vS;
   float a = (0.62 * exp(-r * r * 16.0) + 0.34 * exp(-r * r * 4.0)) * smoothstep(1.0, 0.7, r) * smoothstep(0.32, 0.14, abs(h));
   if (a < 0.004) discard;
@@ -584,7 +596,7 @@ export class Crowd {
     this.shade.renderOrder = -3;
     this.fx.add(this.shade);
     this.trash.push(g, m, cube);
-    this.figures = new Figures(this.root, lit, this.u, max, Math.min(fine, 26), world.quality !== 'low', STATURE.map((s) => s.shY));
+    this.figures = new Figures(this.root, lit, this.u, max, Math.min(fine, 26), world.quality !== 'low', STATURE.slice(0, KINDS).map((s) => s.shY));
     // Everyone turns up as a rough figure first, and then as themselves. Robots stay as they were made.
     const people = Array.from({ length: KINDS }, (_, i) => folk(i)), mats = people.map((f, i) => this.dress(f, i));
     people.forEach((f, i) => this.grow(`far${i}`, () => meshFolk(f, 0.047, 0, 0.006), (geo) => (this.far[i] = this.swarm(geo, mats[i]!.skin, null, max))));
@@ -652,8 +664,11 @@ export class Crowd {
   private meet(i: number, seed: number, cast = 255) {
     this.known[i] = seed; this.figures.forget(i);
     const r = new Rng(seed);
-    const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : own;
+    const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : cast < 8 ? 0 : own;
+    this.figures.smart[i] = cast === 6 ? 1 : cast === 7 ? 2 : 0;
     this.kind[i] = k;
+    const kin = kinOf(cast); this.figures.kin[i] = kin ? PEOPLE_IDS.indexOf(kin) + 1 : 0;
+    if (kin) this.kind[i] = 0;
     this.size[i] = k === 5 ? 1 : 1 + clamp(r.gauss(), -1.8, 1.8) * (k === 0 || k === 1 ? 0.04 : 0.05);
     this.idle[i] = k === 5 ? r.pick([0, 0, 4]) : r.weighted([[0, 2], [1, 3], [2, 1.6], [3, 1.8], [4, 0.8]] as const);
     this.luck[i] = r.next();
@@ -663,6 +678,7 @@ export class Crowd {
     const a = k === 5 ? vary(r.pick(SHELLS), 0.1) : vary(r.pick(CLOTH), 0.3), b = vary(r.pick(TROUSERS), 0.3);
     const t = k === 1 ? r.pick(HI_VIS) : k === 5 ? r.pick(HI_VIS) : vary(r.pick(TRIMS), 0.25), s = vary(r.pick(SKINS[k === 3 ? 1 : k === 4 ? 2 : 0]!), 0.12);
     this.look.set([...a, ...b, ...s, ...t], i * 12);
+    if (kin) { const n = PEOPLE_IDS.indexOf(kin); this.size[i] = kinTall(n) * (1 + clamp(r.gauss(), -1.6, 1.6) * 0.045); this.look.set(kinDress(n, r), i * 12); }
   }
 
   /** How much larger than their pattern somebody is, before the caller's own scale. */
@@ -670,6 +686,26 @@ export class Crowd {
     if (this.fresh[i] || this.known[i] !== seed) { this.meet(i, seed, cast); this.fresh[i] = 0; }
     return this.size[i]!;
   }
+
+  /** Joints of slot `i` as last drawn, as `Rag` has them, in the axes the crowd stands in. False if there are none to be had. */
+  joints(i: number, out: Float64Array) { return this.figures.ready && this.kind[i] !== ROBOT && this.figures.joints(i, out); }
+  /** Whether slot `i` runs on batteries. */
+  machine(i: number) { return this.kind[i] === ROBOT; }
+  /** Which of the peoples slot `i` is, or -1. */
+  kin(i: number) { return (this.figures.kin[i] ?? 0) - 1; }
+  /** Which shape slot `i` is. */
+  sort(i: number) { return this.kind[i] ?? 0; }
+  wound(i: number, at: { x: number; y: number; z: number }, size: number, rgb: Rgb) { if (this.kind[i] !== ROBOT) this.figures.wound(i, at, size, rgb); }
+  tint(i: number, rgb: Rgb, k: number) { if (this.kind[i] !== ROBOT) this.figures.tint(i, rgb, k); }
+  clean(i: number) { this.figures.clean(i); }
+  /** Takes something off whoever is in slot `i`. False if it is not that sort of body, or not here yet. */
+  sever(i: number, limb: Limb, vel: THREE.Vector3, rgb: Rgb, burst = false) { return this.kind[i] !== ROBOT && this.figures.ready && this.figures.sever(i, limb, vel, rgb, burst); }
+  /** Where it used to be, and which way that looks. */
+  stump(i: number, limb: Limb, at: THREE.Vector3, out: THREE.Vector3) { return this.figures.cutOf(i, limb, at, out); }
+  /** Forgets whatever is lying about. */
+  sweep() { this.figures.pieces.length = 0; }
+  get pieces(): readonly Piece[] { return this.figures.pieces; }
+  set ground(g: Ground | null) { this.figures.ground = g; }
 
   update(dt: number, time: number, w: Walkers, camLocal: THREE.Vector3): void {
     this.u.uTime.value = time % 3600;
@@ -682,7 +718,7 @@ export class Crowd {
     for (const s of this.dim) if (s) s.n = 0;
     const n = Math.min(w.count, this.max), L = this.look, at = this.shadeGeo.attributes.aAt!.array as Float32Array, ups = this.shadeGeo.attributes.aUp!.array as Float32Array, sz = this.shadeGeo.attributes.aSize!.array as Float32Array;
     const F = this.figures.ready ? this.figures : null;
-    F?.begin();
+    F?.begin(dt, camLocal);
     let close = 0, shades = 0;
     for (let i = 0; i < n; i++) {
       if (w.scale && w.scale[i]! <= 0) continue;
@@ -701,6 +737,8 @@ export class Crowd {
       const d = vp.distanceTo(camLocal);
       if (d > FAR_RANGE) continue;
       vy.set(w.up[j]!, w.up[j + 1]!, w.up[j + 2]!);
+      // Nobody is drawn from the inside, where the lens stands in them.
+      if (d < 2.3) { const h = vy.dot(camLocal) - vy.dot(vp); if (h > -0.3 && h < 2.1 * size && d * d - h * h < 0.3) continue; }
       vz.set(-w.dir[j]!, -w.dir[j + 1]!, -w.dir[j + 2]!);
       vx.copy(vy).cross(vz).normalize();
       vz.copy(vx).cross(vy);
@@ -722,6 +760,15 @@ export class Crowd {
         qt.set(W[e5]!, W[e5 + 1]!, W[e5 + 2]!, W[e5 + 3]!); vs.copy(vy).multiplyScalar(h).applyQuaternion(qt);
         m4.makeRotationFromQuaternion(qt).multiply(m5.makeBasis(vx, vy, vz).scale(v1.setScalar(g))).setPosition(vp.x + vy.x * (h + W[e5 + 4]!) - vs.x, vp.y + vy.y * (h + W[e5 + 4]!) - vs.y, vp.z + vy.z * (h + W[e5 + 4]!) - vs.z);
       }
+      const G = w.rag, e46 = i * 46, rw = G ? G[e46]! : 0;
+      if (rw > 0 && !real) {
+        // All in one piece: the way the trunk lies, with the hips where the hips are.
+        const J = (n: number, t: THREE.Vector3) => t.set(G![e46 + 1 + n * 3]!, G![e46 + 2 + n * 3]!, G![e46 + 3 + n * 3]!);
+        J(1, v2).sub(J(0, v1)).normalize(); J(9, v3).sub(J(12, v1)).addScaledVector(v2, -v3.dot(v2)).normalize(); v1.copy(v3).cross(v2);
+        qt.setFromRotationMatrix(m5.makeBasis(v3, v2, v1)); qt.slerp(q0.identity(), 1 - rw);
+        J(0, v1).multiplyScalar(rw).addScaledVector(v3.set(0, 0.92 * size, 0), 1 - rw); v1.sub(v3.set(0, 0.92 * size, 0).applyQuaternion(qt));
+        m4.makeBasis(vx, vy, vz).setPosition(vp).multiply(m5.compose(v1, qt, vs.setScalar(g)));
+      }
       const A = w.act, o = i * 12, own = w.idle && w.idle[i]! < 5 ? w.idle[i]! : this.idle[i]!;
       for (let c = 0; c < 12; c++) dye[c] = L[o + c]!;
       const U = w.uniform;
@@ -732,8 +779,11 @@ export class Crowd {
         dye[9 + c] = w.trim && w.trim[j]! >= 0 ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
       if (real) {
-        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
-        real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0);
+        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.rw = rw; doing.rag = null; doing.chair = this.figures.kin[i] ? 0.55 / size : undefined;
+        if (rw > 0) { for (let c = 0; c < 45; c++) bones[c] = G![e46 + 1 + c]! / size; doing.rag = bones; doing.ro = 0; }
+        doing.gaze = w.gaze?.[i * 2]; doing.keen = w.gaze?.[i * 2 + 1];
+        doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
+        real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0, w.hat?.[i]);
       }
       const q = s ? s.n++ : 0;
       if (s) {
@@ -742,12 +792,16 @@ export class Crowd {
         s.act.forEach((x, h) => { if (A) x.setXYZW(q, A[o + h * 4]!, A[o + h * 4 + 1]!, A[o + h * 4 + 2]!, A[o + h * 4 + 3]!); });
       }
       s?.dye.forEach((x, h) => x.setXYZW(q, dye[h * 4]!, dye[h * 4 + 1]!, dye[h * 4 + 2]!, dye[h * 4 + 3]!));
-      if (d < 90) {
+      if (d < 90 && (!real || real.known(i))) {
         const e = shades++;
         at[e * 3] = vp.x; at[e * 3 + 1] = vp.y; at[e * 3 + 2] = vp.z;
         ups[e * 3] = vy.x; ups[e * 3 + 1] = vy.y; ups[e * 3 + 2] = vy.z;
         sz[e] = (k === 3 ? 0.95 : 0.74) * size;
-        if (A && A[o + 11]! > 0.5) {
+        if (rw > 0.5) {
+          const x = (G![e46 + 1]! + G![e46 + 4]!) / 2, z = (G![e46 + 3]! + G![e46 + 6]!) / 2, h = (G![e46 + 2]! + G![e46 + 5]!) / 2;
+          at[e * 3] = vp.x + vx.x * x + vz.x * z; at[e * 3 + 1] = vp.y + vx.y * x + vz.y * z; at[e * 3 + 2] = vp.z + vx.z * x + vz.z * z;
+          sz[e] = Math.max(0.2, 1.05 - Math.max(0, h - 0.4) * 0.5) * size;
+        } else if (A && A[o + 11]! > 0.5) {
           // Lying down: the shade goes under the middle of them, on the floor.
           at[e * 3] = vp.x + vy.x * 0.8 * size; at[e * 3 + 1] = vp.y - 0.1; at[e * 3 + 2] = vp.z + vy.z * 0.8 * size;
           ups[e * 3] = 0; ups[e * 3 + 1] = 1; ups[e * 3 + 2] = 0;
@@ -762,12 +816,13 @@ export class Crowd {
       if (!s) continue;
       s.mesh.count = s.n;
       s.mesh.visible = s.n > 0;
-      if (s.n && w.act) for (const x of s.act) x.needsUpdate = true;
-      if (s.n) s.mesh.instanceMatrix.needsUpdate = s.anim.needsUpdate = s.dye[0]!.needsUpdate = s.dye[1]!.needsUpdate = s.dye[2]!.needsUpdate = true;
+      if (!s.n) continue;
+      if (w.act) for (const x of s.act) first(x, s.n);
+      first(s.mesh.instanceMatrix, s.n); first(s.anim, s.n); for (const x of s.dye) first(x, s.n);
     }
     this.shadeGeo.instanceCount = shades;
     this.shade.visible = shades > 0 && this.parent.visible;
-    for (const k of ['aAt', 'aUp', 'aSize'] as const) this.shadeGeo.attributes[k]!.needsUpdate = true;
+    for (const k of ['aAt', 'aUp', 'aSize'] as const) if (shades) first(this.shadeGeo.attributes[k] as THREE.BufferAttribute, shades);
   }
 
   dispose(): void {
@@ -781,6 +836,6 @@ export class Crowd {
 }
 
 const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
-const m5 = new THREE.Matrix4(), qt = new THREE.Quaternion(), v1 = new THREE.Vector3();
+const m5 = new THREE.Matrix4(), qt = new THREE.Quaternion(), q0 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), bones = new Float32Array(45);
 const dye = new Float32Array(12);
 const doing: Doing = { phase: 0, speed: 0, idle: 0, luck: 0, time: 0, act: null, o: 0, head: 1 };

@@ -53,7 +53,7 @@ export default async (page, shot, base, args) => {
   }
   if (part('far')) {
     await go('far', async () => { const g = andromeda; await capital(); const n = g.deals.neighbours.find((n) => n.ports.length > 1), p = n.ports.at(-1); g.travel(p.key, 'appear', n.star); await run(1); const a = [n.star.name, p.name, g.flight.mode, g.deals.port?.name]; const n2 = g.deals.neighbours[0], q = n2.ports[0]; g.travel(q.key, 'warp', n2.star); const t = await until((g) => g.mode === 'ship' && g.flight.mode === 'landed', 120); return [...a, t, q.name, g.deals.port?.name, toasts()]; });
-    await go('desk', async () => { await tap('KeyN'); return [...document.querySelectorAll('.desk-list li')].slice(0, 5).map((e) => e.innerText.replace(/\n/g, ' ')); });
+    await go('desk', async () => { await tap('KeyN'); return [...document.querySelectorAll('.atlas-row')].slice(0, 5).map((e) => e.innerText.replace(/\n/g, ' ')); });
     await shot('desk');
   }
   // Somewhere on the ground: `kind` 'world' or 'city', in daylight or not.
@@ -164,7 +164,7 @@ export default async (page, shot, base, args) => {
   if (part('outfit')) {
     await downtown('city', 0.5); await speak('q:tailor'); await pick('Show me'); await pick('Scarf in harbour'); await pick('Coat in oxblood');
     await go('dressed', async () => { const g = andromeda; g.talk.close(); g.callOn('books', true); g.save.third = g.walker.third = true; g.walker.turn?.(1); await run(1); return [g.save.purse.town.scarf, g.save.purse.credits]; });
-    await look('outfit'); await go('places', async () => { await tap('KeyN'); return [...document.querySelectorAll('.desk-list li')].slice(0, 14).map((e) => e.innerText.replace(/\n/g, ' ')); }); await shot('places');
+    await look('outfit'); await go('places', async () => { await tap('KeyN'); return [...document.querySelectorAll('.atlas-row')].slice(0, 14).map((e) => e.innerText.replace(/\n/g, ' ')); }); await shot('places');
   }
   if (part('signs')) {
     await go('orbit', async () => { const g = andromeda; await capital('city'); const m = g.locals.marks.find((m) => m.city), b = m.body; hour(b, new V(m.city.x, m.city.y, m.city.z), 0.6); g.locals.update(0, g.time, g.focus(), g.flight.vel, g.camPos); const up = m.pos.clone().sub(b.pos).normalize(), s = new V(0, 1, 0).cross(up).normalize(); window.B = b; window.M = m; g.flight.place(b.pos.clone().addScaledVector(up.clone().addScaledVector(s, 0.5).normalize(), b.def.radius * 2.4), b.pos); g.flight.vel.set(0, 0, 0); await run(0.3); return tags(); });

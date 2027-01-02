@@ -70,7 +70,7 @@ export class Bridge extends Room {
     this.lifts.push({ name: 'Bridge', p: [0, U, Z1 - 1.7], d: [0, 0, -1] }); this.calls.push({ p: [0, U, Z1 - 1.7] });
     k.at(0, U, Z1 - 0.1, () => { k.mat(L.alt, K.metal).box(0, 0, 0.05, 3.4, 3.5, 0.5, 0.12); k.mat([0.4, 0.38, 0.36], K.metal).box(-0.66, 0.06, 0.24, 1.28, 2.7, 0.2, 0.03); k.box(0.66, 0.06, 0.24, 1.28, 2.7, 0.2, 0.03); k.glow(L.light, 9).box(0, 2.92, 0.3, 2.3, 0.1, 0.08); k.text(this.signs, 'LIFT', 0, 3.18, 0.32, 0.26, DAY, 6); }, Math.PI);
     this.lamp(0, U + 3, Z1 - 1.4, DAY, 9, 7);
-    k.mat([0.5, 0.36, 0.13], K.metal).box(0, U + 4.6, Z1 - 0.1, 9, 1.7, 0.1, 0.04); this.sign('SOVEREIGN', [0, U + 5.62, Z1 - 0.18], Math.PI, 0.8, DAY, 3); this.sign('BRING THEM ALL HOME', [0, U + 4.95, Z1 - 0.18], Math.PI, 0.34, DAY, 2.4);
+    k.mat([0.5, 0.36, 0.13], K.metal).box(0, U + 4.6, Z1 - 0.1, 9, 1.7, 0.1, 0.04); this.sign('SOVEREIGN', [0, U + 5.62, Z1 - 0.18], Math.PI, 0.8, DAY, 3);
     for (let i = 0; i < 9; i++) this.drawing([4.2 + i * 0.62, U + 1.5 + (i % 2) * 0.12, Z1 - 0.03], Math.PI, i * 5 + 6, 0.44, 0.35);
     // Ceiling: ribs running to the window, dim strips between, so the view stays the brightest thing.
     for (let i = -4; i <= 4; i++) { k.mat([0.12, 0.125, 0.14], K.metal, i).box(i * 4.8, H - 0.6, 0, 0.5, 0.6, Z1 - Z0, 0.08); if (i < 4) { k.glow([1, 0.9, 0.78], 1.7).box(i * 4.8 + 2.4, H - 0.12, 5, 0.3, 0.06, 18); this.lamp(i * 4.8 + 2.4, H - 1, 9, [1, 0.9, 0.78], 6, 12); } }
@@ -125,7 +125,6 @@ export class Garden extends Room {
       for (let q = 0; q < 28; q++) { const px = x - 2.1 + (q % 7) * 0.7, pz = z - 1.2 + Math.floor(q / 7) * 0.8, kind = i % 4; if (kind === 0) k.mat([0.1, 0.2, 0.05], K.leaf, q).ball(px, 0.6, pz, 0.24, 8, 0.17); else if (kind === 1) { k.mat([0.05, 0.13, 0.03], K.leaf, q).ball(px, 0.86, pz, 0.24, 7, 0.4); k.mat([0.46, 0.06, 0.03], K.metal).ball(px + 0.18, 0.9, pz + 0.1, 0.07, 7); } else if (kind === 2) { k.mat([0.08, 0.17, 0.04], K.leaf); for (let u = 0; u < 5; u++) k.rod([px, 0.5, pz], [px + rng.range(-0.2, 0.2), 1, pz + rng.range(-0.2, 0.2)], 0.02, 4, 0.005); } else { k.mat([0.07, 0.15, 0.04], K.leaf, q).ball(px, 0.58, pz, 0.3, 7, 0.12); if (q % 5 === 0) k.mat([0.5, 0.2, 0.03], K.metal).ball(px + 0.2, 0.66, pz, 0.17, 10, 0.13); } }
       this.walk(x - 3.1, z, 1, 0);
     }
-    this.sign('CLASS 3 GREW THESE', [26.6, 0.82, -46], -Math.PI / 2, 0.16, DAY, 2);
     // Bandstand, for concerts and arguments.
     const bx = 11, bz = -8;
     k.mat(PALE, K.metal).at(bx, 0, bz, () => k.lathe([[3.9, 0], [3.9, 0.34], [0, 0.36]], 8, { flat: true })); this.blocks.push({ x0: bx - 2.9, x1: bx + 2.9, z0: bz - 2.9, z1: bz + 2.9, y0: 0, y1: 0.36 });
@@ -145,7 +144,7 @@ export class Garden extends Room {
     for (let i = 0; i < 16; i++) { const [x, z] = at((i / 16) * TAU + 0.1, 0.9); k.mat(INK, K.metal).rod([x, 0, z], [x, 2.6, z], 0.05, 7); k.glow([1, 0.8, 0.52], 13).ball(x, 2.75, z, 0.15, 10); this.lamp(x, 2.7, z, [1, 0.8, 0.52], 11, 11); this.solid(x, z, 0.16, 0.16, 2.6, 0, 0.2); }
     for (const [x, z, c] of [[8, 20, 0], [17, 14, 1], [6, 29, 2], [15, -24, 3]] as const) { k.mat(CLOTHS[c]!, K.leaf, c).at(x, 0.05, z, () => k.box(0, 0, 0, 2.2, 0.03, 1.8), c); k.mat(PALE, K.metal).box(x + 0.4, 0.08, z, 0.5, 0.28, 0.34, 0.04); for (let i = 0; i < 4; i++) k.mat(CLOTHS[(i + 2) % 6]!, K.metal).ball(x - 0.4 + i * 0.16, 0.12, z + 0.4, 0.06, 7); this.solid(x + 0.4, z, 0.5, 0.4, 0.4, 0, 0.2); this.walk(x - 1.5, z, 1, 0); this.walk(x + 0.2, z + 1.4, 0, -1); }
     // The lift house, and walls softened with ivy.
-    this.lift('Garden', 0, Z - 0.1, Math.PI, 'LIFT'); this.sign('THE GARDEN', [0, 4.75, Z - 0.05], Math.PI, 0.9, [0.8, 1, 0.7], 5); this.sign('PLEASE DO WALK ON THE GRASS', [0, 3.95, Z - 0.05], Math.PI, 0.4, DAY, 3);
+    this.lift('Garden', 0, Z - 0.1, Math.PI, 'LIFT'); this.sign('THE GARDEN', [0, 4.75, Z - 0.05], Math.PI, 0.9, [0.8, 1, 0.7], 5);
     this.lift(null, 0, -Z + 0.1, 0, 'TO THE BRIDGE', 'Bridge');
     for (let i = 0; i < 3400; i++) { const s = rng.int(0, 3), u = rng.range(-1, 1), y = EAVES - 0.2 - 5.4 * rng.next() ** 2 * (0.4 + 0.6 * Math.abs(Math.sin(u * 23 + s))), r = rng.range(0.16, 0.4), [x, z, nx, nz] = s < 2 ? [(s ? 1 : -1) * (X - 0.12), u * Z, s ? -1 : 1, 0] as const : [u * X, (s > 2 ? 1 : -1) * (Z - 0.12), 0, s > 2 ? -1 : 1] as const; if (s >= 2 && Math.abs(x) < 9) continue; k.mat(grass[i % 3]!, K.leaf, i); const o = rng.range(0, 0.25), X0 = x + nx * o, Z0 = z + nz * o; k.tri([X0 + nz * r, y, Z0 - nx * r], [X0 - nz * r, y, Z0 + nx * r], [X0 + nx * 0.12, y - r * 1.5, Z0 + nz * 0.12]); }
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, [x, z] = at(a, 1), d = Math.hypot(24 * Math.sin(a), 45 * Math.cos(a)); this.walk(x, z, (-24 * Math.sin(a)) / d, (45 * Math.cos(a)) / d, 7); }
@@ -186,7 +185,7 @@ export class Reactor extends Room {
     this.rail(-1.95, -30, -1.95, -8.1); this.rail(1.95, -30, 1.95, -8.1); this.rail(-1.95, -8.1, 1.95, -8.1); this.console(0, 0, -9.4, 0, 2.4, hot, false);
     for (let i = 0; i < 5; i++) { const x = -24 + i * 12; if (i === 2) continue; this.console(x, 0, -31.4, Math.PI, 3.2, i % 2 ? WARM : hot, false); this.walk(x + 0.4, -33, 0, 1); }
     for (let i = 0; i < 6; i++) { const x = -25 + i * 10; k.glow(DAY, 6).box(x, 5.9, -35, 3, 0.08, 0.5); this.lamp(x, 5.4, -35, DAY, 15, 9); }
-    this.lift('Engine room', 0, Z0 + 0.1, 0, 'LIFT'); this.sign('ENGINEERING', [0, 4.3, Z0 + 0.06], 0, 0.8, [1, 0.8, 0.45], 7); this.sign('DAYS SINCE LAST INTERESTING NOISE: 11', [-14, 3.2, Z0 + 0.06], 0, 0.4, DAY, 4, 12); this.sign('IF IT GLOWS GREEN, FETCH AN ADULT', [14, 3.2, Z0 + 0.06], 0, 0.4, [0.6, 1, 0.7], 4, 12);
+    this.lift('Engine room', 0, Z0 + 0.1, 0, 'LIFT'); this.sign('ENGINEERING', [0, 4.3, Z0 + 0.06], 0, 0.8, [1, 0.8, 0.45], 7);
     for (let i = 0; i < 5; i++) this.drawing([8 + i * 0.7, 1.6, Z0 + 0.03], 0, i * 2, 0.5, 0.5);
     k.mat([0.4, 0.05, 0.03], K.metal).box(-20, 0, Z0 + 0.5, 2.4, 1.9, 0.8, 0.05); this.solid(-20, Z0 + 0.5, 2.4, 0.9, 1.9); this.bench(20, Z0 + 0.7, 3, true, WOOD, 0, -1); this.pot(24, Z0 + 0.8, 1.4, 0, true); k.mat(CREAM, K.metal).at(20.8, 0.47, Z0 + 0.7, () => k.lathe([[0.04, 0], [0.045, 0.1], [0, 0.09]], 9));
     this.walk(-28, -36, 1, 0, 56); this.walk(27, -34, -1, 0, 50); this.walk(0.8, -12, 0, 1); this.walk(18, Z0 + 2, 0, 1); this.walk(-0.7, -28, 0, 1, 12);

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { Skin, type Block, type Ruin, type Vol } from '../universe/cityvol';
+import { Skin, sidesOf, type Block, type Ruin, type Vol } from '../universe/cityvol';
 import { outOfBlock } from '../universe/hullhit';
 import { How, SITE, heapsAt, height, phase, volume, type Wreck } from '../universe/wreck';
 import type { City } from './city';
-import { cityMaterial } from './citykit';
+import { CityStuff } from './citykit';
 import { patchLit } from './lit';
 import { Pall, Puff, rnd } from './pall';
 import type { PlanetBody } from './planet';
@@ -62,7 +62,8 @@ export class Wreckage {
   readonly pall: Pall;
   /** A jolt somewhere, planet axes, and how strong: for cameras and ears. */
   onShock: (at: THREE.Vector3, size: number, kind: 'thud' | 'crack' | 'roar') => void = () => {};
-  private kit: ReturnType<typeof cityMaterial>;
+  /** Nobody sends the fire brigade into a battle. */ war = false;
+  private kit: CityStuff;
   private loose: PrismSheet;
   private shards: Shard[] = [];
   private anchor = V();
@@ -73,8 +74,8 @@ export class Wreckage {
 
   constructor(world: World, private body: PlanetBody, private city: City) {
     this.pall = new Pall(world, body);
-    this.kit = cityMaterial(body.lit, city.kit, NEAR * 0.9, NEAR * 1.1, false);
-    this.loose = new PrismSheet(this.kit.mat, this.kit.depth);
+    this.kit = new CityStuff(body.lit, city.kit, NEAR * 0.9, NEAR * 1.1, THREE.DoubleSide, false, 0, true);
+    this.loose = new PrismSheet(this.kit);
     this.root.add(this.loose.group);
     body.group.add(this.root);
     const w = new Rng(body.def.seed ^ 0x51d), L = city.layout;
@@ -95,6 +96,8 @@ export class Wreckage {
     this.pose(q);
     return q;
   }
+  /** Buildings that are on their way down just now. */
+  get falling() { let n = 0; for (const q of this.acts.values()) if (q.t < q.len && q.w.how >= How.top) n++; return n; }
   /** Prism heights of a building as it stands now, if it has been hit before. */
   standing(w: Wreck) { return this.find(w)?.r.still.slice() ?? null; }
   private find(w: Wreck) { for (const q of this.acts.values()) if (q.w.k === w.k && q.w.s === w.s && Math.hypot(q.w.x - w.x, q.w.z - w.z) < 60) return q; return undefined; }
@@ -109,7 +112,7 @@ export class Wreckage {
     const g = new Float32Array(GRID * GRID), l = L.R + o.ground;
     for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) { outOfBlock(o, L.R, (i / (GRID - 1) - 0.5) * 200, 0, (j / (GRID - 1) - 0.5) * 200, e); a.set(e[0], e[1], e[2]).normalize(); g[i * GRID + j] = o.kind === 'port' && o.slab ? o.slab.t : clamp(this.body.heightAt(a) - o.ground, -12, 12); }
     const q: Act = { w, o, r, key: `${++this.serial}`, t: Infinity, len: 0, from: before ?? r.was.map((v) => v.t), tone, H, size: Math.cbrt(volume(r.was)), dust: [lerp(0.36, t0[0], 0.35), lerp(0.325, t0[1], 0.35), lerp(0.28, t0[2], 0.35)],
-      sheet: new PrismSheet(this.kit.mat, this.kit.depth, H + 160), rubble: null, heat: { value: 0 }, shown: -1, ground: g, fires: [], litter: [], s: 0, v: 0, lean: 0, spin: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stage: 0, owed: 0, shed: 0, smoked: false };
+      sheet: new PrismSheet(this.kit, H + 160), rubble: null, heat: { value: 0 }, shown: -1, ground: g, fires: [], litter: [], s: 0, v: 0, lean: 0, spin: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stage: 0, owed: 0, shed: 0, smoked: false };
     q.sheet.group.position.set(o.dir[0] * l, o.dir[1] * l, o.dir[2] * l);
     q.sheet.group.updateMatrix();
     this.root.add(q.sheet.group);
@@ -198,9 +201,9 @@ export class Wreckage {
     if (lean || free) {
       const C = Math.cos(q.w.a), S = Math.sin(q.w.a), k = Math.cos(lean), m = Math.sin(lean), turn = (px: number, py: number, pz: number, out: Vec3) => { const l = px * C + pz * S, n = l * k + py * m; out[0] = px + (n - l) * C; out[1] = py * k - l * m; out[2] = pz + (n - l) * S; };
       turn(x - q.x, -q.y, z - q.z, P3); x = P3[0] + q.x + q.vx; y = P3[1] + q.y - drop + q.vy; z = P3[2] + q.z + q.vz;
-      turn(1, 0, 0, X3); turn(0, 0, 1, Z3);
+      const c = Math.cos(v.a ?? 0), s = Math.sin(v.a ?? 0); turn(c, 0, s, X3); turn(-s, 0, c, Z3);
       this.turned(q.o, X3); this.turned(q.o, Z3);
-    } else { X3[0] = eu[0]; X3[1] = eu[1]; X3[2] = eu[2]; Z3[0] = ev[0]; Z3[1] = ev[1]; Z3[2] = ev[2]; }
+    } else if (v.a || v.lean) sidesOf(v, eu, ev, dir, X3, Z3); else { X3[0] = eu[0]; X3[1] = eu[1]; X3[2] = eu[2]; Z3[0] = ev[0]; Z3[1] = ev[1]; Z3[2] = ev[2]; }
     const slim = Math.min(v.hx, v.hz) < 1.6;
     sheet.put(v, eu[0] * x + dir[0] * y + ev[0] * z, eu[1] * x + dir[1] * y + ev[1] * z, eu[2] * x + dir[2] * y + ev[2] * z, X3, Z3, q.tone[i]!, lo > v.b + 0.01 ? lo : y0, hi < v.t - 0.01 ? hi : v.t, burn, slim || v.skin === Skin.Lamp ? 1 : heat * 0.47, y0, v.t);
     return v;
@@ -532,7 +535,7 @@ export class Wreckage {
 
   /** Two to four fire drones: they come down out of the sky, play water on it, and blink. */
   private crews(q: Act, dt: number, age: number, cam: THREE.Vector3) {
-    if (age < 8 || a.copy(q.sheet.group.position).distanceTo(cam) > 1600 || !q.fires.length) return;
+    if (this.war || age < 8 || a.copy(q.sheet.group.position).distanceTo(cam) > 1600 || !q.fires.length) return;
     if (!this.shards.length) { this.loose.group.position.copy(this.anchor.copy(q.sheet.group.position)); this.loose.group.updateMatrix(); }
     const n = clamp(Math.round(q.size / 9) + 1, 2, 4), T = this.clock, r = new Rng(q.w.s), in_ = smoothstep(8, 19, age), out = smoothstep(860, 900, age), { eu, ev, dir } = q.o;
     for (let i = 0; i < n; i++) {
@@ -577,8 +580,7 @@ export class Wreckage {
   dispose() {
     for (const q of [...this.acts.values()]) this.remove(q);
     this.loose.dispose();
-    this.kit.mat.dispose();
-    this.kit.depth.dispose();
+    this.kit.dispose();
     this.body.group.remove(this.root);
     this.pall.dispose();
   }

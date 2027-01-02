@@ -1,0 +1,115 @@
+import type { Rgb } from '../../core/math';
+import { Rng } from '../../core/rng';
+import type { Bld, PortPlan, PortStyle } from '../../universe/harbourplan';
+import { K } from '../stationkit';
+import { M } from './harbour-mat';
+import { BRASS, CHALK, DARK, IRON, ROPE, blend, dull, type Hole, type P3, type PortKit } from './harbour-kit';
+
+/** Seven ways to build a street on a shore. Each house is drawn about its own middle, floor at 0, front along +z. */
+
+const FLOOR = 3.3;
+/** What a building's walls are, outside and in, for one house of a style: a colour that is the street's but not its neighbour's. */
+function skinOf(p: PortKit, style: PortStyle, b: Bld): { wall: Rgb; kind: number; roof: Rgb; trim: Rgb; door: Rgb } {
+  const r = new Rng(b.seed ^ 0x51), L = p.L, v = r.range(0.85, 1.15), pick = r.pick(L.paint), other = L.paint[(L.paint.indexOf(pick) + 1) % 3]!;
+  switch (style) {
+    case 'gables': { const q = r.next(); return q < 0.5 ? { wall: dull(r.pick([[0.27, 0.095, 0.055], [0.2, 0.075, 0.05], [0.31, 0.15, 0.075], [0.16, 0.085, 0.07]] as Rgb[]), v), kind: M.brick, roof: dull(L.roof, v), trim: CHALK, door: pick } : { wall: dull(blend(pick, [0.42, 0.4, 0.34], 0.35), v), kind: M.plaster, roof: dull(L.roof, v), trim: CHALK, door: other }; }
+    case 'terraces': return { wall: r.chance(0.72) ? dull([0.56, 0.53, 0.47], v * 0.92) : dull(blend(pick, [0.55, 0.5, 0.42], 0.55), v), kind: M.plaster, roof: dull([0.5, 0.45, 0.38], v), trim: pick, door: r.chance(0.6) ? L.paint[0] : other };
+    case 'works': return { wall: dull(r.pick([L.paint[0], [0.2, 0.21, 0.2], [0.28, 0.25, 0.2], L.paint[1]] as Rgb[]), v * 0.8), kind: K.box, roof: [0.13, 0.135, 0.14], trim: L.paint[2], door: L.paint[2] };
+    case 'turf': return { wall: dull(L.wood, v * 0.9), kind: M.board, roof: dull(L.turf, v), trim: pick, door: pick };
+    case 'hulks': return { wall: dull(blend(pick, [0.2, 0.17, 0.13], 0.3), v), kind: M.strake, roof: dull(r.pick([[0.075, 0.07, 0.065], [0.24, 0.06, 0.04], [0.1, 0.12, 0.12]] as Rgb[]), v), trim: other, door: other };
+    case 'shells': return { wall: dull(blend(r.pick([[0.52, 0.42, 0.36], [0.42, 0.46, 0.5], [0.5, 0.47, 0.4], [0.38, 0.3, 0.36]] as Rgb[]), pick, 0.16), v), kind: M.nacre, roof: dull([0.45, 0.4, 0.4], v), trim: pick, door: other };
+    default: return { wall: dull(r.chance(0.5) ? L.wood : blend(pick, L.wood, 0.25), v * 1.1), kind: M.board, roof: dull([0.3, 0.215, 0.1], v), trim: pick, door: other };
+  }
+}
+export type Skin = ReturnType<typeof skinOf>;
+
+/** The roof a style has, on something `w` by `d` whose walls stop at `y`. */
+function roofOn(p: PortKit, style: PortStyle, b: Bld, s: Skin, y: number) {
+  const { k, L } = p, r = new Rng(b.seed ^ 0x33), { w, d } = b;
+  if (style === 'gables') {
+    const rise = w * r.range(0.5, 0.66), steps = r.int(4, 6), look = r.int(0, 2); p.pitch(w, d - 0.5, y, rise, 0.06, M.tile, s.roof, { end: 0 }); p.gable(w, -d / 2 + 0.25, y, rise, () => k.mat(s.wall, s.kind, 2), -1);
+    // The face of the house goes on up past the roof, as far as the owner could afford.
+    k.mat(s.wall, s.kind, 2); const cap = (x: number, h: number, ww: number) => { k.mat(s.trim, K.leaf, 1).box(x, h, d / 2 - 0.2, ww + 0.16, 0.13, 0.56, 0.02); k.mat(s.wall, s.kind, 2); };
+    if (look === 0) for (let i = 0; i < steps; i++) { const ww = w * (1 - i / steps) - 0.02, h = (rise + 0.7) / steps; k.box(0, y + i * h, d / 2 - 0.2, ww, h + 0.01, 0.42); for (const e of [-1, 1]) cap(e * (ww / 2 - w / steps / 4), y + (i + 1) * h, w / steps / 2); }
+    else if (look === 1) { const n = 9, at = (t: number): number => (w / 2) * (t < 0.3 ? 1 - t * 0.5 : t < 0.55 ? 0.85 - Math.sin(((t - 0.3) / 0.25) * 1.57) * 0.4 : 0.45 * Math.cos(((t - 0.55) / 0.45) * 1.45)); for (let i = 0; i < n; i++) { const a = at(i / n), h = (rise + 0.9) / n; k.box(0, y + i * h, d / 2 - 0.2, a * 2, h + 0.01, 0.42); } cap(0, y + rise + 0.9, w * 0.12); k.mat(s.trim, K.leaf).ball(0, y + rise + 1.25, d / 2 - 0.2, 0.22, 9); for (const e of [-1, 1]) k.ball(e * w * 0.45, y + 0.35, d / 2 - 0.1, 0.24, 9); }
+    else { k.box(0, y, d / 2 - 0.2, w * 0.56, rise + 0.4, 0.42); cap(0, y + rise + 0.4, w * 0.56); for (const e of [-1, 1]) { k.box(e * w * 0.39, y, d / 2 - 0.2, w * 0.22, rise * 0.42, 0.42); cap(e * w * 0.39, y + rise * 0.42, w * 0.22); } k.mat(s.trim, K.leaf).tri([-w * 0.3, y + rise + 0.5, d / 2 + 0.06], [w * 0.3, y + rise + 0.5, d / 2 + 0.06], [0, y + rise + 1.2, d / 2 + 0.06]); k.tri([w * 0.3, y + rise + 0.5, d / 2 - 0.3], [-w * 0.3, y + rise + 0.5, d / 2 - 0.3], [0, y + rise + 1.2, d / 2 - 0.3]); }
+    p.window(0, y + rise * 0.34, d / 2 + 0.02, 0.85, 1.15, { frame: s.trim }); k.mat(L.wood, M.board).bar([0, y + rise * 0.34 + 1.6, d / 2 - 0.2], [0, y + rise * 0.34 + 1.6, d / 2 + 1.25], 0.16, 0.2); k.mat(IRON).rod([0, y + rise * 0.34 + 1.5, d / 2 + 1.1], [0, y + rise * 0.34 + 1.1, d / 2 + 1.1], 0.05, 6);
+    const c = r.chance(0.5) ? 1 : -1; k.mat(dull(s.wall, 0.8), s.kind, 3).box(c * w * 0.28, y + rise * 0.3, -d * 0.2, 0.75, rise * 0.95, 0.75); k.mat(DARK).box(c * w * 0.28, y + rise * 1.25, -d * 0.2, 0.9, 0.12, 0.9); if (r.chance(0.5)) { const q = p.spot(c * w * 0.28, y + rise * 1.3, -d * 0.2); p.fires.push({ ...q, size: 0, smoke: 0.55 }); }
+  } else if (style === 'terraces') {
+    const dome = r.chance(0.34); k.mat(s.wall, s.kind, 4); for (const e of [-1, 1]) { k.box(0, y, e * (d / 2 - 0.12), w, 0.75, 0.24); k.box(e * (w / 2 - 0.12), y, 0, 0.24, 0.75, d - 0.48); } k.mat(blend(s.wall, [0.34, 0.2, 0.12], 0.55), M.plaster, 6).box(0, y, 0, w - 0.4, 0.08, d - 0.4);
+    if (dome) { const R = Math.min(w, d) * 0.3; k.mat(r.chance(0.5) ? s.trim : s.wall, M.plaster, 2).at(r.range(-0.6, 0.6), y + 0.1, -d * 0.1, () => { k.lathe([[R, 0], [R, 0.5], [R * 0.97, 0.7], ...[0.2, 0.45, 0.7, 0.95, 1.2, 1.42].map((a) => [Math.cos(a) * R * 0.97, 0.7 + Math.sin(a) * R * 0.95] as [number, number]), [0, 0.7 + R * 0.95]], 20); k.mat(BRASS).rod([0, 0.6 + R * 0.95, 0], [0, 1.6 + R * 0.95, 0], 0.03, 5); k.ball(0, 1.1 + R * 0.95, 0, 0.14, 8); }); }
+    else { const c = r.pick(L.cloth), x = r.range(-0.15, 0.15) * w; k.mat(L.wood); for (const e of [-1, 1]) for (const f of [-1, 1]) k.rod([x + e * w * 0.24, y, f * d * 0.22], [x + e * w * 0.24, y + 2.2, f * d * 0.22], 0.05, 5); k.mat(c, M.stripe).sheet([x - w * 0.28, y + 2.25, d * 0.27], [w * 0.56, 0, 0], [0, 0.12, -d * 0.54], 1); k.sheet([x - w * 0.28, y + 2.37, -d * 0.27], [w * 0.56, 0, 0], [0, -0.12, d * 0.54], 1); k.mat([0.3, 0.12, 0.06], K.leaf); for (let i = 0; i < 3; i++) k.at(r.range(-0.4, 0.4) * w, y, r.range(-0.4, 0.4) * d, () => k.lathe([[0, 0], [0.16, 0], [0.26, 0.3], [0.2, 0.5], [0.16, 0.5]], 10)); p.line([-w * 0.4, y + 0.9, d * 0.36], [w * 0.4, y + 0.9, d * 0.36], 0.15, 0.01); for (let i = 0; i < 4; i++) { const u = (i / 4 - 0.35) * w * 0.8; k.mat(r.pick(L.cloth), K.leaf, i).sheet([u, y + 0.2, d * 0.37], [w * 0.14, 0, 0], [0, 0.62, 0], 2); k.sheet([u + w * 0.14, y + 0.2, d * 0.36], [-w * 0.14, 0, 0], [0, 0.62, 0], 2); } }
+  } else if (style === 'works') {
+    const n = Math.max(2, Math.round(w / 4.6)), ww = w / n, rise = 1.7; for (let i = 0; i < n; i++) { const x0 = -w / 2 + i * ww, x1 = x0 + ww; k.mat(s.roof, K.box, i).quad([x0, y, d / 2 + 0.2], [x0, y, -d / 2 - 0.2], [x1, y + rise, -d / 2 - 0.2], [x1, y + rise, d / 2 + 0.2], [-d / 2, 0, d / 2, ww]); k.mat([0.02, 0.025, 0.03], K.glass).quad([x1, y, -d / 2 - 0.2], [x1, y, d / 2 + 0.2], [x1, y + rise, d / 2 + 0.2], [x1, y + rise, -d / 2 - 0.2]); const c = L.light; p.eve.glow([c[0], c[1], c[2]], 0.5).quad([x1 + 0.03, y + 0.2, -d / 2], [x1 + 0.03, y + 0.2, d / 2], [x1 + 0.03, y + rise - 0.25, d / 2], [x1 + 0.03, y + rise - 0.25, -d / 2]); k.mat(IRON); for (let j = 0; j <= d / 1.6; j++) k.box(x1 + 0.05, y, -d / 2 + j * 1.6, 0.06, rise, 0.07); k.mat(s.wall, K.box, 3); k.tri([x0, y, d / 2], [x1, y, d / 2], [x1, y + rise, d / 2]); k.tri([x1, y, -d / 2], [x0, y, -d / 2], [x1, y + rise, -d / 2]); }
+    for (let i = 0; i < n; i++) if (r.chance(0.7)) k.at(-w / 2 + (i + 0.45) * ww, y + 0.7, r.range(-0.3, 0.3) * d, () => { k.mat([0.24, 0.24, 0.23]).lathe([[0.22, -0.4], [0.22, 0.6], [0.42, 0.75], [0.46, 1.1], [0.1, 1.4], [0, 1.4]], 10); });
+  } else if (style === 'turf') {
+    const rise = w * 0.56; p.pitch(w, d, y, rise, 1.15, M.turf, s.roof, { th: 0.42, belly: 0.25, end: 0.55 }); for (const f of [1, -1] as const) p.gable(w - 0.3, f * (d / 2 - 0.1), y, rise + 0.2, () => k.mat(s.wall, M.board, 2), f);
+    // Crossed boards at each end of the ridge, cut into the heads of whatever lives round here.
+    for (const f of [-1, 1]) for (const e of [-1, 1]) { const z = f * (d / 2 + 0.5); k.mat(s.trim, M.board, 4).bar([e * (w / 2 + 0.9), y - 1, z], [-e * 0.75, y + rise + 1.35, z], 0.1, 0.34); k.at(-e * 0.78, y + rise + 1.4, z, () => { k.box(-e * 0.22, -0.05, 0, 0.6, 0.3, 0.11, 0.04); k.box(-e * 0.5, -0.14, 0, 0.16, 0.16, 0.1, 0.02); }); }
+    const q = p.spot(0, y + rise + 0.3, -d * 0.15); p.fires.push({ ...q, size: 0, smoke: 0.7 }); k.mat(DARK).box(0, y + rise + 0.25, -d * 0.15, 0.7, 0.35, 0.9);
+  } else if (style === 'hulks') { p.hull(w + 1.5, d + 0.6, y - 1.1, w * 0.5 + 1.6, s.wall, s.roof, { skirt: Math.max(0, y - 1.3) }); }
+  else if (style === 'shells') shell(p, b, s, y);
+  else {
+    const rise = w * r.range(0.62, 0.78); p.pitch(w, d, y, rise, 0.85, M.thatch, s.roof, { th: 0.34, belly: -0.45, n: 5, end: 0.95 }); for (const f of [1, -1] as const) p.gable(w, f * (d / 2), y, rise, () => k.mat(s.wall, M.board, 2), f);
+    k.mat(L.wood, M.board); for (const f of [-1, 1]) for (const e of [-1, 1]) k.bar([e * 1.1, y + rise - 1.1, f * (d / 2 + 0.95)], [-e * 0.7, y + rise + 1.15, f * (d / 2 + 1)], 0.1, 0.2); for (let i = 0; i < 4; i++) k.bar([-0.5, y + rise + 0.18, (i / 3 - 0.5) * d], [0.5, y + rise + 0.18, (i / 3 - 0.5) * d], 0.1);
+    if (r.chance(0.5)) { const q = p.spot(0, y + rise + 0.4, -d * 0.2); p.fires.push({ ...q, size: 0, smoke: 0.5 }); }
+  }
+}
+/** Something grew it, or somebody built it to look so: a whorl, standing on its mouth. */
+function shell(p: PortKit, b: Bld, s: Skin, y: number) {
+  const { k } = p, r = new Rng(b.seed ^ 0x7), R = Math.min(b.w, b.d) / 2, tall = R * r.range(0.9, 1.9) + b.floors * 1.1, N = 26, J = 34, turns = r.range(2.6, 3.8), hand = r.chance(0.5) ? 1 : -1;
+  const at = (i: number, j: number): P3 => { const a = (i / N) * 6.2832, t = j / J, rib = 0.5 + 0.5 * Math.sin((t * turns + (hand * i) / N) * 6.2832), q = (R + 0.55) * Math.pow(1 - t, 0.78) * (1 + 0.15 * rib * (1 - t * 0.5)) + 0.04; const lean = t * t * 0.5; return [Math.cos(a) * q * (b.w / 2 / R) + lean, y - 0.35 + t * tall + 0.25 * rib * (1 - t), Math.sin(a) * q * (b.d / 2 / R)]; };
+  k.mat(s.wall, M.nacre, 2); const from = k.nv; for (let j = 0; j <= J; j++) for (let i = 0; i <= N; i++) { const q = at(i, j), u = at(i + 1, j), v = at(i - 1, j), a = at(i, Math.min(J, j + 1)), c = at(i, Math.max(0, j - 1)), x: P3 = [u[0] - v[0], u[1] - v[1], u[2] - v[2]], w: P3 = [a[0] - c[0], a[1] - c[1], a[2] - c[2]]; const n: P3 = [w[1] * x[2] - w[2] * x[1], w[2] * x[0] - w[0] * x[2], w[0] * x[1] - w[1] * x[0]]; if (Math.hypot(...n) < 1e-6) n[1] = 1; k.vert(...q, ...n, (i / N) * R * 6, (j / J) * tall * 1.5); }
+  for (let j = 0; j < J; j++) for (let i = 0; i < N; i++) { const a = from + j * (N + 1) + i, c = a + N + 1; k.face(a, c, a + 1); k.face(a + 1, c, c + 1); }
+  const top = at(0, J); k.mat(BRASS).rod([0.5, y + tall - 0.6, 0], [0.5, y + tall + 0.9, 0], 0.03, 5); k.glow(p.L.light, 2.4).ball(top[0], y + tall + 0.95, 0, 0.13, 8); p.sparks.push({ ...p.spot(0.5, y + tall + 0.95, 0), s: 0.9, c: [p.L.light[0], p.L.light[1], p.L.light[2]], k: 0 });
+  for (let i = 0; i < 5; i++) { const a = 1.57 + (i - 2) * 0.62, t = 0.1 + r.next() * 0.28, q = at((a / 6.2832) * N, t * J); p.k.at(q[0], q[1], q[2], () => p.eve.at(q[0], q[1], q[2], () => { k.mat(BRASS, K.metal).lathe([[0.42, 0], [0.44, 0.09], [0.34, 0.1], [0.33, 0.03]], 14); k.mat([0.02, 0.022, 0.028], K.glass).lathe([[0.33, 0.03], [0, 0.04]], 14); p.eve.glow(p.L.light, r.range(0.7, 1.5)).lathe([[0.32, 0.05], [0, 0.06]], 14); }, Math.PI / 2 - a, Math.PI / 2 - 0.35), Math.PI / 2 - a, Math.PI / 2 - 0.35); }
+}
+
+/** A house with the door shut. */
+export function house(p: PortKit, style: PortStyle, b: Bld, plan: PortPlan) {
+  const s = skinOf(p, style, b), r = new Rng(b.seed), { k, L } = p, { w, d } = b, big = style === 'works', h = style === 'turf' ? 1.9 : style === 'hulks' ? 2.3 : style === 'stilts' ? 2.5 * b.floors : style === 'shells' ? 1.2 : style === 'terraces' ? 3.05 : b.h;
+  p.at(b, () => {
+    const low = Math.min(...[-1, 1].flatMap((u) => [-1, 1].map((v) => { const q = p.spot((u * w) / 2, 0, (v * d) / 2); return plan.level(q.x, q.z) - b.y; }))) - 0.5;
+    if (style === 'shells') { p.solid(0, 0, w * 0.5, d * 0.36, low, h + 3, { top: false }); p.solid(0, 0, w * 0.36, d * 0.5, low, h + 3); k.mat(s.wall, M.nacre, 3).lathe([[w * 0.52, low], [w * 0.55, 0.3], [w * 0.5, h]], 20); k.at(0, 0, d * 0.5 + 0.18, () => p.eve.at(0, 0, d * 0.5 + 0.18, () => { k.mat(BRASS).lathe([[0, 0]], 3); k.mat(s.wall, M.nacre).box(0, low, -0.3, 1.7, 2.35 - low, 0.7, 0.2); p.door(0, 0, 0.06, 1.05, 1.95, s.door); })); roofOn(p, style, b, s, h); return; }
+    if (style === 'hulks') { roofOn(p, style, b, s, h); p.solid(0, -0.4, w / 2 + 0.3, d / 2 - 0.4, low, h + 2); k.mat(s.trim, K.leaf, 2); for (const e of [-1, 1]) p.window(e * w * 0.27, 1.1, d / 2 + 0.36, 0.8, 0.9, { frame: BRASS }); p.door(0, 0.05, d / 2 + 0.34, 1.05, 2, s.door); for (const e of [-1, 1]) for (const z of [-0.25, 0.2]) { k.mat(L.wood, M.board).bar([e * (w / 2 + 1.9), low + 0.2, z * d], [e * (w / 2 + 0.55), 1.7, z * d], 0.16); } if (r.chance(0.5)) p.barrel(w * 0.5 + 0.1, low + 0.5, d / 2 + 0.9); return; }
+    // Body: one box, or for a cube on a hillside two.
+    k.mat(s.wall, s.kind, r.int(0, 9)); k.box(0, low, 0, w, h - low, d, style === 'terraces' ? 0.08 : 0); p.solid(0, 0, w / 2, d / 2, low, h + (style === 'terraces' ? 0.7 : 1.5), { top: false });
+    if (style === 'terraces' && b.floors > 1) { const ww = w * r.range(0.5, 0.75), e = r.chance(0.5) ? 1 : -1, dd = d * 0.72, up: Bld = { ...b, w: ww, d: dd, seed: b.seed + 1, floors: b.floors - 1 }; k.at(e * (w - ww) / 2, h, -(d - dd) / 2, () => p.eve.at(e * (w - ww) / 2, h, -(d - dd) / 2, () => p.late.at(e * (w - ww) / 2, h, -(d - dd) / 2, () => { k.mat(s.wall, s.kind, 3).box(0, 0, 0, ww, 2.9, dd, 0.08); p.window(0, 0.9, dd / 2, 0.7, 1.1, { frame: s.trim }); if (ww > 4.5) p.window(ww * 0.3, 0.9, dd / 2, 0.7, 1.1, { frame: s.trim }); roofOn(p, style, up, s, 2.9); }))); k.mat(s.wall, s.kind, 4); for (const z of [1, -1]) k.box(0, h, z * (d / 2 - 0.12), w, 0.7, 0.24); for (const x of [1, -1]) k.box(x * (w / 2 - 0.12), h, 0, 0.24, 0.7, d - 0.5); k.mat(blend(s.wall, [0.34, 0.2, 0.12], 0.5), M.plaster, 6).box(0, h, 0, w - 0.4, 0.06, d - 0.4); if (r.chance(0.7)) { k.mat(r.pick(L.cloth), M.stripe).sheet([-e * w * 0.46, h + 2.1, d / 2 - 0.3], [e * (w - ww) * 0.9, 0, 0], [0, 0.45, -d * 0.55], 1); k.sheet([-e * w * 0.46 + e * (w - ww) * 0.9, h + 2.09, d / 2 - 0.3], [-e * (w - ww) * 0.9, 0, 0], [0, 0.45, -d * 0.55], 1); k.mat(L.wood).rod([-e * w * 0.46, h, d / 2 - 0.35], [-e * w * 0.46, h + 2.1, d / 2 - 0.35], 0.04, 5); } } else roofOn(p, style, b, s, h);
+    const cols = Math.max(1, Math.floor((w - 0.8) / (big ? 3.4 : style === 'terraces' ? 2.3 : 1.75))), fh = style === 'stilts' ? 2.5 : FLOOR, rows = style === 'terraces' || style === 'turf' ? 1 : b.floors, side = r.int(0, cols - 1), shop = style === 'gables' && r.chance(0.4), ww = big ? 2.3 : style === 'terraces' ? 0.72 : style === 'turf' ? 0.6 : 0.95, wh = big ? 1.1 : style === 'turf' ? 0.7 : style === 'stilts' ? 1.1 : 1.5, shut = style === 'gables' || style === 'stilts' ? (r.chance(0.65) ? s.door : undefined) : style === 'terraces' ? s.trim : undefined;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const u = ((i + 0.5) / cols - 0.5) * (w - 0.6), y = j * fh;
+      if (!j && i === side) { if (big) { k.mat(IRON, K.hull, 2).box(u, 0, d / 2 + 0.06, 2.9, 3, 0.1); k.mat([0.5, 0.3, 0.03], K.hazard).box(u, 0.1, d / 2 + 0.13, 2.7, 0.4, 0.04); } else p.door(u, 0.02, d / 2, 1, style === 'turf' ? 1.7 : 2.15, s.door); if (style !== 'works') { k.mat(L.stone, M.block).box(u, -0.14, d / 2 + 0.45, 1.5, 0.16, 0.9); } if (r.chance(0.35) && !big) { k.at(u - 0.85, 2, d / 2 + 0.1, () => p.lantern(0, 0, 0.16, { p: 3.5, r: 7, far: false })); } }
+      else if (shop && !j) { if (i === (side + 1) % cols) { const sw = w - 1.9, su = ((side + 0.5) / cols - 0.5 > 0 ? -1 : 1) * 0.75; k.mat(s.door, K.metal, 2).box(su, 0, d / 2 + 0.1, sw, 0.8, 0.3); k.mat([0.02, 0.022, 0.028], K.glass).box(su, 0.8, d / 2 + 0.05, sw - 0.1, 1.5, 0.1); p.eve.glow(L.light, 1.1).box(su, 0.85, d / 2 + 0.07, sw - 0.2, 1.4, 0.1); k.mat(r.pick(L.cloth), M.stripe).sheet([su - sw / 2, 2.35, d / 2 + 1.35], [sw, 0, 0], [0, 0.6, -1.3], 1); k.sheet([su + sw / 2, 2.33, d / 2 + 1.35], [-sw, 0, 0], [0, 0.6, -1.3], 1); } }
+      else p.window(u, y + (style === 'turf' ? 0.75 : 0.95), d / 2, ww, wh, { shut, frame: style === 'terraces' ? s.trim : undefined });
+      if (style !== 'terraces' && r.chance(0.75)) { const q = [0, 0] as const; void q; k.at(0, 0, 0, () => p.eve.at(0, 0, 0, () => p.late.at(0, 0, 0, () => p.window(u, y + (style === 'turf' ? 0.75 : 0.95), d / 2, ww, wh, { frame: undefined }), Math.PI), Math.PI), Math.PI); }
+    }
+    // Ends of rows show their sides.
+    if (style !== 'turf') for (const e of [-1, 1]) for (let j = 0; j < rows; j++) if (r.chance(0.6)) k.at((e * w) / 2, 0, 0, () => p.eve.at((e * w) / 2, 0, 0, () => p.late.at((e * w) / 2, 0, 0, () => p.window(r.range(-0.25, 0.25) * d, j * fh + 0.95, 0, ww * 0.9, wh, {}), (e * Math.PI) / 2), (e * Math.PI) / 2), (e * Math.PI) / 2);
+    if (style === 'gables') { k.mat(s.trim, K.leaf, 1); for (let j = 1; j < rows; j++) k.box(0, j * FLOOR - 0.12, d / 2 + 0.03, w, 0.16, 0.14); k.mat(L.stone, M.block, 3).box(0, low, 0, w + 0.06, -low + 0.35, d + 0.06); }
+    if (style === 'stilts') { k.mat(L.wood, M.board, 2); for (const e of [-1, 1]) { k.rod([e * (w / 2 + 0.05), low - 2, d / 2], [e * (w / 2 + 0.05), h, d / 2], 0.13, 7); k.rod([e * (w / 2 + 0.05), low - 2, -d / 2], [e * (w / 2 + 0.05), h, -d / 2], 0.13, 7); } if (r.chance(0.55)) { const e = r.chance(0.5) ? 1 : -1; p.net((u, v) => [e * (w / 2 + 0.12 + 0.3 * Math.sin(v * 3.1)), h * (0.95 - v * 0.8) - 0.16 * Math.sin(u * 9.4) * (1 - v), (u - 0.5) * d * 0.8], 10, 6, r.pick([ROPE, [0.1, 0.18, 0.18], [0.3, 0.12, 0.06]] as Rgb[])); } p.lantern(w * 0.5 + 0.35, h - 0.55, d / 2 + 0.5, { p: 3.5, r: 7, far: false, hang: 0.3 }); }
+    if (big && r.chance(0.6)) { const x = r.chance(0.5) ? 1 : -1; k.mat([0.2, 0.2, 0.2]).rod([x * (w / 2 + 0.3), low, -d * 0.2], [x * (w / 2 + 0.3), h + 3, -d * 0.2], 0.22, 9); k.rod([x * (w / 2 + 0.3), h + 3, -d * 0.2], [x * (w / 2 + 0.3), h + 3.5, -d * 0.2], 0.3, 9); p.fires.push({ ...p.spot(x * (w / 2 + 0.3), h + 3.6, -d * 0.2), size: 0, smoke: 1 }); }
+  });
+}
+
+/** Everything about one that can be walked into, short of what is in it: walls with holes, floor, ceiling, and the town's own sort of roof. Gives back how high the rafters are at z. */
+export function frame(p: PortKit, style: PortStyle, b: Bld, inside: (o: { hx: number; hz: number; top: number; s: Skin }) => void) {
+  const s = skinOf(p, style, b), { k, L } = p, { w, d } = b, r = new Rng(b.seed ^ 0x99), rafters = style === 'hulks' || style === 'stilts' || style === 'turf', h = style === 'turf' ? 2.5 : style === 'hulks' ? 2.5 : style === 'stilts' ? 2.9 : FLOOR, th = 0.34;
+  p.at(b, () => {
+    const low = -1.2, hx = w / 2 - th / 2, hz = d / 2 - th / 2, skin = () => k.mat(s.wall, s.kind, 2), lineC: Rgb = style === 'gables' || style === 'terraces' || style === 'shells' ? [0.46, 0.42, 0.34] : dull(L.wood, 1.25), lining = () => k.mat(lineC, style === 'gables' || style === 'terraces' || style === 'shells' ? M.plaster : style === 'works' ? K.wall : M.board, 4), wy = 0.95, wt = Math.min(h - 0.35, 2.3), wide = b.use === 'shed' ? w * 0.7 : b.use === 'store' ? 2.6 : 1.5;
+    const pane = (u: number, ww = 1.25): Hole => ({ u, w: ww, y0: wy, y1: wt, pane: true });
+    p.wall(0, hz, 0, w, low, h, th, [{ u: 0, w: wide, y0: 0.02, y1: b.use === 'store' ? 2.75 : 2.35 }, ...(w > 9 ? [pane(-w * 0.31), pane(w * 0.31)] : [pane(-w * 0.34, 0.95), pane(w * 0.34, 0.95)])], skin, lining);
+    p.wall(0, -hz, Math.PI, w, low, h, th, b.use === 'store' ? [] : [pane(w * 0.26, 1)], skin, lining);
+    for (const e of [-1, 1]) p.wall(e * hx, 0, (e * Math.PI) / 2, d - th * 2, low, h, th, style === 'hulks' ? [] : [pane(-e * d * 0.12)], skin, lining);
+    k.mat(style === 'works' ? [0.2, 0.2, 0.195] : dull(L.wood, 1.15), style === 'works' ? K.deck : M.plank, 7).sheet([-w / 2, 0, d / 2], [w, 0, 0], [0, 0, -d], 1.6); k.mat(L.stone, M.block).box(0, -0.55, d / 2 + 0.5, wide + 0.6, 0.5, 1); p.slab(0, 0, w / 2, d / 2, 0); p.slab(0, d / 2 + 0.5, wide / 2 + 0.3, 0.5, -0.05);
+    const top = h;
+    if (rafters) { const rise = style === 'hulks' ? w * 0.5 : w * 0.6; p.lid(0, 0, w / 2, d / 2, top + rise * 0.45); k.mat(DARK, M.board, 3); for (let i = 0; i < 3; i++) k.bar([-w / 2 + 0.2, top - 0.1, (i - 1) * d * 0.3], [w / 2 - 0.2, top - 0.1, (i - 1) * d * 0.3], 0.2, 0.22); roofOn(p, style, b, s, h); p.solid(0, 0, w / 2, d / 2, top + rise * 0.5, top + rise * 0.9); }
+    else {
+      k.mat(dull(lineC, 0.9), style === 'works' ? K.wall : M.plank, 5); k.sheet([-w / 2, top - 0.02, -d / 2], [w, 0, 0], [0, 0, d], 1.8); k.mat(DARK, M.board, 3); for (let i = 0; i < 4; i++) k.box(0, top - 0.24, (i / 3 - 0.5) * (d - 1.2), w - th * 2, 0.22, 0.2); p.lid(0, 0, w / 2, d / 2, top - 0.2);
+      const full = style === 'shells' || style === 'terraces' ? h : Math.max(h, b.h); if (full > h + 0.5) { k.mat(s.wall, s.kind, 2).box(0, h, 0, w, full - h, d); const cols = Math.floor((w - 0.8) / (style === 'works' ? 3.2 : 1.9)); for (const t of [0, Math.PI]) k.at(0, 0, 0, () => p.eve.at(0, 0, 0, () => p.late.at(0, 0, 0, () => { for (let j = 1; j * FLOOR < full - 1; j++) for (let i = 0; i < cols; i++) p.window(((i + 0.5) / cols - 0.5) * (w - 0.6), j * FLOOR + 0.8, d / 2, style === 'works' ? 2.2 : 0.95, style === 'works' ? 1.1 : 1.5, { shut: style === 'gables' && b.use !== 'store' ? s.door : undefined }); }, t), t), t); if (style === 'gables') { k.mat(s.trim, K.leaf, 1); for (let j = 1; j * FLOOR < full; j++) k.box(0, j * FLOOR - 0.12, d / 2 + 0.03, w, 0.16, 0.16); } }
+      p.solid(0, 0, w / 2, d / 2, h, full + 1.2); roofOn(p, style, b, s, full);
+    }
+    if (style === 'shells') for (const e of [-1, 1]) for (const f of [-1, 1]) k.at((e * w) / 2, 0, (f * d) / 2, () => { k.mat(s.wall, M.nacre, 3).lathe([[0.55, low], [0.6, 0.4], [0.42, h * 0.6], [0.5, h + 0.1], [0, h + 0.8]], 12); });
+    if (b.use !== 'shed') { const g = r.chance(0.5) ? 1 : -1; for (const e of b.use === 'store' ? [-1, 1] : [g]) p.leaf(e * (wide / 2), d / 2 + 0.06, wide * (b.use === 'store' ? 0.5 : 0.96), b.use === 'store' ? 2.7 : 2.3, s.door, e > 0 ? 0.25 : Math.PI - 0.25); }
+    p.indoors(w / 2 - 0.12, d / 2 - 0.12, -0.3, top + (rafters ? w * 0.6 : -0.02), () => inside({ hx: w / 2 - th, hz: d / 2 - th, top, s }));
+  });
+}

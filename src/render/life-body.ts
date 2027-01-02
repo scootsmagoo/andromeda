@@ -298,6 +298,8 @@ export interface Beast {
   top: number;
   /** Longest stride that keeps the feet out of each other's way. */
   stride: number;
+  /** Where a line from inside the trunk or neck comes out through the hide: for whoever has to make it a saddle. */
+  hide(from: P3, dir: P3): P3;
   near(q: number): Generator<void, THREE.BufferGeometry>;
   mid(): Generator<void, THREE.BufferGeometry>;
   /** For the far side of the valley: a few hundred triangles and the right outline. */
@@ -771,6 +773,7 @@ export function buildBeast(g: Genome, seed: number): Beast {
 
   return {
     g, legs, neck, head: { y: hd[1], z: hd[2], tilt: h.tilt }, eyeDir,
+    hide: (o, d) => { const a = act, l = actL, f = fat; reset(); const p = hit(o, d, 3); act = a; actL = l; fat = f; return p; },
     graze: best.a, drop: g.trunk > 0 ? 0 : clamp(best.y - 0.03, 0, hF * 0.36),
     lie: Math.max(0.02, Math.min(yM - by * (g.dome ? 0.5 : 1), yF - cy, yR - ry) - 0.015),
     top: max[1], stride: arch ? 0.5 : sprawl ? 0.6 : clamp(gap * 1.75 / (rows > 2 ? 1 : 1.15), 0.55, 1.25),
@@ -781,13 +784,14 @@ export function buildBeast(g: Genome, seed: number): Beast {
       // Several bodies may be growing at once, each with its own idea of `act`, but steps never interleave inside one beast.
       parts.push(yield* sdfMesh(job(cell, 0, min, max, cover)));
       if (split) parts.push(yield* sdfMesh(job(Math.min(cell * 0.56, R * 0.13), 0, lo, hi)));
-      const t = trim(1);
+      yield; const t = trim(1);
       yield;
       return join(parts, t);
     },
     *mid() {
       const flesh = yield* sdfMesh(job(clamp(0.05 * Math.sqrt(th), 0.036, 0.062), arch ? 0.005 : 0.009, min, max));
-      return join([flesh], trim(0));
+      yield; const t = trim(0); yield;
+      return join([flesh], t);
     },
     *far() {
       const flesh = yield* sdfMesh(job(clamp(0.1 * Math.sqrt(th), 0.075, 0.115), arch ? 0.014 : 0.022, min, max));

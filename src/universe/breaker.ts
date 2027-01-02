@@ -2,7 +2,7 @@ import { hex, lerp, smoothstep, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { FACTIONS } from './civ';
 import { distLy, encodeAddress, starsNear } from './galaxy';
-import { generateSystem, isGiant } from './system';
+import { isGiant, pristine } from './system';
 import type { PlanetDef, StarRef } from './types';
 
 /**
@@ -121,7 +121,7 @@ function step(e: Engine, k: number, from: StarRef | null, seen: Map<number, numb
     const near = starsNear(at, reach).filter((s) => s.seed !== from?.seed && !seen.has(s.seed) && s.kind !== 'blackhole' && s.kind !== 'neutron' && s.kind !== 'O' && distLy(s.pos, e.beat) < e.leash);
     const start = rng.int(0, Math.max(0, near.length - 1));
     for (let i = 0; i < near.length; i++) {
-      const star = near[(start + i * 7919) % near.length]!, sys = generateSystem(star);
+      const star = near[(start + i * 7919) % near.length]!, sys = pristine(star);
       if (!sys.civ.faction || encodeAddress(star) === SPARED) continue;
       const planet = pick(sys.planets, rng, first);
       if (planet) return { star, planet, rng };

@@ -5,7 +5,7 @@ import { PrizeDeck, type Crate } from '../render/prize';
 import type { Contact, Traffic } from '../render/traffic';
 import type { World } from '../render/world';
 import { prizeId, resale, type PrizeClass, type PrizeId } from '../universe/arms';
-import { SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { SMALL_ARM, SMALL_ARMS, slotHint, type ArmId } from '../universe/smallarms';
 import { GOOD } from '../universe/trade';
 import { PIRATE_SIDE } from '../universe/trouble';
 import type { Armed } from './armed';
@@ -19,10 +19,8 @@ type Say = (title: string, sub?: string, bad?: boolean) => void;
 /** Metres of clear space between hulls at which the lock can take over. */
 const REACH = 1400;
 /** What a safe is worth, by ship. */
-const PURSE: Record<string, number> = { shuttle: 250, courier: 900, gunship: 1100, freighter: 1000, hauler: 1600, barge: 700, capital: 6000 };
+const PURSE: Record<string, number> = { shuttle: 250, interceptor: 400, courier: 900, gunship: 1100, freighter: 1000, hauler: 1600, barge: 700, capital: 6000 };
 
-const FOUND = ['And a very worn pair of slippers. You leave the slippers.', 'And a letter to somebody called Mum. You post it later.', 'Under a jumper with a duck on it.', 'And half a sandwich. The good half is gone.', 'In a sock. The other sock is just a sock.', 'And a poster of a tractor.', 'Behind a photograph of somebody’s dog. A very good dog.', 'And a book called Boarding Actions for Beginners.'];
-const seedless = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
 
 /** Going through somebody else's front door, with or without knocking. */
 export class Boarding {
@@ -30,6 +28,8 @@ export class Boarding {
   ship: Contact | null = null;
   /** Asked in, rather than coming in. */
   guest = false;
+  /** Came in through a lock that nobody opened. */
+  forced = false;
   fight: Firefight | null = null;
   /** Nobody left who objects. */
   won = false;
@@ -48,7 +48,6 @@ export class Boarding {
   private tag = '';
   /** One new weapon a ship, and no two lockers alike. */
   private armoury = false;
-  private pockets = 0;
   private scene: FightScene | null = null;
 
   constructor(private world: World, private deals: Dealings, private locals: Locals, private armed: Armed, private audio: Audio, private say: Say) {}
@@ -60,7 +59,7 @@ export class Boarding {
     this.waiting.delete(c.id);
     this.traffic?.heave(c.id, false);
   }
-  willing(c: Contact) { return c.boardable && (c.adrift || c.hove); }
+  willing(c: Contact) { return c.boardable && !c.snug && (c.adrift || c.hove); }
 
   /** The ship that could be docked with from here. */
   near(from: THREE.Vector3): Contact | null {
@@ -72,22 +71,22 @@ export class Boarding {
     return best;
   }
 
-  dock(c: Contact, f: Flight) {
+  dock(c: Contact, f: Flight, forced = false) {
     const t = this.traffic;
     if (!t || !t.hold(c.id, true)) return false;
     this.end();
     t.hold(c.id, true);
     this.ship = c;
-    this.guest = !c.adrift && !!this.waiting.get(c.id)?.guest;
+    this.forced = forced;
+    this.guest = !forced && !c.adrift && !!this.waiting.get(c.id)?.guest;
     this.won = this.armoury = false;
-    this.pockets = seedless(c.id);
     let seed = 7;
     for (let i = 0; i < c.id.length; i++) seed = (seed * 31 + c.id.charCodeAt(i)) >>> 0;
     seed = (seed ^ Math.round(c.hullMax * 13)) >>> 0;
     this.rng = new Rng(seed);
     this.tag = `${seed.toString(36)}-${Math.floor(this.deals.p.clock).toString(36)}`;
     this.goods = t.manifest(c).map((g) => ({ ...g }));
-    this.deck = new PrizeDeck(this.world, { id: c.id, name: c.name, cls: c.cls, faction: c.faction, seed, hullRadius: c.radius, hullHalf: c.half, guestRadius: f.perf.radius, guestClearance: 0 });
+    this.deck = new PrizeDeck(this.world, { id: c.id, name: c.name, cls: c.cls === 'interceptor' ? 'shuttle' : c.cls, faction: c.faction, seed, hullRadius: c.radius, hullHalf: c.half, guestRadius: f.perf.radius, guestClearance: 0 });
     this.deck.pos.copy(c.pos);
     this.deck.quat.copy(c.quat);
     this.deck.power = c.adrift ? 0.45 : 1;
@@ -117,7 +116,8 @@ export class Boarding {
     if (!first) return;
     if (c.side !== PIRATE_SIDE) this.traffic?.trespass(c.id);
     // They were frightened enough to stop. They are not going to start being brave in the corridor.
-    if (!c.adrift) this.fight!.yieldAll();
+    if (this.forced) this.fight!.alarm(this.walker()?.pos);
+    else if (!c.adrift) this.fight!.yieldAll();
   }
   /** Set by the game: who is walking. */
   walker: () => Parameters<Armed['draw']>[1] = () => null;
@@ -144,7 +144,7 @@ export class Boarding {
     this.won = true;
     this.deck!.alarm = false;
     this.audio.discover();
-    this.say(`The ${this.ship!.name} is yours to take`, 'Find the pilot’s chair. The crates are yours too.');
+    this.say(`The ${this.ship!.name} is yours to take`, 'Sit in the pilot’s chair to take it. You can empty the crates too.');
   }
   /** Manners have been abandoned. */
   turn() {
@@ -159,7 +159,7 @@ export class Boarding {
     this.armed.draw(true, this.walker());
     this.fight!.alarm(at);
     this.traffic?.trespass(c.id);
-    this.say('You have outstayed your welcome', 'The crew has gone to fetch something heavier than biscuits.', true);
+    this.say('The crew is now hostile', 'You fired a weapon on their ship.', true);
   }
 
   leave() {
@@ -185,7 +185,7 @@ export class Boarding {
     if (this.locals.prize?.deck === this.deck) this.locals.prize = null;
     this.deck?.dispose();
     this.deck = this.ship = null;
-    this.guest = this.won = false;
+    this.guest = this.won = this.forced = false;
   }
 
   /** `f` is the player's ship: once it is away, so is all this. `along` are the feet of whoever came along. */
@@ -230,22 +230,22 @@ export class Boarding {
       this.armoury = true;
       if (got) {
         this.armed.take(got);
-        return [`${SMALL_ARM[got].name}, by ${SMALL_ARM[got].maker}`, `${SMALL_ARM[got].note} Press ${this.armed.kit.owned.indexOf(got) + 1} to use it.`];
+        return [`${SMALL_ARM[got].name}, by ${SMALL_ARM[got].maker}`, `${SMALL_ARM[got].note} ${slotHint(this.armed.kit.owned.indexOf(got))}`];
       }
     }
     if (c.kind === 'cargo') {
       const all = this.share[n] ?? [], got = all.map((g) => ({ g, k: D.stow(g.good, g.n) })), kept = got.filter((x) => x.k > 0);
       for (const { g, k } of got) { g.n -= k; const m = this.goods.find((q) => q.good === g.good); if (m) m.n -= k; }
-      if (!all.length) return ['Packing straw', 'High quality packing straw.'];
-      return kept.length ? [kept.map(({ g, k }) => `${k} ${GOOD[g.good]!.name.toLowerCase()}`).join(', '), 'Moved to your hold.'] : ['Your hold is full', `${all.map((g) => GOOD[g.good]!.name).join(' and ')} would have been nice.`];
+      if (!all.length) return ['Empty crate', ''];
+      return kept.length ? [kept.map(({ g, k }) => `${k} ${GOOD[g.good]!.name.toLowerCase()}`).join(', '), 'Moved to your hold.'] : ['Your hold is full', `${all.map((g) => GOOD[g.good]!.name).join(' and ')} left behind.`];
     }
     const pay = Math.round(worth * (c.kind === 'locker' ? this.rng.range(0.06, 0.25) : c.kind === 'arms' ? this.rng.range(0.2, 0.5) : this.rng.range(0.8, 1.7)));
     D.earn(pay);
-    return [cr(pay), c.kind === 'locker' ? FOUND[this.pockets++ % FOUND.length]! : c.kind === 'arms' ? 'No guns you do not have already, but somebody will buy the scopes.' : 'In small, unmarked credits.'];
+    return [`Found ${cr(pay)}`, c.kind === 'arms' ? 'You already own these weapons, so you sold them.' : ''];
   }
   /** Something not owned yet, dearer on bigger ships. */
   private weapon(): ArmId | null {
-    const cap = { shuttle: 3500, courier: 7000 }[this.ship!.cls as string] ?? Infinity, left = SMALL_ARMS.filter((a) => !this.armed.kit.has(a.id) && a.cost <= cap);
+    const cap = { shuttle: 3500, interceptor: 5000, courier: 7000 }[this.ship!.cls as string] ?? Infinity, left = SMALL_ARMS.filter((a) => !this.armed.kit.has(a.id) && a.cost <= cap);
     return left.length ? this.rng.pick(left).id : null;
   }
 

@@ -9,11 +9,13 @@ import type { World } from '../render/world';
 import type { Block, Vol } from '../universe/cityvol';
 import { blocksNear, castCity, gapTo, intoBlock, outOfBlock, strikeCity } from '../universe/hullhit';
 import { How, bill, grade, height, keepWrecks, pack, parts, power, readWrecks, unpack, volume, worn, type HowId, type Ledger } from '../universe/wreck';
+import type { Blow, House } from '../universe/shelling';
 import type { Audio } from './audio';
 import type { Combat } from './combat';
 import type { Dealings } from './dealings';
 import type { Flight } from './flight';
 import type { StreetLife } from './streetlife';
+import { Treetops } from './treetops';
 import type { Body, Shot } from '../render/ordnance';
 
 /**
@@ -34,17 +36,13 @@ interface Deps {
   tell(title: string, sub: string): void;
   /** The ship is lost. */
   lost(crash: Crash): void; store(): void;
+  /** So much of a town has come down, cubic metres. */ crime?(V: number): void;
+  /** There is a battle on: nobody sends anybody a bill. */ war?(): boolean;
 }
 
-const pick = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)]!;
 const OUT = {
-  hole: ['The people on that floor were at lunch. One of them would like a word about their curtains.', 'The evacuation bell went off two seconds before you did. Everybody got out. A cactus did not.', 'Nobody was hurt. Somebody’s tomatoes were, and they have your number.'],
-  top: ['Everybody was out before the top floors were. The penthouse now has a garden view of the pavement.', 'The top floors have been moved to the street. Everybody walked down first, some of them in slippers.', 'The sirens here are very good. The whole building was across the road before it came down, holding its houseplants.'],
-  fall: ['Everybody was out in time. It was drilled every Thursday, and nobody will ever complain about Thursdays again.', 'The building is gone, and all of the people in it are fine. They are standing in the street, discussing your flying.', 'Everyone got out, two of them with a piano. Somebody is very cross about their orchids.'],
-  flat: ['Nobody was home. They are now, and they are looking at where home was.', 'The house was empty. The owner would like you to know that they had just finished painting it.'],
-  mark: ['The wall has a mark in the shape of your ship. The neighbours are thinking of putting a frame round it.', 'The building is fine. It would like its paint back.'],
-  ground: ['The ground was exactly where the altimeter said it would be.', 'You found the planet. It did not move.', 'Everything that could bend has bent. The hillside is fine.'],
-  sea: ['Water, at that speed, is only a softer kind of floor.', 'You are the first to dive here without getting out of the ship.'],
+  hole: 'You crashed into a building and left a hole in it.', top: 'You crashed into a building and knocked its top off.', fall: 'You crashed into a building and brought it down.', flat: 'You crashed into a house and flattened it.',
+  mark: 'You crashed into a building.', ground: 'You crashed into the ground.', sea: 'You crashed into the sea.',
 };
 
 export class Havoc {
@@ -74,7 +72,15 @@ export class Havoc {
     const o = d.combat.ord;
     o.wall = (p, dir, range) => this.wallAt(p, dir, range);
     o.onWall = (p, dir, s) => this.shot(p, dir, s);
+    const C = d.combat, at = (p: THREE.Vector3) => { const B = d.flight.attached!; return p.clone().applyQuaternion(B.quat).add(B.pos); };
+    this.wild = new Treetops({
+      world: d.world, flight: d.flight, audio: d.audio, hull: HULL, touch: TOUCH, fatal: FATAL, whole: () => this.whole(), left: () => C.shield + C.hull, untouchable: () => C.untouchable,
+      hurt: (n, p) => { const s = Math.min(n, C.shield); if (s > 0) C.take(s, at(p), d.me()); if (n - s > 0.5) C.take(n - s, at(p), d.me()); },
+      lost: (what, p) => { o.explode(at(p), V(), Math.max(20, Math.min(d.flight.perf.radius * 1.2, 110))); d.lost({ how: -1, title: 'Your ship was destroyed', line: what === 'rock' ? 'You crashed into a rock.' : what === 'beast' ? 'You crashed into an animal much larger than your ship.' : 'You crashed into a building.', fee: 0, secs: 5 }); },
+    });
   }
+  /** Trees, stones and lone walls, wherever there is no city. */
+  private wild: Treetops;
   private get key() { return `${this.d.star()}/${this.body!.def.id}`; }
 
   /** A world has come close. Has to run before its first streets are laid. */
@@ -90,12 +96,17 @@ export class Havoc {
     this.show.onShock = (p, size, kind) => this.jolt(p, size, kind);
   }
   far() {
+    if (this.due) this.keep();
     this.show?.dispose();
     this.show = null; this.city = null; this.body = null; this.cam = null;
     this.inside.clear(); this.slim.clear(); this.gun.clear();
     this.warn = this.close = 0;
   }
+  /** Shells come by the minute, and a save is not written for each. */
+  private due = 0; private lazy = false;
   private keep() {
+    if (this.lazy) { this.due ||= 12; return; }
+    this.due = 0;
     if (!this.city) return;
     keepWrecks(this.d.ledger, this.key, [...this.city.layout.wrecks.values()].flat(), this.d.deals.p.clock);
     this.d.store();
@@ -114,9 +125,12 @@ export class Havoc {
     this.since += dt;
     if (this.cam) this.cam.t += dt;
     if (this.siren > 0 && (this.siren -= dt) <= 0) this.d.audio.siren(0.8);
+    if (dt > 0) this.wild.settle(dt);
     const W = this.show;
     if (!W || !this.city) return;
     this.city.layout.now = this.d.deals.p.clock;
+    if (this.due > 0 && (this.due -= dt) <= 0) this.keep();
+    W.war = !!this.d.war?.();
     W.update(dt, time, this.body!.toLocal(this.d.world.camPos, l0));
     const S = this.frame % 45 === 0 ? this.d.street() : null;
     if (S) S.stare = W.spectacle(this.body!.toLocal(this.d.world.camPos, l0), 160, l1) >= 0 ? l1.clone() : null;
@@ -137,6 +151,7 @@ export class Havoc {
 
   /** After the ship has moved through `dt` from `from`, under its pilot's own hand. True if that was the end of it. */
   walls(from: THREE.Vector3, dt: number, firm: boolean): boolean {
+    if (this.wild.fly(from, dt)) return true;
     const f = this.d.flight, B = this.body;
     if (!B || !this.city || f.attached !== B || dt <= 0) return false;
     const L = this.city.layout, start = B.toLocal(from, l0), end = B.toLocal(f.pos, l1), alt = end.length() - L.R;
@@ -171,7 +186,8 @@ export class Havoc {
       }
       // Too fast, or more than what is left of her can take.
       const knock = closing > 6 ? this.owed + this.whole() * 0.5 * (closing / FATAL) ** 2 : 0;
-      if (closing >= FATAL || knock >= this.d.combat.shield + this.d.combat.hull) { f.pos.copy(this.toWorld(at, b)); this.crash(s.o, s.v, s.at, nrm.clone(), spot, vel, closing); return true; }
+      if (closing >= FATAL && this.d.combat.untouchable) { this.plough(s.o, s.v, s.at, nrm.clone(), spot, vel, closing); continue; }
+      if (!this.d.combat.untouchable && (closing >= FATAL || knock >= this.d.combat.shield + this.d.combat.hull)) { f.pos.copy(this.toWorld(at, b)); this.crash(s.o, s.v, s.at, nrm.clone(), spot, vel, closing); return true; }
       // Off along the wall.
       const left = end.clone().sub(at);
       left.addScaledVector(nrm, -left.dot(nrm));
@@ -219,7 +235,7 @@ export class Havoc {
       if (was > 3) continue;
       // From above it is a roof, from the side a wall.
       const flat = vel.clone().addScaledVector(up, -vel.dot(up)), n = d < 2.5 || flat.lengthSq() < 1 ? up : flat.clone().normalize().negate(), closing = Math.max(0, -vel.dot(n)), spot = p.clone().addScaledVector(n, -f.perf.radius * 0.24);
-      if (closing >= FATAL) { this.boom(spot, vel); this.d.lost({ how: How.mark, title: 'You are still here', line: 'You flew into a house. The people who live there had stepped out to look at the noise, which was you.', fee: this.charge(1500, How.fall), secs: 6 }); return true; }
+      if (closing >= FATAL && !this.d.combat.untouchable) { this.boom(spot, vel); this.d.lost({ how: How.mark, title: 'Your ship was destroyed', line: 'You crashed into a house.', fee: this.charge(1500, How.fall), secs: 6 }); return true; }
       if (n === up) f.pos.addScaledVector(b.copy(up).applyQuaternion(B.quat), d); else f.pos.copy(from);
       vel.addScaledVector(n, closing * 1.1 + 2);
       f.vel.copy(vel).applyQuaternion(B.quat);
@@ -272,16 +288,30 @@ export class Havoc {
     const f = this.d.flight, R = f.perf.radius, P = power(R * 2, closing * 0.7 + vel.length() * 0.3), hit = this.entry(o, at, n, R * 0.25);
     const did = this.break(o, v, hit, vel, (vs, y) => grade(vs, y, P, o.kind));
     this.boom(spot, vel);
-    const how = did?.w.how ?? How.mark, H = did?.H ?? v.t, fee = this.charge(did?.V ?? 0, how), kind = how === How.flat ? 'flat' : how === How.fall ? 'fall' : how === How.top ? 'top' : how === How.hole ? 'hole' : 'mark';
+    const how = did?.w.how ?? How.mark, H = did?.H ?? v.t, fee = this.charge(did?.V ?? 0, how, true), kind = how === How.flat ? 'flat' : how === How.fall ? 'fall' : how === How.top ? 'top' : how === How.hole ? 'hole' : 'mark';
     outOfBlock(o, this.city!.layout.R, hit[0], hit[1], hit[2], p0);
     this.stage(o, v.seed, new THREE.Vector3(...p0), vel, H, how, hit[1]);
     this.d.deals.regard(o.site?.faction ?? this.city!.faction.id, [-1, -4, -8, -12, -6][how]!);
     this.d.street()?.scare(spot, 60 + H);
     if (how >= How.hole) this.siren = 2.6;
-    this.d.lost({ how, title: 'You are still here', line: pick(OUT[kind]), fee, secs: how === How.fall ? 13 : how === How.top ? 12 : how === How.flat ? 8 : how === How.hole ? 9 : 5.5 });
+    this.d.lost({ how, title: 'Your ship was destroyed', line: OUT[kind], fee, secs: how === How.fall ? 13 : how === How.top ? 12 : how === How.flat ? 8 : how === How.hole ? 9 : 5.5 });
   }
-  private charge(V: number, how: HowId) {
-    if (!V) return 0;
+  /** With nothing able to hurt her, it is the building that gives way. */
+  private plough(o: Block, v: Vol, at: Vec3, n: THREE.Vector3, spot: THREE.Vector3, vel: THREE.Vector3, closing: number) {
+    const f = this.d.flight, R = f.perf.radius, P = power(R * 2, closing * 0.7 + vel.length() * 0.3), did = this.break(o, v, this.entry(o, at, n, R * 0.25), vel, (vs, y) => grade(vs, y, P, o.kind)), how = did?.w.how ?? How.mark, fee = this.charge(did?.V ?? 0, how);
+    // Whatever is left of this block lets her through until she is out of the other side.
+    for (const q of [v, ...this.city!.layout.solid(o)]) this.slim.set(q, this.frame + 120);
+    this.boom(spot, vel);
+    vel.multiplyScalar(0.92);
+    f.shake = 1;
+    this.d.street()?.scare(spot, 60 + (did?.H ?? 20));
+    if (how >= How.hole && this.siren <= 0) this.siren = 2.6;
+    if (fee) this.d.tell(`The city fined you ${fee.toLocaleString('en-US')} cr`, 'You flew through a building.');
+  }
+  /** `lost`: it cost them the ship as well, which is enough for one day. */
+  private charge(V: number, how: HowId, lost = false) {
+    if (!V || this.d.war?.()) return 0;
+    if (!lost) this.d.crime?.(V);
     const fee = bill(V, how, this.d.deals.p.credits);
     this.d.deals.p.credits -= fee;
     return fee;
@@ -314,11 +344,11 @@ export class Havoc {
   /** The ground came up. True if that was the end of the ship. */
   ground(closing: number): boolean {
     const f = this.d.flight;
-    if (closing < FATAL) { if (closing > TOUCH) { const C = this.d.combat, n = this.whole() * 0.5 * (closing / FATAL) ** 2, s = Math.min(n, C.shield); if (s > 0) C.take(s, f.pos.clone(), this.d.me()); if (n - s > 0.5) C.take(n - s, f.pos.clone(), this.d.me()); } return this.d.deals.fitout.hull <= 0; }
+    if (closing < FATAL || this.d.combat.untouchable) { if (closing > TOUCH) { const C = this.d.combat, n = this.whole() * 0.5 * (closing / FATAL) ** 2, s = Math.min(n, C.shield); if (s > 0) C.take(s, f.pos.clone(), this.d.me()); if (n - s > 0.5) C.take(n - s, f.pos.clone(), this.d.me()); } return this.d.deals.fitout.hull <= 0; }
     const n = f.body, l = n.toLocal(f.pos, V()), wet = !!n.def.ocean && n.heightAt(l.clone().normalize()) < 0;
     this.d.combat.ord.explode(f.pos.clone(), V(), Math.max(26, Math.min(f.perf.radius * 1.4, 110)));
     if (this.body === n && this.show) { this.show.chips(l, l.clone().normalize(), 0.8, 26, [0.2, 0.17, 0.13]); this.d.street()?.scare(l, 120); }
-    this.d.lost({ how: -1, title: 'You are still here', line: pick(wet ? OUT.sea : OUT.ground), fee: 0, secs: 5 });
+    this.d.lost({ how: -1, title: 'Your ship was destroyed', line: wet ? OUT.sea : OUT.ground, fee: 0, secs: 5 });
     return true;
   }
 
@@ -336,7 +366,7 @@ export class Havoc {
     const B = this.body;
     if (!B || !this.city) return;
     q1.copy(B.quat).invert();
-    const L = this.city.layout, at = B.toLocal(p, V()), d = V().copy(dir).applyQuaternion(q1), far = castCity(L, [at.x - d.x * 25, at.y - d.y * 25, at.z - d.z * 25], [d.x, d.y, d.z], 60), big = s.kind === 'missile';
+    const L = this.city.layout, at = B.toLocal(p, V()), d = V().copy(dir).applyQuaternion(q1), far = castCity(L, [at.x - d.x * 25, at.y - d.y * 25, at.z - d.z * 25], [d.x, d.y, d.z], 60), big = s.kind === 'missile' || s.kind === 'mortar' || s.kind === 'nova';
     const n = d.clone().negate();
     this.show!.chips(at, n, big ? 0.7 : 0.16, big ? 16 : 4, [0.34, 0.31, 0.27]);
     if (!far || s.by !== 'player') return;
@@ -349,11 +379,44 @@ export class Havoc {
     const did = this.break(far.o, far.v, [...p0], d, (vs, y) => worn(vs, y, now, far.o.kind), now);
     if (!did) return;
     this.d.street()?.scare(at, 70);
-    if (did.w.how < How.top || !did.V) { if (step(was) < 2 && step(now) >= 2) { this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -2); this.d.tell('Someone lives there', 'They have gone downstairs, and they are writing down your registration.'); } return; }
+    if (this.d.war?.()) return;
+    if (did.w.how < How.top || !did.V) { if (step(was) < 2 && step(now) >= 2) { this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -2); this.d.tell('People live in this building', 'Your standing here has dropped. Destroy it and you will be fined.'); } return; }
     const fee = this.charge(did.V, did.w.how);
     this.siren = 2;
     this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -14);
-    this.d.tell(did.w.how === How.top ? 'That was the top half' : 'That was a building', `${pick(OUT[did.w.how === How.top ? 'top' : 'fall'])}${fee ? ` The city has sent a bill for ${fee.toLocaleString('en')} credits.` : ''}`);
+    this.d.tell(did.w.how === How.top ? 'You shot the top off a building' : 'You destroyed a building', `${fee ? `The city fined you ${fee.toLocaleString('en')} credits. ` : ''}Your standing here has dropped.`);
+  }
+
+  /** What a battle had done before anybody was looking: no show, it is simply so. */
+  batter(list: readonly Blow[]) {
+    const city = this.city; if (!city) return 0;
+    const L = city.layout, blocks = new Set<Block>(); let n = 0;
+    for (const { h, at, dx, dz, hurt } of list) {
+      if (L.wrecks.get(h.o.key)?.some((w) => w.s === h.s)) continue;
+      const vs = parts({ kind: h.o.kind, vols: h.o.intact ?? h.o.vols }, { s: h.s, x: h.x, z: h.z }); if (!vs.length) continue;
+      const g = worn(vs, at[1], hurt, h.o.kind);
+      city.conceal(h.o, vs);
+      L.wreck(unpack(pack({ k: h.o.key, s: h.s, how: g.how, cut: g.cut, x: at[0], y: at[1], z: at[2], r: g.r, a: Math.atan2(dz, dx), t: Math.max(0, this.d.deals.p.clock - 45 - (h.s % 400)), hurt }))!);
+      blocks.add(h.o); n++;
+    }
+    for (const o of blocks) city.redress(o);
+    this.lazy = true; this.keep(); this.lazy = false;
+    return n;
+  }
+  /** What a house has taken so far. */
+  taken(h: House) { const L = this.city?.layout, w = L?.wrecks.get(h.o.key)?.find((q) => q.s === h.s); return { hurt: Math.max(this.gun.get(`${h.o.key}:${h.s}`) ?? 0, w?.hurt ?? 0), how: w?.how ?? null }; }
+  /** Somebody else's shell on somebody's house. Nobody is charged for it. What it came to, or null if it hardly shows. */
+  shelled(b: Blow, damage: number): { how: HowId; H: number; at: THREE.Vector3 } | null {
+    const city = this.city; if (!city || !this.show) return null;
+    const L = city.layout, h = b.h, id = `${h.o.key}:${h.s}`, t = this.taken(h), now = t.hurt + damage, o = L.fetch(h.o.face, h.o.cx, h.o.cy) ?? h.o, v = (o.intact ?? o.vols).find((q) => q.seed === h.s);
+    if (!v || (t.how ?? 0) >= How.fall) return null;
+    this.gun.set(id, now);
+    const { eu, ev } = o, push = V().set(eu[0] * b.dx + ev[0] * b.dz, eu[1] * b.dx + ev[1] * b.dz, eu[2] * b.dx + ev[2] * b.dz);
+    outOfBlock(o, L.R, b.at[0], b.at[1], b.at[2], p0); const at = new THREE.Vector3(...p0);
+    this.lazy = true; const did = this.break(o, v, b.at, push, (vs, y) => worn(vs, y, now, o.kind), now); this.lazy = false;
+    if (!did) return null;
+    this.d.street()?.scare(at, 70);
+    return { how: did.w.how, H: did.H, at };
   }
 
   /**

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { Afloat, afloat } from './afloat';
 import type { PlanetBody } from '../render/planet';
 import type { Deck } from '../render/flagship';
 import type { Dock } from '../render/station';
@@ -7,6 +8,8 @@ import type { World } from '../render/world';
 import type { CityLayout } from '../universe/citylayout';
 import type { CitySite } from '../universe/terrain';
 
+/** A place to come down at, planet axes. `wild`: bare ground picked beforehand, with no pad to wait for. */
+interface Aim { x: number; y: number; z: number; wild?: boolean; /** What whoever steps out should be looking at. */ face?: { x: number; y: number; z: number } }
 export type FlightMode = 'fly' | 'pulse' | 'landing' | 'landed' | 'takeoff';
 export interface FlightInput {
   x: number; y: number; roll: number; lift: number; throttleUp: boolean; throttleDown: boolean; boost: boolean;
@@ -71,6 +74,8 @@ export class Flight {
   city: CityLayout | null = null;
   /** The player's own colony on the world below: where to come down, and what not to come down on. */
   plot: { body: PlanetBody; origin: THREE.Vector3; berth(size: number): { dir: THREE.Vector3; h: number; fwd: THREE.Vector3 } | null; roof(d: THREE.Vector3): number } | null = null;
+  /** Ground that is spoken for: nobody lands on it. Planet axes. */
+  shun: (n: PlanetBody, dir: THREE.Vector3) => boolean = () => false;
   /** Set from the start of a docking run until the ship is clear again. */
   berth: { station: Deck; dock: Dock; /** Lying alongside, outside, instead of on a pad. */ aside?: boolean } | null = null;
   attached: PlanetBody | null = null;
@@ -117,6 +122,8 @@ export class Flight {
   /** Walls and hillsides, for a ship under its pilot's own hand. Either returns true if that was the end of it. */
   hard: { walls(from: THREE.Vector3, dt: number, firm: boolean): boolean; ground(closing: number): boolean } | null = null;
   private from = V();
+  /** How far down a giant lets anybody in, metres from its cloud tops, or null if the clouds are as far as it goes. */
+  giantFloor: (n: PlanetBody) => number | null = () => null;
 
   /** Pose on the deck, so that a moving deck takes the ship with it. */
   private held = { pos: V(), quat: new THREE.Quaternion(), on: null as Deck | null };
@@ -140,6 +147,7 @@ export class Flight {
     return this.altitude() - this.ground();
   }
   private ground(p = this.pos) {
+    if (this.body.giant) return this.giantFloor(this.body) ?? 0;
     const h = Math.max(this.body.groundHeight(p), this.roof(p));
     return this.body.def.ocean ? Math.max(h, 0) : h;
   }
@@ -178,6 +186,7 @@ export class Flight {
     }
     if (!next) return;
     if (this.mode === 'landed') {
+      if (afloat.on) { this.parked.pos.copy(afloat.pos); this.parked.quat.copy(afloat.quat); }
       this.pos.copy(this.parked.pos).applyQuaternion(next.quat).add(next.pos);
       this.quat.copy(next.quat).multiply(this.parked.quat);
     } else {
@@ -194,7 +203,7 @@ export class Flight {
   canPulse(): string | null {
     const n = this.body;
     const need = Math.max(n.atmoTop * 0.8, n.def.radius * 0.05);
-    if (this.altitude() < need) return `Climb to ${Math.round(need / 1000)} km to use the pulse drive`;
+    if (this.altitude() < need) return `Too low for the pulse drive. Climb to ${Math.round(need / 1000)} km first`;
     return null;
   }
   togglePulse(): string | null {
@@ -202,7 +211,7 @@ export class Flight {
       this.endPulse('pulse-off');
       return null;
     }
-    if (this.mode !== 'fly') return 'Take off first';
+    if (this.mode !== 'fly') return 'You cannot use the pulse drive while landed. Press W to take off';
     const why = this.canPulse();
     if (why) return why;
     this.mode = 'pulse';
@@ -224,7 +233,7 @@ export class Flight {
 
   /** The deck that would take the ship in from here: the one picked as the target if it can, or the closest. */
   dockable(): Deck | null {
-    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
+    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000 || !!s.bulk && s.toLocal(this.pos, V()).distanceTo(s.bulk.at) < s.bulk.r + 7000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
     return near.find((s) => this.target?.station && s.pos.distanceTo(this.target.pos) < s.radius) ?? near.sort((x, y) => far(x) - far(y))[0] ?? null;
   }
   toggleLanding(): string | null {
@@ -242,9 +251,9 @@ export class Flight {
     }
     if (this.mode !== 'fly') return null;
     const n = this.body;
-    if (n.giant) return 'There is no ground down there';
-    if (this.perf.big) return 'She was built out here and is too big to land. Any station will swap her for something smaller';
-    if (!this.attached) return 'Fly closer to a world to land';
+    if (n.giant) return 'Cannot land: this planet has no solid ground';
+    if (this.perf.big) return 'Cannot land: this ship is too big. Dock at a station, or change to a smaller ship there';
+    if (!this.attached) return 'Cannot land: too far from a planet. Fly closer first';
     this.seek = null;
     const alt = this.clear, town = this.target?.body === n && this.target.city;
     // From high up, or for a town further off, the ship makes its own way down.
@@ -257,18 +266,25 @@ export class Flight {
       this.mode = 'landing';
       return null;
     }
+    // Over water she comes down on the water.
+    if (this.findSea(n)) { this.mode = 'landing'; return null; }
     const near = this.findSpot(n);
-    if (!near && !this.findSpot(n, 160_000)) return 'Nothing but water for 160 km. Try another part of this world';
+    if (!near && this.findSea(n, 3000)) { this.mode = 'landing'; return 'No flat ground here. Landing on the water'; }
+    if (!near && !this.findSpot(n, 160_000)) return 'Cannot land: no flat ground within 160 km. Try another part of this planet';
     this.mode = 'landing';
-    return near ? null : 'No good ground below. The ship is heading for the nearest';
+    return near ? null : 'No flat ground here. Flying to the nearest';
   }
 
-  private descend(n: PlanetBody, to: { x: number; y: number; z: number }): null {
-    this.seek = { x: to.x, y: to.y, z: to.z };
+  private descend(n: PlanetBody, to: Aim): null {
+    this.seek = to.wild ? null : { x: to.x, y: to.y, z: to.z };
     this.land.dir.set(to.x, to.y, to.z).normalize();
     this.land.up.copy(this.land.dir);
     this.land.h = Math.max(n.heightAt(this.land.dir), 0) + 300;
     this.land.fwd.set(0, 1, 0).cross(this.land.dir).normalize();
+    // Out in the open nobody has to lay out a pad first.
+    if (to.wild) { const h = this.land.h = n.heightAt(this.land.dir); this.land.up.copy(this.slope(n, this.land.dir, h).normal); /* A low beach is still a beach: field.ts landing() sends her to one behind a harbour. */ if (n.def.ocean && h < 1.2) this.lie(n, this.land.dir, 1500); }
+    // The way out of the ship is to the left and a little forward: stand so that what one came for is there, and not behind the hull.
+    if (to.face) { const u = this.land.dir, d = V().set(to.face.x, to.face.y, to.face.z).sub(u); d.addScaledVector(u, -d.dot(u)); if (d.lengthSq() > 1e-12) { d.normalize(); this.land.fwd.copy(d).multiplyScalar(0.573).addScaledVector(d.cross(u), 0.819); } }
     this.mode = 'landing';
     return null;
   }
@@ -385,6 +401,12 @@ export class Flight {
       // Behind the station: swing wide first.
       if (p.z < s.approach.z * 0.75) goal.set(side < 1 ? 1 : p.x / side, side < 1 ? 0 : p.y / side, 0).multiplyScalar(s.radius * 1.7).setZ(Math.min(p.z + 900, s.approach.z));
       top = clamp(p.distanceTo(s.approach) * 0.5, 120, 1400);
+      // There is a moon in the way: round it, a little at a time, well clear of the guns.
+      if (s.bulk) {
+        const u = p.clone().sub(s.bulk.at), g = s.approach.clone().sub(s.bulk.at), far = u.angleTo(g);
+        if (far > 0.22) { const ax = u.clone().cross(g); if (ax.lengthSq() < 1) ax.set(1, 0, 0); goal.copy(u).applyAxisAngle(ax.normalize(), 0.2).setLength(Math.max(s.bulk.r + 1500, Math.min(u.length(), s.bulk.r + 4000))).add(s.bulk.at); top = 1900; }
+        else goal.copy(s.approach);
+      }
       if (p.distanceTo(s.approach) < 120) this.leg = 1;
     } else if (this.leg === 1) {
       goal.set(D.x, D.y + 7, D.z);
@@ -459,6 +481,29 @@ export class Flight {
     return d;
   }
 
+  /** Water deep enough to lie in: right under the ship, or with `far` set, somewhere about. */
+  private findSea(n: PlanetBody, far = 0): boolean {
+    if (!n.def.ocean) return false;
+    this.land.fwd.set(0, 0, -1).applyQuaternion(this.quat).applyQuaternion(q1.copy(n.quat).invert());
+    return this.lie(n, n.toLocal(this.pos, V()).normalize(), far);
+  }
+  private lie(n: PlanetBody, at: THREE.Vector3, far: number): boolean {
+    const L = this.land, R = n.def.radius, e = V().set(0, 1, 0).cross(at).normalize(), f = V().copy(at).cross(e), d = V(), room = this.perf.radius / R;
+    const wet = (p: THREE.Vector3) => Afloat.fits(n, n.heightAt(p), this.perf.clearance);
+    for (let i = 0; i < (far ? 260 : 1); i++) {
+      const w = i * 2.4, r = (far * Math.sqrt(i / 260)) / R;
+      d.copy(at).addScaledVector(e, Math.cos(w) * r).addScaledVector(f, Math.sin(w) * r).normalize();
+      if (!wet(d) || this.shun(n, d) || [0, 1.57, 3.14, 4.71].some((k) => !wet(V().copy(d).addScaledVector(e, Math.cos(k) * room).addScaledVector(f, Math.sin(k) * room).normalize()))) continue;
+      if (this.city && this.city.roof(d.x, d.y, d.z) > 0) continue;
+      L.dir.copy(d); L.up.copy(d); L.h = Afloat.sink(this.perf.clearance); L.fwd.addScaledVector(d, -L.fwd.dot(d));
+      if (L.fwd.lengthSq() < 1e-4) L.fwd.copy(e); L.fwd.normalize();
+      return true;
+    }
+    return false;
+  }
+  /** Whether where she is coming down is the sea. */
+  get wet() { return !this.berth && !!this.body.def.ocean && this.land.h === Afloat.sink(this.perf.clearance); }
+
   /** Looks under the ship, or with `far` set, spirals outward to the first decent ground. */
   private findSpot(n: PlanetBody, far = 0): boolean {
     const up = this.up(V()), fwd = a.set(0, 0, -1).applyQuaternion(this.quat).clone();
@@ -474,7 +519,7 @@ export class Flight {
       const dir = n.toLocal(p, V()).normalize();
       const h = n.heightAt(dir);
       if (n.def.ocean && h < 2) continue;
-      if (this.plotNear(n, dir, 400) && this.plot!.roof(dir) > -Infinity) continue;
+      if ((this.plotNear(n, dir, 400) && this.plot!.roof(dir) > -Infinity) || this.shun(n, dir)) continue;
       const { normal, rough } = this.slope(n, dir, h);
       const s = (1 - normal.dot(dir)) * 30 + rough * 0.6 + (r / reach) * 0.4;
       if (normal.dot(dir) < 0.9 || s > best) continue;
@@ -504,6 +549,7 @@ export class Flight {
   takeoff() {
     if (this.mode !== 'landed') return;
     this.mode = 'takeoff';
+    afloat.leave();
     this.lifted = 0;
     this.throttle = 0.15;
     this.vel.set(0, 0, 0);
@@ -512,6 +558,7 @@ export class Flight {
 
   /** Puts the ship down instantly beside a point: used when calling it over. */
   parkNear(n: PlanetBody, local: THREE.Vector3) {
+    afloat.leave();
     this.berth = null;
     this.attached = n;
     this.lastSpin.copy(n.quat);
@@ -519,7 +566,7 @@ export class Flight {
     lookQuat(a.set(1, 0, 0).addScaledVector(this.up(b), -b.x).clone(), this.up(V()), this.quat);
     this.vel.set(0, 0, 0);
     this.groundCache.t = -1;
-    if (this.findPad(n) || this.findSpot(n)) this.mode = 'landing';
+    if (this.findPad(n) || this.findSpot(n) || this.findSea(n, 800)) this.mode = 'landing';
     else this.mode = 'fly';
   }
 
@@ -527,7 +574,7 @@ export class Flight {
    * Hangs the ship over a place on a world, already on its way down to it. `at` is in planet axes. With `now` it is
    * down as soon as there is somewhere to stand. False if there is nowhere: the ship is left up there.
    */
-  drop(n: PlanetBody, at: { x: number; y: number; z: number }, alt: number, now: boolean, town: boolean): boolean {
+  drop(n: PlanetBody, at: Aim, alt: number, now: boolean, town: boolean): boolean {
     const dir = V().set(at.x, at.y, at.z).normalize(), up = dir.clone().applyQuaternion(n.quat), h = Math.max(n.heightAt(dir), 0);
     const pos = up.clone().multiplyScalar(n.def.radius + h + alt).add(n.pos), side = V().set(0, 1, 0).cross(up).normalize();
     this.place(pos, pos.clone().addScaledVector(side, 1000), up);
@@ -539,14 +586,15 @@ export class Flight {
     this.last.set(0, 0, 0);
     this.seek = null;
     if (this.perf.big) return false;
-    if (town) this.descend(n, dir);
-    else if (this.findSpot(n) || this.findSpot(n, 160_000)) this.mode = 'landing';
+    if (town) this.descend(n, { x: dir.x, y: dir.y, z: dir.z, wild: at.wild, face: at.face });
+    else if (this.findSea(n) || this.findSpot(n) || this.findSpot(n, 160_000)) this.mode = 'landing';
     else return false;
     this.snap = now;
     return true;
   }
 
   place(pos: THREE.Vector3, look: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)) {
+    afloat.leave();
     this.snap = false;
     this.pos.copy(pos);
     lookQuat(look.clone().sub(pos), up, this.quat);
@@ -639,8 +687,18 @@ export class Flight {
   /** Where the middle of this ship goes on a pad. Pads are drawn up for the smallest. */
   private pad(d: Dock) { return V().copy(d.pos).setY(d.pos.y + this.perf.clearance - 2.65); }
 
+  /** Where she was last known to be. */
+  private good: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
   update(dt: number, inp: FlightInput) {
+    const p = this.pos, v = this.vel, q = this.quat, good = (this.good ??= { pos: V(), quat: new THREE.Quaternion() }), fine = () => Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z + q.x + q.y + q.z + q.w);
+    if (fine()) { good.pos.copy(p); good.quat.copy(q); }
     this.move(dt, inp);
+    // One bad number would spread to everything on the screen and stay there. Back to where she was a frame ago.
+    if (!fine()) {
+      console.warn(`The ship lost its position (${this.mode})`);
+      p.copy(good.pos); q.copy(good.quat); v.set(0, 0, 0); this.rates.set(0, 0, 0); this.drift.set(0, 0, 0);
+      if (!Number.isFinite(this.throttle + this.boost + this.pulse)) this.throttle = this.boost = this.pulse = 0;
+    }
     this.pin();
   }
   private move(dt: number, inp: FlightInput) {
@@ -651,12 +709,13 @@ export class Flight {
     this.boost += ((inp.boost && this.mode === 'fly' ? 1 : 0) - this.boost) * damp(3, dt);
     this.pulse += ((this.mode === 'pulse' ? 1 : 0) - this.pulse) * damp(2.2, dt);
     this.shake *= Math.exp(-dt * 5);
-    const wantGear = (this.mode === 'landing' && (this.berth ? this.leg > 0 && this.pos.distanceTo(this.berth.station.pos) < 1200 : this.clear < 900)) || this.mode === 'landed' || (this.mode === 'takeoff' && this.lifted < 8);
+    const wantGear = !(this.wet && (this.mode === 'landing' || this.mode === 'landed' || this.mode === 'takeoff')) && (this.mode === 'landing' && (this.berth ? this.leg > 0 && this.pos.distanceTo(this.berth.station.pos) < 1200 : this.clear < 900)) || this.mode === 'landed' || (this.mode === 'takeoff' && this.lifted < 8);
     this.gear = clamp(this.gear + (wantGear ? 1 : -1) * (dt / 2.6), 0, 1);
     this.moan -= dt;
     switch (this.mode) {
       case 'landed':
         this.vel.set(0, 0, 0);
+        afloat.bob(dt);
         if (inp.throttleUp || inp.lift > 0) this.takeoff();
         return;
       case 'landing':
@@ -703,7 +762,8 @@ export class Flight {
   private turn(dt: number, inp: FlightInput, gain: number) {
     const curve = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.5);
     const dead = Math.hypot(inp.x, inp.y) < 0.05 ? 0 : 1;
-    const k = damp(5, dt);
+    // Quick off the mark, and quicker to stop: a nose that coasts past the target is a nose nobody can aim.
+    const k = damp(dead ? 6.5 : 10, dt);
     this.rates.x += (-curve(inp.y) * 1.05 * gain * dead - this.rates.x) * k;
     this.rates.y += (-curve(inp.x) * 1.0 * gain * dead - this.rates.y) * k;
     this.rates.z += (inp.roll * 1.6 - this.rates.z) * k;
@@ -887,7 +947,7 @@ export class Flight {
     goal.addScaledVector(V().copy(L.up).applyQuaternion(n.quat), this.perf.clearance);
     if (this.snap && !this.seek) {
       this.pos.copy(goal);
-      this.gear = 1;
+      this.gear = this.wet ? 0 : 1;
     }
     const rel = V().copy(goal).sub(this.pos);
     const down = -rel.dot(up);
@@ -931,6 +991,7 @@ export class Flight {
       this.mode = 'landed';
       this.parked.pos.copy(goal).sub(n.pos).applyQuaternion(q1.copy(n.quat).invert());
       this.parked.quat.copy(q1).multiply(this.quat);
+      if (this.wet) afloat.settle(n, this.parked.pos, this.parked.quat, this.perf);
       this.vel.set(0, 0, 0);
       this.shake = 0.25;
       this.onEvent('landed');
@@ -941,7 +1002,7 @@ export class Flight {
   /** Slides off a ship's side rather than through it. */
   private bounce(h: Flight['hulls'][number]) {
     const pad = this.perf.radius * 0.7;
-    if (h.held || this.pos.distanceToSquared(h.pos) > (h.radius + pad) ** 2) return;
+    if (!Number.isFinite(h.pos.x + h.pos.y + h.pos.z) || h.held || this.pos.distanceToSquared(h.pos) > (h.radius + pad) ** 2) return;
     const l = V().copy(this.pos).sub(h.pos).applyQuaternion(q1.copy(h.quat).invert()), s = V().copy(h.half).addScalar(pad), k = V().copy(l).divide(s).length();
     if (k >= 1) return;
     if (k < 1e-3) l.set(0, s.y * 1e-3, 0);
@@ -976,14 +1037,14 @@ export class Flight {
     up.divideScalar(r);
     const alt = r - n.def.radius;
     if (n.giant) {
-      const floor = (n.def.atmosphere?.scaleHeight ?? 1e4) * 0.9;
-      if (alt < floor * 2.5) {
-        const push = smoothstep(floor * 2.5, floor, alt);
+      const deep = this.giantFloor(n), floor = deep ?? (n.def.atmosphere?.scaleHeight ?? 1e4) * 0.9, top = deep === null ? floor * 2.5 : deep + 2500;
+      if (alt < top) {
+        const push = smoothstep(top, floor, alt);
         const vd = this.vel.dot(up);
         if (vd < 0) this.vel.addScaledVector(up, -vd * push);
         this.shake = Math.max(this.shake, push * 0.7);
         if (alt < floor) this.pos.addScaledVector(up, floor - alt);
-        if (this.moan < 0) {
+        if (this.moan < 0 && deep === null) {
           this.moan = 12;
           this.onEvent('pressure');
         }

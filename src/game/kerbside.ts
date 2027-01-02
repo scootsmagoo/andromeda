@@ -1,8 +1,11 @@
+import { inDoorway } from '../universe/capital/guide/doorway';
 import * as THREE from 'three';
 import type { Vec3 } from '../core/math';
-import { LAMPS, Skin, roadHalf, type Block, type CityLayout } from '../universe/citylayout';
-import { streetPlan, type Fit, type FitKind } from '../universe/streetplan';
+import { LAMPS, RIDGE, Skin, roadHalf, type Block, type CityLayout } from '../universe/citylayout';
+import { inClear } from '../universe/transit';
+import { floorAt, streetPlan, type Fit, type FitKind } from '../universe/streetplan';
 import { lampId, thingId } from '../universe/kerbs';
+import { lampScale } from '../render/fits/lamps';
 import { outline, solid, type Solid } from './crash';
 
 /** A flat patch of a planet: a corner to measure from, and east, up and the other one. Good for a few hundred metres. */
@@ -27,7 +30,7 @@ const m4 = new THREE.Matrix4(), t0 = new THREE.Vector3(), t1 = new THREE.Vector3
 export interface Thing { id: number; o: Block; f: Fit; /** Height it stands on, over the block's own. */ base: number }
 /** Kilos, and the metres a second it takes to have it off its feet. What is not here is either too solid to move or too flat to matter. */
 const LIGHT: Partial<Record<FitKind, readonly [number, number]>> = {
-  bench: [90, 2.5], bin: [38, 1.2], planter: [230, 4.5], bikes: [60, 1.5], post: [90, 3.5], hydrant: [110, 3.5], board: [70, 2], news: [55, 1.8], cabinet: [170, 5], cart: [140, 2.5], sign: [55, 2.5], charger: [120, 3.5],
+  bench: [90, 2.5], bin: [38, 1.2], planter: [230, 4.5], bikes: [60, 1.5], post: [90, 3.5], hydrant: [110, 3.5], cabinet: [170, 5], cart: [140, 2.5], sign: [55, 2.5], charger: [120, 3.5],
   signal: [130, 5], bollard: [110, 6], stall: [230, 3], table: [34, 0.8], lamp: [150, 5.5], urn: [120, 3.5], crates: [48, 0.8], barrels: [75, 1.5], washing: [14, 0.5], flag: [45, 2], swing: [130, 4], piece: [55, 1.5], bush: [9, 0.6],
 };
 const FLAT = new Set<FitKind>(['lawn', 'bed', 'jet', 'mat', 'board8', 'inlay', 'string', 'rug', 'sail', 'reeds', 'vent']);
@@ -35,14 +38,16 @@ export const lampHeight = (line: number) => (roadHalf(line) > 8 ? 9 : 6.4);
 
 /** Everything a block has standing about on its pavements that a car can meet. Lamps are not in the plan: they go by the rule. */
 export function things(L: CityLayout, o: Block): Thing[] {
-  const out: Thing[] = [], rise = (x: number, z: number) => { L.at(o, x, z, d3); return L.terrain.height(d3[0], d3[1], d3[2]) - o.ground; };
+  const out: Thing[] = [], rise = (x: number, z: number) => { L.at(o, x, z, d3); return Math.max(L.terrain.height(d3[0], d3[1], d3[2]) - o.ground, floorAt(o, x, z)); };
   streetPlan(o, L.look(o), L.style).forEach((f, i) => { if (!FLAT.has(f.k)) out.push({ id: thingId(o, i), o, f, base: rise(f.x, f.z) }); });
+  const low = lampScale(L.look(o));
   for (let side = 0; side < 4; side++) {
     const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, len = along ? o.lv : o.lu, off = s * ((along ? o.lu : o.lv) / 2 - roadHalf(line) - 0.8);
     LAMPS.forEach((f, i) => {
       if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) return;
       const p = (f - 0.5) * len, x = along ? off : p, z = along ? p : off;
-      out.push({ id: lampId(o, side, i), o, f: { k: 'lamp', x, z, a: along ? Math.atan2(-s, 0) : Math.atan2(0, s), hx: 0.12, hz: 0.12, t: lampHeight(line), s: -1, solid: false }, base: rise(x, z) });
+      if (inClear(o.clear, x, z, 0.6) || inDoorway(o, x, z, 0.3)) return;
+      out.push({ id: lampId(o, side, i), o, f: { k: 'lamp', x, z, a: along ? Math.atan2(-s, 0) : Math.atan2(0, s), hx: 0.12, hz: 0.12, t: lampHeight(line) * low, s: -1, solid: false }, base: rise(x, z) });
     });
   }
   return out;
@@ -81,7 +86,7 @@ export class Kerbside {
     for (const v of o.vols) {
       if (v.skin === Skin.Water) continue;
       const c = this.at(o, v.x, 0, v.z, t0);
-      list.push(solid(c.x, c.z, c.y + (v.b > 0 ? v.b : -14), c.y + v.t, this.lay(o, outline(v.n, v.hx, v.hz)), { taper: v.taper, ref: v }));
+      list.push(solid(c.x, c.z, c.y + (v.b > 0 ? v.b : -14), c.y + v.t, this.lay(o, outline(v.n === RIDGE ? 4 : v.n, v.hx, v.hz, v.a)), { taper: v.n === RIDGE ? 1 : v.taper, ref: v }));
     }
     for (const t of plan) {
       const { f } = t, light = LIGHT[f.k], tree = f.k === 'tree';

@@ -159,7 +159,7 @@ describe('in the save', () => {
   });
   it('forgets the oldest and the mended', () => {
     const l: Ledger = {};
-    keepWrecks(l, 'a/1', Array.from({ length: 30 }, (_, i) => wreck({ s: i, t: 1000 + i })), 1100);
+    keepWrecks(l, 'a/1', Array.from({ length: MAX_WRECKS - 10 }, (_, i) => wreck({ s: i, t: 1000 + i })), 1200);
     keepWrecks(l, 'b/2', Array.from({ length: 30 }, (_, i) => wreck({ s: i, t: 2000 + i })), 2100);
     expect(readWrecks(l, 'b/2').length).toBe(30);
     expect(readWrecks(l, 'a/1').length).toBe(MAX_WRECKS - 30);

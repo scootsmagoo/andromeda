@@ -9,8 +9,9 @@ import { Traffic, type Contact } from '../render/traffic';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars, type StationKind } from '../universe/civ';
 import { distLy } from '../universe/galaxy';
+import { knownFor } from '../universe/civic/known';
 import { cityPort, stationPorts, type Port } from '../universe/trade';
-import { TYPE_LABEL } from '../universe/system';
+import { typeLabel } from '../universe/system';
 import type { Mark } from './flight';
 import type { Footing } from './footing';
 import type { Post } from '../universe/keepers';
@@ -18,6 +19,8 @@ import { People, type Company, type Guest, type Path } from './people';
 
 export const STATION_LABEL: Record<StationKind | 'flagship', string> = { flagship: 'Command ship', ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
 const FREE = ['Hello! A real person. Or close enough.', 'Nobody has said a word on this channel in nine years. I had a speech ready and now I have lost it.', 'Prospecting. Do not follow me. Or do, it is quiet out here.'];
+
+const OWN = ['With you, Captain. Beside you, more accurately. It is hard to be with something that size.', 'Escort here. Nothing to report. Nothing usually comes this close twice.', 'We heard. We are not going to talk about it. Holding position.'];
 
 /** Everyone who lives in the current system: stations, ships, cities and the people in them. */
 export class Locals {
@@ -45,7 +48,12 @@ export class Locals {
   /** Planets first, then stations, then cities. */
   private fixed: Mark[] = [];
   /** Everything worth pointing at just now. */
-  get marks(): Mark[] { return [...this.fixed, ...(this.flag ? [this.flag.mark] : []), ...this.extra]; }
+  get marks(): readonly Mark[] {
+    // Asked for half a dozen times a frame, and put together once.
+    const f = this.flag?.mark ?? null, l = this.last; if (l.fixed !== this.fixed || l.n !== this.fixed.length || l.flag !== f || l.extra !== this.extra) this.last = { fixed: this.fixed, n: this.fixed.length, flag: f, extra: this.extra, all: [...this.fixed, ...(f ? [f] : []), ...this.extra] };
+    return this.last.all;
+  }
+  private last: { fixed: Mark[]; n: number; flag: Mark | null; extra: Mark[]; all: Mark[] } = { fixed: [], n: -1, flag: null, extra: [], all: [] };
   /** Everything with a hall to fly into. */
   get decks(): Deck[] { return [...(this.room ? [this.room] : []), ...this.stations, ...(this.flag ? [this.flag.deck] : []), ...(this.prize ? [this.prize.deck] : [])]; }
   /** Those with a way in for ships. */
@@ -62,10 +70,20 @@ export class Locals {
     const w = this.world;
     this.stations = w.sys.civ.stations.map((d) => new Station(w, d));
     this.traffic = new Traffic(w, this.stations);
-    this.fixed = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: TYPE_LABEL[b.def.type], pos: b.pos, radius: b.def.radius, body: b }));
+    this.fixed = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: typeLabel(b.def), pos: b.pos, radius: b.def.radius, body: b }));
     for (const s of this.stations) this.fixed.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
-    this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} city`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
+    this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.owner ?? c.faction]!.short} ${knownFor(c).label.toLowerCase()}`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
     this.fixed.push(...this.cityMarks);
+    this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
+  }
+
+  /** The same places under new owners. */
+  rename() {
+    const w = this.world;
+    for (const m of this.fixed) {
+      if (m.station) m.kind = `${FACTIONS[m.station.def.faction]!.short} ${STATION_LABEL[m.station.def.kind].toLowerCase()}`;
+      if (m.city) { m.city.owner = w.sys.civ.faction?.id ?? m.city.faction; m.kind = `${FACTIONS[m.city.owner]!.short} ${knownFor(m.city).label.toLowerCase()}`; }
+    }
     this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
   }
 
@@ -122,8 +140,8 @@ export class Locals {
       if (on.station === this.room) return;
       const own = on.station === this.flag?.deck, prize = on.station === this.prize?.deck;
       if (prize && !this.prize!.crew) return;
-      const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
-      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null, undefined, own || prize ? [] : this.guests());
+      const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length, post: w.post, sit: w.sit }));
+      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? ((on.station as { citadel?: boolean }).citadel ? 300 : 230) : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null, undefined, own || prize ? [] : this.guests());
       return;
     }
     const b = on.body!, city = this.city, home = this.home;
@@ -135,7 +153,7 @@ export class Locals {
       return;
     }
     if (!city || !b.terrain || (!b.terrain.cityWorld && !b.terrain.cities.length)) return;
-    this.people = new People(this.world, on, city.faction.id, () => this.byways?.() ?? [], { low: 300, medium: 400, high: 480 }[this.world.quality], b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars, city.layout);
+    this.people = new People(this.world, on, city.faction.id, () => this.byways?.() ?? [], Math.round({ low: 300, medium: 400, high: 480 }[this.world.quality] * this.world.lean), b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars, city.layout);
   }
   /** Somebody has moved in, or something has been built. */
   refresh() { if (this.home && this.people && this.crowded) this.people.refresh(this.home.count()); }
@@ -165,7 +183,7 @@ export class Locals {
     return best;
   }
   answer(faction: number, name: string, times: number): string {
-    const lines = FACTIONS[faction]?.hails ?? FREE;
+    const lines = faction === -2 ? OWN : FACTIONS[faction]?.hails ?? FREE;
     let h = 0;
     for (let i = 0; i < name.length; i++) h = hash32(h, name.charCodeAt(i));
     return lines[(new Rng(h).int(0, 99) + times) % lines.length]!;

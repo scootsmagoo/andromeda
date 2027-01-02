@@ -8,14 +8,21 @@ import type { World } from '../render/world';
 import {
   CORE_STAR, REGIONS, SECTOR, comfortableRadius, decodeAddress, distLy, encodeAddress, getStar, regionName, sectorCount, starDensity, starsNear,
 } from '../universe/galaxy';
-import { FACTIONS, UNALIGNED_CSS, capitalStars, holdAt } from '../universe/civ';
-import { TYPE_LABEL, generateSystem, isGiant, starDescription } from '../universe/system';
-import type { PlanetDef, StarRef } from '../universe/types';
+import { atWar, warClock } from '../universe/war';
+import { realms } from './realm';
+import { FACTIONS, UNALIGNED_CSS, capitalStars } from '../universe/civ';
+import { typeLabel, generateSystem, isGiant, starDescription } from '../universe/system';
+import type { PlanetDef, StarRef, SystemDef } from '../universe/types';
+import { WILD, WILD_BY, type WildId } from '../universe/wilds';
 
 export interface MapCallbacks {
   warp(star: StarRef): void;
   close(): void;
+  /** Battles for towns that can be joined, nearest first. */
+  battles(): { star: StarRef; title: string; note: string; css: string }[];
   bookmarks(): { name: string; address: string; note: string }[];
+  /** What there is in wild space at a star, or without one, every kind there is to look for. */
+  wild(star?: StarRef, sys?: SystemDef): WildId[];
   hover?(): void;
   select?(): void;
 }
@@ -123,7 +130,7 @@ void main() {
 interface Pt { s: StarRef; b: number; fade: number; rad: number }
 interface Layer { key: number; center: Vec3; rad: number; pts: Pt[] }
 interface Flight { from: Vec3; to: Vec3; w0: number; w1: number; r0: number; S: number; len: number; t: number; dur: number; pitch0: number; pitch1: number }
-type Filter = 'any' | 'settled' | 'temperate' | 'strange' | 'rings';
+type Filter = 'any' | 'settled' | 'temperate' | 'strange' | 'rings' | 'wild';
 /** Who holds what, as faint colour over the disc with a brighter line where one people meets another. */
 const LAND_FRAG = /* glsl */ `
 varying vec2 vP; uniform sampler2D uMap; uniform float uA;
@@ -138,28 +145,27 @@ void main() {
 function landTexture(): THREE.DataTexture {
   const S = 256, data = new Uint8Array(S * S * 4);
   const cols = FACTIONS.map((f) => new THREE.Color(f.css));
-  for (let j = 0; j < S; j++)
-    for (let i = 0; i < S; i++) {
-      const o = (j * S + i) * 4, h = holdAt([((i + 0.5) / S - 0.5) * 2 * FOCUS_MAX, 0, ((j + 0.5) / S - 0.5) * 2 * FOCUS_MAX]);
-      if (!h.faction) continue;
-      const c = cols[h.faction.id]!, k = Math.min(1, h.strength * 2.2) * 255;
+  realms(S, FOCUS_MAX).forEach((r, n) => {
+      if (!r) return;
+      const o = n * 4, c = cols[r.faction]!, k = Math.min(1, r.strength * 2.2) * 255;
       data[o] = c.r * k;
       data[o + 1] = c.g * k;
       data[o + 2] = c.b * k;
-    }
+  });
   const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'any', label: 'All' }, { id: 'settled', label: 'Cities' }, { id: 'temperate', label: 'Temperate world' }, { id: 'strange', label: 'Strange' }, { id: 'rings', label: 'Ringed world' },
+  { id: 'any', label: 'All' }, { id: 'settled', label: 'Cities' }, { id: 'temperate', label: 'Temperate world' }, { id: 'strange', label: 'Strange' }, { id: 'rings', label: 'Ringed world' }, { id: 'wild', label: 'Wild space' },
 ];
-const FLAG: Record<Filter, number> = { any: 0, temperate: 1, strange: 2, rings: 4, settled: 8 };
+const FLAG: Record<Filter, number> = { any: 0, temperate: 1, strange: 2, rings: 4, settled: 8, /** By kind: see `wildBit`. */ wild: 0 };
+const wildBit = (id: WildId) => 16 << WILD.findIndex((d) => d.id === id);
 
-function flagsOf(s: StarRef): number {
+function flagsOf(s: StarRef, wild: MapCallbacks['wild']): number {
   const sys = generateSystem(s);
-  let f = 0, odd = 0;
+  let f = wild(s, sys).reduce((n, id) => n | wildBit(id), 0), odd = 0;
   for (const p of sys.planets) {
     if (p.type === 'terran') f |= 1;
     if (p.type === 'city' || p.cities.length) f |= 8;
@@ -224,7 +230,7 @@ export class GalaxyMap {
   private thumb = h('i', 'gm-thumb');
   private panel = h('aside', 'gm-panel gm-star');
   private marks = h('div', 'gm-marks');
-  private markWrap = h('section');
+  private markWrap = h('section'); private warWrap = h('section'); private wars = h('div', 'gm-marks'); private fronts: { b: HTMLElement; pos: Vec3 }[] = []; private landKey = '';
   private found = h('div', 'gm-found');
   private foundText = h('p', 'gm-note');
   private foundList = h('div', 'gm-marks');
@@ -278,7 +284,7 @@ export class GalaxyMap {
   private job: { key: number; run: Generator<void, Layer> } | null = null;
   private pts: Pt[] = [];
   private origin: Vec3 = [0, 0, 0];
-  private filter: Filter = 'any';
+  private filter: Filter = 'any'; private kind: WildId = 'whales'; private kinds = h('select', 'gm-kinds');
   private flags = new Map<number, number>();
   private scanQueue: StarRef[] = [];
   private matchDirty = false;
@@ -403,7 +409,8 @@ export class GalaxyMap {
       this.chips.push(b);
       chips.append(b);
     }
-    this.found.append(this.foundText, this.foundList);
+    this.kinds.setAttribute('aria-label', 'What to look for in wild space'); this.kinds.onchange = () => { this.kind = this.kinds.value as WildId; this.matchDirty = true; this.foundKey = ''; this.showFound(); };
+    this.found.append(this.kinds, this.foundText, this.foundList);
     this.found.hidden = true;
     const form = h('form', 'gm-form');
     this.addr.type = 'text';
@@ -419,12 +426,13 @@ export class GalaxyMap {
     });
     this.addr.addEventListener('input', () => (this.addrErr.textContent = ''));
     this.addrErr.setAttribute('role', 'status');
+    this.warWrap.append(h('h3', '', 'Battles'), this.wars);
     this.markWrap.append(h('h3', '', 'Bookmarks'), this.marks);
     const side = h('aside', 'gm-panel gm-side', undefined, this.mini,
       h('section', '', undefined, jumps),
       h('section', '', undefined, h('h3', '', 'Highlight stars with'), chips, this.found),
       h('section', '', undefined, form, this.addrErr),
-      this.markWrap);
+      this.warWrap, this.markWrap);
 
     // Bottom: the ladder from galaxy to star.
     const ladder = h('nav', 'gm-ladder');
@@ -482,7 +490,7 @@ export class GalaxyMap {
     this.tYaw = this.yaw + 0.35;
     this.flight = null;
     this.lastKey = '';
-    this.fillBookmarks();
+    this.fillBookmarks(); this.refight(); this.redraw();
     this.addr.value = '';
     this.addrErr.textContent = '';
     this.makeMini();
@@ -973,7 +981,8 @@ export class GalaxyMap {
   private setFilter(f: Filter) {
     this.filter = f;
     this.chips.forEach((c, i) => c.setAttribute('aria-pressed', String(FILTERS[i]!.id === f)));
-    this.found.hidden = f === 'any';
+    this.found.hidden = f === 'any'; this.kinds.hidden = f !== 'wild';
+    if (f === 'wild') { const l = this.cb.wild(); if (!l.includes(this.kind) && l[0]) this.kind = l[0]; this.kinds.replaceChildren(...l.map((id) => { const o = h('option', '', WILD_BY[id].name); o.value = id; return o; })); this.kinds.value = this.kind; }
     this.queueScan();
     this.matchDirty = true;
     this.foundKey = '';
@@ -997,7 +1006,7 @@ export class GalaxyMap {
       const t0 = performance.now();
       while (this.scanQueue.length && performance.now() - t0 < 3) {
         const s = this.scanQueue.pop()!;
-        this.flags.set(s.seed, flagsOf(s));
+        this.flags.set(s.seed, flagsOf(s, this.cb.wild));
       }
       if (this.flags.size > 40_000) this.flags.clear();
       this.matchDirty = true;
@@ -1007,7 +1016,7 @@ export class GalaxyMap {
 
   /** Loaded stars that pass the filter, nearest to the focus first. */
   private matches(): StarRef[] {
-    const bit = FLAG[this.filter], near = this.layers.find((l) => l.key === 0);
+    const bit = this.filter === 'wild' ? wildBit(this.kind) : FLAG[this.filter], near = this.layers.find((l) => l.key === 0);
     if (!bit || !near) return [];
     return near.pts
       .filter(({ s }) => (this.flags.get(s.seed) ?? 0) & bit && s.seed !== this.current.seed && s.seed !== this.selected?.seed)
@@ -1021,7 +1030,7 @@ export class GalaxyMap {
     if (this.filter === 'any') return;
     const near = this.layers.find((l) => l.key === 0);
     const usable = near && this.dist < near.rad * 4.2;
-    const key = usable ? `${this.scanQueue.length ? Math.floor(this.time * 2) : 'done'}|${near.center.join()}|${this.flags.size}|${this.filter}|${this.selected?.seed}` : 'far';
+    const key = usable ? `${this.scanQueue.length ? Math.floor(this.time * 2) : 'done'}|${near.center.join()}|${this.flags.size}|${this.filter}${this.kind}|${this.selected?.seed}` : 'far';
     if (key === this.foundKey) return;
     this.foundKey = key;
     if (!usable) {
@@ -1030,7 +1039,7 @@ export class GalaxyMap {
       return;
     }
     const hits = this.matches();
-    this.foundText.textContent = this.scanQueue.length ? `Searching nearby stars. ${hits.length} so far.` : hits.length ? `${hits.length} ${hits.length === 1 ? 'star' : 'stars'} around here. Closest:` : 'None here. Try somewhere else.';
+    this.foundText.textContent = this.scanQueue.length ? `Searching nearby stars. ${hits.length} so far.` : hits.length ? `${hits.length} ${hits.length === 1 ? 'star' : 'stars'} around here. Closest:` : 'No matching stars here. Move the map or pick another filter.';
     this.foundList.replaceChildren(...hits.slice(0, 3).map((s) => this.placeRow(s.name, starDescription(s.kind), () => this.focusOn(s))));
   }
 
@@ -1041,6 +1050,16 @@ export class GalaxyMap {
     b.append(h('b', '', name), h('span', '', note));
     return b;
   }
+
+  /** Battles that can be joined, on the map and in the list. Told again when more have been found. */
+  refight() {
+    for (const f of this.fronts) f.b.remove();
+    const list = this.cb.battles(); this.warWrap.hidden = !list.length;
+    this.wars.replaceChildren(...list.map((w) => this.placeRow(w.title, w.note, () => this.goAddress(encodeAddress(w.star)))));
+    this.fronts = list.map((w) => { const b = btn('gm-region gm-war', '', () => this.goAddress(encodeAddress(w.star))); b.style.color = w.css; b.append(h('b', '', w.title), h('span', '', w.note)); this.sel.before(b); return { b, pos: w.star.pos }; });
+  }
+  /** Borders move. */
+  private redraw() { const k = `${Math.round((atWar() ? warClock() : 0) / 900)}${JSON.stringify(atWar()?.push ?? '')}`, u = this.realms.material.uniforms.uMap!; if (k !== this.landKey && u.value) { (u.value as THREE.Texture).dispose(); u.value = null; } this.landKey = k; }
 
   private fillBookmarks() {
     const list = this.cb.bookmarks();
@@ -1064,10 +1083,11 @@ export class GalaxyMap {
     fact('Distance', here ? 'You are here' : formatLy(distLy(s.pos, this.current.pos)));
     fact('Region', regionName(s.pos));
     const civ = sys.civ;
-    fact('Held by', civ.faction ? civ.faction.name + (civ.rival ? ', disputed' : '') : 'Nobody');
+    fact('Held by', civ.faction ? civ.faction.name + (civ.rival ? `, contested by ${civ.rival.name.replace(/^The /, 'the ')}` : '') : 'Nobody');
     const held = facts.lastElementChild as HTMLElement;
     held.style.color = civ.faction?.css ?? UNALIGNED_CSS;
     if (civ.stations.length) fact('Stations', civ.stations.map((q) => q.name).join(', '));
+    const wild = this.cb.wild(s, sys); if (wild.length) fact('Wild space', wild.map((id) => WILD_BY[id].name).join(', '));
     const notes = h('ul', 'gm-notes');
     for (const n of sys.notes) notes.append(h('li', '', n));
     const worlds = h('ul', 'gm-worlds');
@@ -1102,7 +1122,7 @@ export class GalaxyMap {
     const towns = p.cities.length + moons.reduce((n, m) => n + m.cities.length, 0);
     if (towns) extra.push(towns === 1 ? '1 city' : `${towns} cities`);
     if (moons.length) extra.push(moons.length === 1 ? '1 moon' : `${moons.length} moons`);
-    const row = h('li', '', undefined, dot, h('div', '', undefined, h('b', '', p.name), h('span', '', TYPE_LABEL[p.type] + (extra.length ? `, ${extra.join(', ')}` : ''))));
+    const row = h('li', '', undefined, dot, h('div', '', undefined, h('b', '', p.name), h('span', '', typeLabel(p) + (extra.length ? `, ${extra.join(', ')}` : ''))));
     if (p.type === 'terran' || p.type === 'city' || moons.some((m) => m.type === 'terran')) row.classList.add('good');
     return row;
   }
@@ -1179,6 +1199,7 @@ export class GalaxyMap {
     this.put(this.aim, f.x, f.y, f.z > 0 ? smoothstep(400, 3000, D) * 0.9 : 0);
 
     const said: { x: number; y: number }[] = [];
+    for (const r of this.fronts) { const q = this.project(r.pos), ok = q.z > 0 && q.x > L - 40 && q.x < R && q.y > T && q.y < B + 20 && !said.some((o) => Math.abs(o.x - q.x) < 110 && Math.abs(o.y - q.y) < 22), a = ok ? smoothstep(60, 400, D) : 0; if (a) said.push(q); r.b.classList.toggle('flip', q.x > R - 200 || (Math.abs(q.y - hy) < 26 && Math.abs(q.x - hx) < 130)); this.put(r.b, q.x, q.y, a); r.b.tabIndex = a > 0.5 ? 0 : -1; }
     // Capitals first: a place name gives way when it would sit on one.
     for (const r of [...this.regions].sort((a, b) => +b.b.classList.contains('gm-seat') - +a.b.classList.contains('gm-seat'))) {
       const q = this.project(r.pos);

@@ -78,7 +78,14 @@ export interface Doing {
   /** Laid out as in `Walkers.act`, or nothing. */
   act: Float32Array | null; o: number;
   /** A child: head this much larger. */ head: number;
+  /** Fifteen joints as `Rag` in `ragdoll.ts` has them, from `ro`, and how much of the body goes by them: 0 none, 1 all. */
+  rag?: Float32Array | null; ro?: number; rw?: number;
+  /** How their people go about, if it is not like everybody else, and how high a chair is by their own measure. */ way?: Way | null; chair?: number;
+  /** Where they are looking, radians left of ahead, and how much they mean it. */
+  gaze?: number; keen?: number;
 }
+/** A way of carrying oneself: how far they roll from foot to foot, stoop, put their neck out, spring, and hold their arms off their sides. Radians, and metres. */
+export interface Way { roll: number; hunch: number; neck: number; bob: number; out: number }
 
 const rot: Q = new Float64Array(BONES * 4), rec: Q = new Float64Array(BONES * 4), pos = new Float64Array(BONES * 3), hip = new Float64Array(3), t3 = new Float64Array(4), qa = new Float64Array(4), qb = new Float64Array(4), qc = new Float64Array(4), body: Q = new Float64Array(4);
 /** One moment of a recording into `rec`. Returns the hips' height in leg lengths. */
@@ -134,6 +141,53 @@ export const gait = (M: Moves, leg: number, v: number, luck: number) => {
   return { run, amp, round: (w.stride * amp * (1 - run) + M.run.stride * clamp(Math.pow((v * M.run.secs) / (M.run.stride * leg), 0.5), 0.7, 1.15) * run) * leg };
 };
 
+/** Turns from joints alone: a body that is falling, or has. */
+const limp: Q = new Float64Array(BONES * 4), rx = new Float64Array(3), ry = new Float64Array(3), rz = new Float64Array(3), rd = new Float64Array(3), re = new Float64Array(3), rn = new Float64Array(3);
+const unit = (a: Float64Array) => { const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1e-6; a[0]! /= l; a[1]! /= l; a[2]! /= l; };
+const flat = (a: Float64Array, n: Float64Array) => { const k = a[0]! * n[0]! + a[1]! * n[1]! + a[2]! * n[2]!; a[0]! -= n[0]! * k; a[1]! -= n[1]! * k; a[2]! -= n[2]! * k; unit(a); };
+/** The turn that takes the three axes to `rx`, `ry` and their cross. */
+const basis = (o: Q, i: number) => {
+  const X = rx, Y = ry, z0 = X[1]! * Y[2]! - X[2]! * Y[1]!, z1 = X[2]! * Y[0]! - X[0]! * Y[2]!, z2 = X[0]! * Y[1]! - X[1]! * Y[0]!;
+  rz[0] = z0; rz[1] = z1; rz[2] = z2;
+  const m00 = X[0]!, m11 = Y[1]!, m22 = z2, t = m00 + m11 + m22;
+  let x, y, z, w;
+  if (t > 0) { const s = Math.sqrt(t + 1) * 2; w = s / 4; x = (Y[2]! - z1) / s; y = (z0 - X[2]!) / s; z = (X[1]! - Y[0]!) / s; }
+  else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; w = (Y[2]! - z1) / s; x = s / 4; y = (Y[0]! + X[1]!) / s; z = (z0 + X[2]!) / s; }
+  else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; w = (z0 - X[2]!) / s; x = (Y[0]! + X[1]!) / s; y = s / 4; z = (z1 + Y[2]!) / s; }
+  else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; w = (X[1]! - Y[0]!) / s; x = (z0 + X[2]!) / s; y = (z1 + Y[2]!) / s; z = s / 4; }
+  o[i] = x; o[i + 1] = y; o[i + 2] = z; o[i + 3] = w;
+};
+const fall = (R: Float32Array, o: number, w: number) => {
+  const to = (out: Float64Array, a: number, b: number) => { for (let c = 0; c < 3; c++) out[c] = R[o + b * 3 + c]! - R[o + a * 3 + c]!; unit(out); };
+  // Trunk: the line of the hips and the line of the shoulders, each with the spine between them for up.
+  const trunk = (r: number, l: number, at: number) => { to(rx, l, r); to(ry, 0, 1); flat(ry, rx); basis(limp, at); };
+  trunk(9, 12, Bone.hips * 4); const hz0 = -rz[0]!, hz1 = -rz[1]!, hz2 = -rz[2]!;
+  trunk(3, 6, Bone.chest * 4); const cz0 = -rz[0]!, cz1 = -rz[1]!, cz2 = -rz[2]!;
+  for (let c = 0; c < 4; c++) limp[Bone.spine * 4 + c] = limp[Bone.hips * 4 + c]!; mixQ(limp, Bone.spine * 4, limp, Bone.chest * 4, 0.5);
+  to(rx, 6, 3); to(ry, 1, 2); flat(rx, ry); basis(limp, Bone.head * 4);
+  for (let c = 0; c < 4; c++) limp[Bone.neck * 4 + c] = limp[Bone.chest * 4 + c]!; mixQ(limp, Bone.neck * 4, limp, Bone.head * 4, 0.5);
+  for (const s of [1, -1]) {
+    const C = s > 0 ? Bone.claR : Bone.claL, T = s > 0 ? Bone.thighR : Bone.thighL, a = s > 0 ? 3 : 6, l = s > 0 ? 9 : 12;
+    limp.copyWithin(C * 4, Bone.chest * 4, Bone.chest * 4 + 4);
+    const limb = (j: number, at: number, leg: boolean, f0: number, f1: number, f2: number) => {
+      to(rd, j, j + 1); to(re, j + 1, j + 2);
+      // The inside of a bent joint is known; a straight one goes by the way the trunk faces.
+      const k = leg ? -1 : 1;
+      for (let c = 0; c < 3; c++) rn[c] = re[c]! * k; { const q = rn[0]! * rd[0]! + rn[1]! * rd[1]! + rn[2]! * rd[2]!; rn[0]! += f0 * 0.22 - rd[0]! * q; rn[1]! += f1 * 0.22 - rd[1]! * q; rn[2]! += f2 * 0.22 - rd[2]! * q; } flat(rn, rd);
+      along(limp, at, s, leg, rd[0]!, rd[1]!, rd[2]!, rn[0]!, rn[1]!, rn[2]!);
+      for (let c = 0; c < 3; c++) rn[c] = rd[c]! * -k; { const q = rn[0]! * re[0]! + rn[1]! * re[1]! + rn[2]! * re[2]!; rn[0]! += f0 * 0.22 - re[0]! * q; rn[1]! += f1 * 0.22 - re[1]! * q; rn[2]! += f2 * 0.22 - re[2]! * q; } flat(rn, re);
+      along(limp, at + 4, s, leg, re[0]!, re[1]!, re[2]!, rn[0]!, rn[1]!, rn[2]!);
+    };
+    limb(a, (C + 1) * 4, false, cz0, cz1, cz2); limp.copyWithin((C + 3) * 4, (C + 2) * 4, (C + 2) * 4 + 4);
+    about(qa, 0, 2, -s * 0.5); mulQ(limp, (C + 4) * 4, limp, (C + 3) * 4, qa, 0);
+    limb(l, T * 4, true, hz0, hz1, hz2);
+    // Feet hang from their shins.
+    about(qa, 0, 2, s * 0.3491); about(qb, 0, 0, -0.55); mulQ(qc, 0, qa, 0, qb, 0); mulQ(limp, (T + 2) * 4, limp, (T + 1) * 4, qc, 0); limp.copyWithin((T + 3) * 4, (T + 2) * 4, (T + 2) * 4 + 4);
+  }
+  for (let b = 0; b < BONES; b++) mixQ(rot, b * 4, limp, b * 4, w);
+  for (let c = 0; c < 3; c++) hip[c] = pos[c]! + (R[o + c]! - pos[c]!) * w;
+};
+
 /** Works the whole body out and writes 23 bones of 12 numbers, rows of 3 x 4, at `at` in `out`. */
 export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number) {
   const A = d.act, o = d.o, t = d.time + d.luck * 97, go = smoothstep(0.03, 0.45, d.speed), limp = A ? A[o + 11]! : 0, still = (1 - go) * (1 - limp);
@@ -142,7 +196,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   let lift = 0, run = 0;
   for (let b = 0; b < BONES; b++) { rot[b * 4] = rot[b * 4 + 1] = rot[b * 4 + 2] = 0; rot[b * 4 + 3] = 1; }
   // Standing: the hips over one foot and then the other, the shoulders the other way.
-  const drop = 0.012 + duck * legL * 0.46 + flo * (hipY - 0.13) + chr * Math.max(hipY - 0.55, 0);
+  const drop = 0.012 + duck * legL * 0.46 + flo * (hipY - 0.13) + chr * Math.max(hipY - (d.chair ?? 0.55), 0);
   hip[0] = shift * 0.028; hip[1] = F.at[1]! - drop; hip[2] = F.at[2]!;
   about(rot, 0, 2, -shift * 0.045);
   const breath = 0.012 * Math.sin(t * 1.5) * (1 - go), lean = -(A ? A[o + 9]! : 0), twist = A ? A[o + 10]! : 0;
@@ -198,8 +252,9 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   const busy = A ? Math.max(A[o + 3]!, A[o + 7]!) : 0;
   let yaw = still * (kind === 1 ? 0.32 * Math.sin(t * 0.6) : 0.6 * smoothstep(0.3, 0.8, Math.abs(Math.sin(t * 0.19))) * Math.sin(t * 0.31)) + go * 0.35 * smoothstep(0.6, 0.95, Math.sin(t * 0.37));
   let nod = kind === 3 ? -0.42 * still : kind === 1 ? 0.09 * Math.sin(t * 2.3) * still : 0.03 * Math.sin(t * 0.5);
-  yaw *= 1 - busy; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
+  yaw *= 1 - busy; if (d.keen) yaw += (d.gaze! - yaw) * d.keen; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
   for (const [b, k] of NECK) { const i = b * 4; if (go < 1) { qc.set(rot.subarray(Bone.chest * 4, Bone.chest * 4 + 4)); mixQ(qc, 0, rec, i, go); } else qc.set(rot.subarray(i, i + 4)); about(qa, 0, 1, yaw * k); about(qb, 0, 0, nod * k); mulQ(t3, 0, qa, 0, qb, 0); mulQ(rot, i, qc, 0, t3, 0); }
+  if (d.way) manner(d.way, d.phase, go, kind);
   // Fingers at rest are never straight.
   for (const s of [1, -1]) { const H = s > 0 ? Bone.handR : Bone.handL, w = A ? A[o + (s > 0 ? 3 : 7)]! : 0; about(qa, 0, 2, -s * (0.42 + 0.75 * w + 0.35 * run)); mulQ(rot, (H + 1) * 4, rot, H * 4, qa, 0); }
   // The pattern was made with its arms straight out. Shoulders have to come down with them, or they stay up about the ears.
@@ -209,7 +264,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   if (go > 0) {
     let least = 9;
     for (const b of FEET) least = Math.min(least, pos[b * 3 + 1]! - F.at[b * 3 + 1]!);
-    const up = -least * (least < 0 ? 1 : (1 - run)) * go; for (let b = 0; b < BONES; b++) pos[b * 3 + 1]! += up;
+    const up = -least * (least < 0 ? 1 : (1 - run)) * go + (d.way ? d.way.bob * Math.sin(d.phase * Math.PI * 2) ** 2 * go * (1 - run) : 0); for (let b = 0; b < BONES; b++) pos[b * 3 + 1]! += up;
   }
   // Hands with somewhere to be.
   if (A) for (const s of [1, -1]) {
@@ -220,6 +275,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
     about(qa, 0, 2, -s * (0.42 + 0.75 * w)); mulQ(rot, (U + 3) * 4, rot, (U + 2) * 4, qa, 0);
     for (let b = U + 1; b <= U + 3; b++) join(F, b, 1);
   }
+  if (d.rag && d.rw! > 0) { fall(d.rag, d.ro!, d.rw!); place(F, d.head); }
   for (let b = 0; b < BONES; b++) {
     mulQ(t3, 0, rot, b * 4, F.fit, b * 4);
     const x = t3[0]!, y = t3[1]!, z = t3[2]!, w = t3[3]!, k = b === Bone.head ? d.head : 1, i = at + b * 12, j = b * 3, X = F.at[j]!, Y = F.at[j + 1]!, Z = F.at[j + 2]!;
@@ -229,6 +285,15 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
     out[i + 8] = h; out[i + 9] = l; out[i + 10] = m; out[i + 11] = pos[j + 2]! - h * X - l * Y - m * Z;
   }
 }
+/** Their own manner on top of anybody's walk. */
+const manner = (w: Way, phase: number, go: number, kind: number) => {
+  const r = -w.roll * Math.sin(phase * Math.PI * 2) * go, pre = (b: number, axis: 0 | 1 | 2, a: number) => { about(qa, 0, axis, a); mulQ(qb, 0, qa, 0, rot, b * 4); rot.set(qb, b * 4); };
+  for (let b = 0; b < 15; b++) if (b !== Bone.head) pre(b, 2, b === 0 ? r * 0.5 : r);
+  for (const [b, k] of STOOP) pre(b, 0, -w.hunch * k);
+  pre(Bone.neck, 0, -w.neck); pre(Bone.head, 0, w.hunch * 0.15);
+  for (const s of [1, -1]) { const U = s > 0 ? Bone.armR : Bone.armL, k = kind === 2 || kind === 3 ? 0.35 : 1; for (let b = U; b < U + 3; b++) pre(b, 2, s * w.out * k); }
+};
+const STOOP = [[Bone.spine, 0.6], [Bone.chest, 1], [Bone.claR, 1], [Bone.claL, 1]] as const;
 const DROOP = 0.3;
 const UP = [[Bone.spine, 0.5], [Bone.chest, 1]] as const, NECK = [[Bone.neck, 0.4], [Bone.head, 1]] as const, FEET = [Bone.footR, Bone.toeR, Bone.footL, Bone.toeL], low8: Q = new Float64Array(BONES * 4);
 /** Joints as the last pose left them, for tests. */

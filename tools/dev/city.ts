@@ -1,28 +1,38 @@
 // Test page for cities. Driven from scripts through window.dev.
 import * as THREE from 'three';
 import { City } from '../../src/render/city';
+import { CivicLives } from '../../src/game/towns/civic-live/stand';
+import { TransitLook, haltOf, type Halt } from '../../src/render/transit';
 import type { PlanetBody } from '../../src/render/planet';
 import { World } from '../../src/render/world';
 import type { Quality } from '../../src/render/pipeline';
 import { FACTIONS, capitalStars } from '../../src/universe/civ';
 import { starsNear } from '../../src/universe/galaxy';
 import { generateSystem } from '../../src/universe/system';
+import { CityLayout } from '../../src/universe/citylayout';
+import { Terrain } from '../../src/universe/terrain';
+import { netsNear, type Net } from '../../src/universe/transit';
 
 const V = THREE.Vector3;
 const W = new World(document.getElementById('view') as HTMLCanvasElement, (new URLSearchParams(location.search).get('q') ?? 'low') as Quality);
 W.autoScale = false;
-let body: PlanetBody, city: City, time = 100;
+let body: PlanetBody, city: City, lives: CivicLives, time = 100, rails: { look: TransitLook; nets: Net[]; halts: Halt[] } | null = null;
+const near = new V();
 const focus = new V(), quat = new THREE.Quaternion(), eye = new V();
 const use = (star: Parameters<World['loadSystem']>[0], id: number) => {
-  if (city) city.dispose();
+  rails?.look.dispose(); rails = null;
+  if (city) { lives.clear(); city.dispose(); }
   W.loadSystem(star);
   W.spinPlanets(time);
   body = W.planets[id]!;
   W.nearest = body;
-  city = new City(W, body);
+  city = new City(W, body); lives = new CivicLives(W, body);
   return { name: body.def.name, R: body.def.radius, day: body.def.day, cities: body.terrain!.cities.map((c) => [c.name, Math.round(c.radius), Math.round(c.h), c.dome]), axis: body.def.axis };
 };
 const dev = {
+  get lives() { return lives; },
+  /** Lets the clock run, so that what moves is somewhere else. */
+  wait(s: number) { time += s; },
   W, THREE,
   get city() { return city; }, get body() { return body; }, get time() { return time; },
   /** The city world of a faction's capital. */
@@ -38,6 +48,37 @@ const dev = {
       if (p && nth-- <= 0) return use(s, p.id);
     }
     return null;
+  },
+  /** The nth town with a people's quarter ('veshi'), or a public building ('forge.great', 'hub', 'precinct'). Returns its middle block and size. */
+  claim(what: string, nth = 0, style = '') {
+    const [a, b] = what.split('.') as [string, 'great' | 'lesser' | undefined];
+    for (let near = 0; near < 5; near++) for (const F of FACTIONS) if (!style || F.style === style) for (const s of starsNear(F.seat, 90).slice(near * 6, near * 6 + 6)) for (const p of generateSystem(s).planets) {
+      if (!p.cities.length || p.type === 'city') continue;
+      const L = new CityLayout(new Terrain(p), F.style);
+      for (const site of L.terrain.cities) {
+        const q = L.toCell(site.x, site.y, site.z), S = L.scheme({ ...q, site }), e = S.enclaves.find((k) => k.people === a), c = b ? (S.purpose === a ? S.civic[b] : undefined) : S.civic[a as 'hub'];
+        if (!e && !c) continue;
+        if (nth-- > 0) continue;
+        const was = use(s, p.id), [cx, cy] = e ? [e.cx, e.cy] : c!;
+        return { ...was, town: site.name, purpose: S.purpose, style: city.layout.style, face: S.face, cx, cy, r: e?.r ?? 0 };
+      }
+    }
+    return null;
+  },
+  /** Puts the tracks and platforms in, without anything running on them, and says what there is. */
+  stops(face: number, cx: number, cy: number) {
+    const L = city.layout, nets = netsNear(L, face, cx, cy, 7).filter((n) => n.lines.length), halts = nets.flatMap((n) => n.lines.flatMap((l) => l.calls.map((_, i) => haltOf(L, n, l, i)))); rails?.look.dispose(); rails = { look: new TransitLook(body, L, L.style, city.kit, false), nets, halts };
+    return halts.map((h, i) => ({ i, mode: h.line.mode, name: h.station.name, H: h.H, p: h.pos.toArray() }));
+  },
+  /** Camera in the axes of a platform: across, up from its floor, back along it. */
+  atStop(i: number, from: readonly number[], to: readonly number[]) {
+    const h = rails!.halts[i]!, p = (v: readonly number[]) => h.pos.clone().addScaledVector(h.x, v[0]!).addScaledVector(h.y, v[1]!).addScaledVector(h.z, v[2]!), a = p(from), b = p(to), R = body.def.radius;
+    dev.between(a, a.length() - R, b, b.length() - R);
+  },
+  /** Camera at a spot of a block, metres along its streets and up from the ground there, looking at another. */
+  inBlock(face: number, cx: number, cy: number, from: readonly number[], to: readonly number[]) {
+    const L = city.layout, o = L.block(face, cx, cy)!, q: [number, number, number] = [0, 0, 0], p = (v: readonly number[]) => { L.at(o, v[0]!, v[2]!, q); const d = new V(...q); return [d, Math.max(body.heightAt(d), body.def.ocean ? 0 : -1e9) + v[1]!] as const; };
+    dev.between(...p(from), ...p(to));
   },
   /** Turn the planet until a local direction has the sun at sin(height) = mu, as near as its axis allows. */
   sun(dir: THREE.Vector3, mu: number, evening = true) {
@@ -80,13 +121,16 @@ const dev = {
     let k = 0;
     do {
       W.place(eye, quat, eye, 0);
-      city.update(0.016, time, focus);
+      city.update(0.016, time, focus); lives.update(0.016, time, body.toLocal(focus, near), city);
+      if (rails) { for (const h of rails.halts) h.d = h.pos.distanceTo(near); rails.look.update(near, time, rails.nets, rails.halts, [], k === 0); }
       await new Promise((r) => setTimeout(r, 15));
       k++;
-    } while ((W.pool.pending || city.busy || k < 5) && performance.now() - t0 < maxWait);
+    } while ((W.pool.pending || city.busy || lives.busy || rails?.look.busy || k < 5) && performance.now() - t0 < maxWait);
     W.time = time;
     W.place(eye, quat, eye, 0);
-    city.update(0, time, focus);
+    // Slow things, doors and shutters, are given half a minute to finish.
+    for (let i = 0; i < 30; i++) lives.update(1, time, near, city);
+    city.update(0, time, focus); lives.update(0, time, near, city);
     W.draw();
     const px = new Uint8Array(4), gl = W.renderer.getContext();
     gl.readPixels(0, 0, 1, 1, 6408, 5121, px);

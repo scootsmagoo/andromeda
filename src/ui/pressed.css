@@ -1,0 +1,7 @@
+.pressed { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pressed article { display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; background: #e6dcc4; color: #3a2f22; border-radius: 3px; }
+.pressed-pic { flex: none; width: 52px; }
+.pressed-pic svg { display: block; width: 100%; }
+.pressed article > div { min-width: 0; line-height: 1.25; }
+.pressed article > div span { display: block; font-size: 14px; }
+.pressed small { font-size: 13px; color: #7b5a2c; }

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, smoothstep } from '../core/math';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
-import { B, FORE, SH, UPPER, androidSkin, buildBody, buildSkeleton, skinUniforms, type AndroidPose } from './android';
+import { B, FORE, PALM, SH, UPPER, androidSkin, buildBody, buildSkeleton, skinUniforms, type AndroidPose } from './android';
 import { loadBody } from './android-body';
 import { bodySkin, digits } from './android-skin';
 import { elbow, mixSeat, reachFor, seat, setSeat, shorten, slideBack, wrists } from './android-hold';
+import { WristTool } from './cutterfx';
 import { ArmMesh, reloadCurve } from './sidearms';
 import type { World } from './world';
 
@@ -36,10 +37,13 @@ export class FirstArms {
   private glassU = { uAmt: { value: 0 }, uAspect: { value: 1 }, uGain: { value: 1 } };
   private s = { drawn: 0, aim: 0, run: 0, kick: 0, kv: 0, phase: 0, walk: 0, yaw: 0, pitch: 0, air: 0, side: 0, t: 0 };
   private lastQ = new THREE.Quaternion();
+  /** The cutter, on the hand that points it. */
+  private wrist: WristTool;
   private fresh = true;
 
   constructor(private world: World) {
     const mat = androidSkin(world, this.u, true);
+    this.wrist = new WristTool(world, true);
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat);
     this.mesh.visible = false;
     this.mesh.add(this.bones[0]!);
@@ -48,6 +52,7 @@ export class FirstArms {
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.group.add(this.mesh);
+    this.bones[B.handR]!.add(this.wrist);
     world.scene.add(this.group);
     // The rest of the world through the end of a tube.
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -135,11 +140,13 @@ export class FirstArms {
     return out.set(out.x * this.group.scale.x, out.y * this.group.scale.y, out.z * this.group.scale.z).divideScalar(BLOW).applyQuaternion(this.group.quaternion);
   }
 
+  private drum = 0; private full = 1;
   update(dt: number, p: AndroidPose, camQuat: THREE.Quaternion) {
+    this.drum = p.drum ?? 0; this.full = p.full ?? 1;
     const s = this.s;
     dt = Math.min(dt, 0.1);
     s.t += dt;
-    const swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
+    const swap = !!this.gun && this.next !== this.gun.arm, out = (this.gun ? !!p.armed && (!p.swim || !!p.wet) : !!p.cut) && !swap;
     s.drawn = clamp(s.drawn + (out ? dt / 0.36 : -dt / 0.24), 0, 1);
     if (swap && s.drawn === 0) this.take();
     this.group.visible = this.shown && s.drawn > 0;
@@ -173,7 +180,9 @@ export class FirstArms {
     this.glass.visible = this.scoped > 0.01;
     this.glassU.uAmt.value = this.scoped;
     this.glassU.uAspect.value = cam.aspect;
-    if (!gun || !this.group.visible) return;
+    if (!this.group.visible) return;
+    this.wrist.visible = !gun;
+    if (!gun) return this.point(p);
     if (scope > 0.6) this.group.visible = false;
 
     const two = SMALL_ARM[gun.arm].hands === 2, at = gun.points, ph = s.phase * TAU, still = 1 - 0.86 * s.aim, breath = Math.sin(s.t * 1.5);
@@ -197,7 +206,7 @@ export class FirstArms {
     hip.pos.z += 0.062 * kk + 0.05 * rise - (two ? 0.17 : 0.02) * down;
     gun.position.copy(hip.pos);
     gun.quaternion.copy(hip.quat);
-    gun.motion.x = slideBack(clamp(s.kick, 0, 1)) + c.rack;
+    gun.motion.x = slideBack(clamp(s.kick, 0, 1)) + c.rack; gun.motion.z = this.drum; gun.motion.w = this.full;
     belt.set(-0.17, -0.5, -0.16);
     gun.motion.y = wrists(hip, at, reload, belt, wR, wL).out;
     const lefty = two || reload > 0.02 ? 1 : smoothstep(0.35, 0.95, s.aim);
@@ -222,6 +231,29 @@ export class FirstArms {
     digits(this.bones, [B.fingR, B.fingL]);
   }
 
+  /** No gun, one arm: out from the shoulder, with the cutter on the back of it. */
+  private point(p: AndroidPose) {
+    const s = this.s, ph = s.phase * TAU, w = s.walk, rise = 1 - smoothstep(0, 1, s.drawn), on = (p.cut ?? 0) > 0.9 ? 1 : 0, b = this.bones;
+    s.kick += (on - s.kick) * 0.2;
+    this.wrist.glow(p.cutLens ?? 0, on, p.cutHeat ?? 0);
+    wR.pos.set(0.2 + 0.009 * Math.sin(ph) * w + 0.003 * s.yaw - s.side * 0.012, -0.175 - 0.0075 * Math.cos(ph * 2) * w + 0.0022 * Math.sin(s.t * 1.5) - 0.003 * s.pitch - s.air * 0.04 - 0.3 * rise, -0.44 + 0.1 * rise + 0.012 * s.kick + 0.0016 * on * Math.sin(s.t * 91));
+    wR.quat.setFromEuler(eu.set(0.035 - 0.012 * s.pitch - 0.9 * rise + 0.002 * on * Math.sin(s.t * 77), 0.045 - 0.016 * s.yaw, 0.14 - 0.05 * s.side)).multiply(PALM);
+    this.mesh.position.copy(HANG);
+    for (const side of [1, -1] as const) {
+      const i = side > 0 ? B.armR : B.armL, wrist = side > 0 ? wR : (rest.pos.set(-0.24, -0.75, 0.1), rest.quat.setFromEuler(eu.set(1.1, 0, -0.4)), rest);
+      sh.set(side * (SH[0] + 0.03), SH[1] - 0.02, SH[2] + 0.04).add(HANG);
+      const over = wrist.pos.distanceTo(sh) - (UPPER + FORE) * 0.97;
+      if (over > 0) sh.lerp(wrist.pos, over / wrist.pos.distanceTo(sh));
+      reachFor(sh, wrist, pole.set(side * 0.9, -1, 0.2), UPPER, FORE, still0, bent);
+      b[i]!.position.copy(sh).sub(HANG).sub(CHEST);
+      b[i]!.quaternion.copy(bent.upper); b[i + 1]!.quaternion.copy(bent.fore); b[i + 2]!.quaternion.copy(bent.hand);
+      b[i + 3]!.quaternion.setFromAxisAngle(Z, -side * 1.15); b[i + 4]!.quaternion.setFromAxisAngle(Z, -side * 1.3);
+    }
+    digits(this.bones, [B.fingR, B.fingL]);
+  }
+  /** Where the beam leaves the arm: scene space, camera at the origin. */
+  beam(out: THREE.Vector3) { return out.setFromMatrixPosition(this.wrist.tip.matrixWorld).divideScalar(BLOW); }
+
   private light() {
     const eye = clamp(0.36 / Math.max(this.world.pipe.exposure, 0.05), 0.2, 1.4);
     this.u.uGain.value = this.glassU.uGain.value = eye;
@@ -231,7 +263,7 @@ export class FirstArms {
 
   dispose() {
     this.dead = true;
-    this.gun?.dispose();
+    this.gun?.dispose(); this.wrist.dispose();
     this.world.scene.remove(this.group);
     this.world.fx.remove(this.glass);
     for (const t of this.trash) t.dispose();

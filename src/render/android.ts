@@ -7,12 +7,17 @@ import { loadBody, type Body } from './android-body';
 import { bodySkin, digits, extraBones, LID } from './android-skin';
 import { carry, elbow, reachFor, seat, setSeat, shorten, slideBack, wrists } from './android-hold';
 import { sdfMesh, smin, type Sdf } from './life';
+import { Attire, figured, figures } from './capital/shopwear';
 import { patchLit } from './lit';
 import { NOISE_GLSL } from './shaders/common';
 import { ArmMesh, nearDepth } from './sidearms';
+import { WristTool } from './cutterfx';
 import type { World } from './world';
 
 export interface AndroidPose {
+  /** 0 to 1: both arms out in front, round something; and sitting on something. */ carry?: number; sit?: number;
+  /** On something's back: how much, half its width under the legs in metres, whether it is so wide that the legs go out in front, how far they lean out sideways (radians, + left) and forwards, and one hand up. */ ride?: { k: number; wide: number; broad: boolean; lean: number; fore: number; whoop: number } | null;
+  /** Pulled along by the hands, swimming or not. */ tow?: boolean;
   /** m/s over ground. */
   speed: number;
   /** -1 left to 1 right. */
@@ -23,11 +28,14 @@ export interface AndroidPose {
   vy: number;
   jet: boolean;
   swim: boolean;
+  /** Swimming: 0 at the top to 1 under it, the propeller on, and how hard it is trying. */ dive?: number; rush?: number; effort?: number; /** What is in hand works in water. */ wet?: boolean;
   /** Head relative to body, radians. Yaw is positive to the left, pitch positive upwards. */
   lookYaw: number;
   lookPitch: number;
   /** 0..1 landing squash. */
   crouch: number;
+  /** The cutter on the right wrist: over a half it is up and pointed where we look. How hot it is, 0 to 1, and which lens is in it. */
+  cut?: number; cutHeat?: number; cutLens?: number;
   /** Gun in hand rather than put away. Only matters once something is held. */
   armed?: boolean;
   /** 0 carried or fired from the hip, 1 along the sights. */
@@ -38,6 +46,9 @@ export interface AndroidPose {
   kick?: number;
   /** 0..1 through a reload, 0 when not. */
   reload?: number;
+  /** Turns the barrels have made, for guns with several, and how full the gauge on the side is, 0 to 1. */
+  drum?: number;
+  full?: number;
 }
 
 type V3 = [number, number, number];
@@ -676,7 +687,7 @@ const FRAG_EMIT = /* glsl */ `
 export const skinUniforms = (bounce: THREE.Color) => ({
   uFill: { value: 0.1 }, uGain: { value: 1 }, uJet: { value: 0 }, uDusty: { value: 0.5 }, uDust: { value: new THREE.Color(0.3, 0.25, 0.2) },
   uEye: { value: new THREE.Vector4(0, 0, 0, 2.2) }, uLids: { value: new THREE.Vector2(1, 0) }, uBounce: { value: bounce },
-  uCoat: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uCoat: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, ...figures(),
 });
 /** `near`: for hands seen from inside, which must not sink into walls. */
 export function androidSkin(world: World, u: ReturnType<typeof skinUniforms>, near = false) {
@@ -712,7 +723,7 @@ void main() {
   vec3 a = (vec3(-uBox.x, -uBox.y, -uBox.z) - vE) * inv, b = (vec3(uBox.x, 0.0, uBox.z) - vE) * inv, lo = min(a, b), hi = max(a, b);
   float t0 = max(max(lo.x, max(lo.y, lo.z)), 0.0), t1 = min(hi.x, min(hi.y, hi.z));
   float ca = max(-(viewMatrix * vec4(normalize(vW), 0.0)).z, 1e-3);
-  t1 = min(t1, (exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) / ca);
+  t1 = min(t1, (eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) / ca);
   if (t1 <= t0) discard;
   const int N = 14;
   float dt = (t1 - t0) / float(N), t = t0 + dt * ign(gl_FragCoord.xy + fract(uTime * 13.0) * 61.0), len = uBox.y * (0.3 + 0.5 * uPow);
@@ -736,7 +747,7 @@ uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
 void main() {
   vec3 rd = normalize(vP - vE);
   float ca = max(-(viewMatrix * vec4(normalize(vW), 0.0)).z, 1e-3);
-  vec3 p = vE + rd * ((exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) / ca);
+  vec3 p = vE + rd * ((eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) / ca);
   if (abs(p.x) > 0.8 || abs(p.z) > 0.8 || abs(p.y) > 0.5) discard;
   float a = uBody * 0.32 * exp(-dot(p.xz, p.xz) * 7.0);
   for (int i = 0; i < 2; i++) { vec3 d = p - uFoot[i].xyz; d.y = max(abs(d.y) - 0.04, 0.0) * 1.6; a = 1.0 - (1.0 - a) * (1.0 - 0.7 * exp(-dot(d, d) * 70.0)); }
@@ -775,6 +786,9 @@ export class Android {
   private u = skinUniforms(this.ambient);
   /** What a tailor would do about it. Null for the scarf and coat it came in. */
   dress(scarf: readonly number[] | null, coat: readonly number[] | null) { this.u.uScarf.value.set(scarf?.[0] ?? 0, scarf?.[1] ?? 0, scarf?.[2] ?? 0, scarf ? 1 : 0); this.u.uCoat.value.set(coat?.[0] ?? 0, coat?.[1] ?? 0, coat?.[2] ?? 0, coat ? 1 : 0); }
+  private worn: Attire | null = null;
+  /** Everything it has on out of a shop, by what it is called in universe/goods.ts. Cloth and paint go on the skin, the rest hangs on the bones. */
+  attire(ids: readonly string[]) { (this.worn ??= new Attire(this.world, this.bones, this.group)).set(ids); figured(this.u, ids); }
   private flameU = { uPow: { value: 0 }, uTime: { value: 0 } };
   private feet = { value: [new THREE.Vector4(), new THREE.Vector4()] };
   private bodyShade = { value: 1 };
@@ -828,6 +842,7 @@ export class Android {
     // The modelled body is a fetch away. If it dawdles, one is grown on the spot to be going on with.
     const slow = setTimeout(() => this.grow(), 1500);
     loadBody().then((b) => { clearTimeout(slow); this.wear(b); }, (e) => { clearTimeout(slow); console.warn('The android came as a kit:', e); if (!this.mesh.visible) this.grow(); });
+    this.bones[B.handR]!.add(this.wrist = new WristTool(world, false));
     this.buildFx();
     world.scene.add(this.group);
     world.fx.add(this.fx);
@@ -939,9 +954,12 @@ export class Android {
     for (let i = 0; i < C.n; i++) o[i] = lerp(ground[i]! * wg + air[i]! * wa + jet[i]! * wj, swim[i]!, ws);
     this.waveOver(o, dt, time);
     this.readout(o, dt, p);
+    this.handful(o, dt, p);
+    this.astride(o, dt, p);
     this.shoulder(o, dt, p);
     this.solve(o, p, dt);
     this.wield(o, time, p);
+    this.point(p);
     digits(this.bones, [B.fingR, B.fingL], time);
     this.wind(dt, time, p);
     this.face(dt, time, p);
@@ -1149,46 +1167,91 @@ export class Android {
     }
   }
 
-  /** The sea stands 1.35 m above the feet here: float at it, treading or stroking. */
+  private rushed = 0; private work = 0; private sunk = 0;
+  /**
+   * The sea stands 1.35 m above the feet here: float at it, treading or stroking. Under it, long strokes with a glide after each one; in a
+   * hurry the jetpack does the pushing, so the arms go back out of the way and the rest is a wave from the chest to the toes.
+   */
   private swimPose(o: Float32Array, dt: number, time: number, p: AndroidPose) {
-    const go = smoothstep(0.3, 1.8, this.spd) * (p.forward < -0.3 ? 0.35 : 1);
-    this.swimPhase = (this.swimPhase + dt * lerp(0.55, 0.82, go)) % 1;
-    const t = this.swimPhase * TAU, tread = Math.sin(t);
+    // With something in hand to point at things, the body stays more upright and the legs do the work.
+    const go = smoothstep(0.3, 1.8, this.spd) * (p.forward < -0.3 ? 0.35 : 1) * (1 - 0.5 * Math.max(this.grip.drawn, this.cutUp));
+    this.rushed += ((p.rush ?? 0) - this.rushed) * damp(4, dt); this.work += ((p.effort ?? go) - this.work) * damp(5, dt); this.sunk += ((p.dive ?? 0) - this.sunk) * damp(4, dt);
+    const r = this.rushed * go, u = this.sunk, keen = Math.max(this.work, 0);
+    // Nobody pushing: finish the stroke and stay stretched out in the glide of it.
+    const coast = go * (1 - smoothstep(0.05, 0.3, keen)), late = smoothstep(0.66, 0.9, this.swimPhase);
+    this.swimPhase = (this.swimPhase + dt * lerp(lerp(0.55, 0.34, u), 0.82 - 0.2 * u, go) * (1 - 0.97 * coast * late)) % 1;
+    const t = this.swimPhase * TAU, tread = Math.sin(t), wag = time * lerp(5.2, 8.6, r), wave = Math.sin(wag);
     // Breaststroke: pull, gather, shoot, glide.
-    const f = this.swimPhase, pull = smoothstep(0.02, 0.34, f) * smoothstep(0.62, 0.42, f), kick = smoothstep(0.3, 0.52, f) * smoothstep(0.74, 0.58, f);
-    const pitch = lerp(-0.12, -1.28 + 0.16 * pull, go), y = lerp(0.62, 1.16, go) + lerp(0.03 * Math.sin(t * 2), 0.045 * pull, go);
-    o[C.px] = 0;
+    const f = this.swimPhase, pull = smoothstep(0.02, 0.34, f) * smoothstep(0.62, 0.42, f), kick = smoothstep(0.3, 0.52, f) * smoothstep(0.74, 0.58, f), hang = u * (1 - go);
+    const pitch = lerp(-0.12 - 0.2 * hang - 0.05 * hang * Math.sin(time * 0.6), -1.28 + 0.16 * pull * (1 - r) - 0.17 * u + r * 0.075 * Math.sin(wag - 0.9), go), y = lerp(0.62 + 0.12 * hang, 1.16, go) + lerp(0.03 * Math.sin(t * 2), 0.045 * pull * (1 - r) + 0.03 * r * wave, go);
+    o[C.px] = 0.02 * hang * Math.sin(time * 0.43);
     o[C.py] = y - PELVIS_Y;
-    o[C.pz] = lerp(0, 0.35, go);
+    o[C.pz] = lerp(-0.1 * hang, 0.35, go);
     o[C.pPitch] = pitch;
-    o[C.pYaw] = 0;
-    o[C.pRoll] = -0.25 * go * clamp(p.strafe, -1, 1) + 0.03 * Math.sin(time * 0.9);
-    o[C.sPitch] = lerp(-0.05, 0.22 + 0.2 * pull, go);
-    o[C.sYaw] = o[C.sRoll] = 0;
-    o[C.hPitch] = o[C.hYaw] = o[C.hRoll] = 0;
+    o[C.pYaw] = 0.1 * hang * Math.sin(time * 0.31);
+    o[C.pRoll] = -0.25 * go * clamp(p.strafe, -1, 1) + (0.03 + 0.05 * u) * Math.sin(time * 0.9) + 0.09 * r * Math.sin(time * 1.3);
+    o[C.sPitch] = lerp(-0.05 + 0.12 * hang, 0.22 - 0.1 * u + 0.2 * pull * (1 - r) - r * (0.12 + 0.1 * wave), go);
+    o[C.sYaw] = -0.12 * hang * Math.sin(time * 0.31 + 0.6); o[C.sRoll] = 0;
+    // There is a lot to see down here.
+    o[C.hPitch] = 0.12 * u * Math.sin(time * 0.23 + 1); o[C.hYaw] = u * (0.45 - 0.3 * r) * Math.sin(time * 0.37) * Math.sin(time * 0.83 + 0.4); o[C.hRoll] = 0;
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     for (const side of [1, -1]) {
-      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, ph = t + (side > 0 ? 0 : Math.PI);
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, ph = t + (side > 0 ? 0 : Math.PI), beat = Math.sin(wag * lerp(1, 1.25, r) - 1.6 + (side > 0 ? 0 : lerp(Math.PI, 0.7, r)));
+      // Legs that are not kicking keep up a small flutter, from the hip.
+      const flut = u * go * lerp(0.35 * (1 - kick) * (0.3 + 0.7 * keen), 1, r), k = kick * (1 - r);
       // In the pelvis frame, then turned with it.
-      const lx = side * lerp(0.14 + 0.04 * Math.sin(ph), 0.1 + 0.2 * kick * smoothstep(0.62, 0.5, f) + 0.09 * kick, go);
-      const ly = lerp(-0.72 + 0.07 * Math.cos(ph), -0.8 + 0.42 * kick, go), lz = lerp(0.05 + 0.16 * Math.sin(ph), 0.05 + 0.06 * kick, go);
+      const lx = side * lerp(0.14 + 0.04 * Math.sin(ph) + 0.05 * hang, 0.1 + 0.2 * k * smoothstep(0.62, 0.5, f) + 0.09 * k - 0.02 * r, go);
+      const ly = lerp(-0.72 + 0.07 * Math.cos(ph) + 0.06 * hang, -0.8 - 0.075 * u + 0.46 * k + 0.02 * Math.abs(beat) * flut, go), lz = lerp(0.05 + 0.16 * Math.sin(ph) * (1 - 0.35 * hang) + 0.12 * hang, 0.05 - 0.13 * u * (1 - k) + 0.06 * k - 0.15 * beat * flut, go);
       o[L] = lx;
       o[L + 1] = y + ly * cp - lz * sp;
       o[L + 2] = o[C.pz]! + ly * sp + lz * cp;
-      o[L + 3] = lerp(0.7, 0.9 - pitch - 0.7 * kick, go);
-      o[L + 4] = -side * lerp(0.2, 0.15 + 0.5 * kick, go);
-      o[L + 5] = side * lerp(0.45, 0.25 + 0.9 * kick, go);
+      o[L + 3] = lerp(0.7 + 0.35 * hang + 0.2 * hang * Math.cos(ph), 0.9 - pitch - 0.7 * k + 0.3 * beat * flut, go);
+      o[L + 4] = -side * lerp(0.2, 0.15 + 0.5 * k, go);
+      o[L + 5] = side * lerp(0.45, 0.25 + 0.9 * k - 0.15 * r, go);
       o[L + 6] = 0;
-      o[A] = lerp(0.55 + 0.12 * tread, lerp(2.85, 1.25, pull), go);
-      o[A + 1] = lerp(0.75 + 0.25 * Math.sin(t + 0.6), lerp(0.1, 0.72, Math.sin(Math.PI * pull)), go);
-      o[A + 2] = lerp(0.5, 0.3 * pull, go);
-      o[A + 3] = lerp(0.75 - 0.2 * tread, 0.12 + 1.5 * pull * pull, go);
-      o[A + 4] = lerp(-0.3, 0.1, go);
-      o[A + 5] = 0;
-      o[A + 6] = 0.12;
+      const scull = Math.sin(time * 1.9 + side * 0.4), arm = [
+        lerp(0.55 + 0.12 * tread - 0.1 * hang, lerp(lerp(2.85, 1.25, pull), -0.22 + 0.05 * wave, r), go),
+        lerp(0.75 + 0.25 * Math.sin(t + 0.6) * (1 - hang) + 0.14 * scull * hang, lerp(lerp(0.1, 0.72, Math.sin(Math.PI * pull)), 0.2 + 0.03 * wave, r), go),
+        lerp(0.5 + 0.35 * scull * hang, 0.3 * pull * (1 - r), go),
+        lerp(0.75 - 0.2 * tread * (1 - hang) - 0.1 * hang, lerp(0.12 + 1.5 * pull * pull, 0.22, r), go),
+        lerp(-0.3, 0.1, go), 0, 0.12 + 0.12 * u,
+      ];
+      for (let i = 0; i < 7; i++) o[A + i] = arm[i]!;
     }
   }
 
+  private sat = 0; private towed = 0;
+  /** Arms round a crate; and a seat that has been waiting for somebody. */
+  private rode = 0; private how: NonNullable<AndroidPose['ride']> | null = null;
+  /** Astride: a knee either side and both hands on whatever there is to hold. */
+  private astride(o: Float32Array, dt: number, p: AndroidPose) {
+    if (p.ride) this.how = p.ride;
+    this.rode += ((p.ride?.k ?? 0) - this.rode) * damp(12, dt);
+    const s = this.rode, r = this.how;
+    if (s < 0.002 || !r) return;
+    const set = (i: number, v: number) => { o[i] = lerp(o[i]!, v, s); }, f = clamp(r.fore, -0.5, 0.9);
+    set(C.px, 0); set(C.py, -0.44); set(C.pz, 0); set(C.pPitch, -0.06 - f * 0.42); set(C.pYaw, 0); set(C.pRoll, r.lean * 0.5); set(C.sPitch, -0.05 - f * 0.4); set(C.sYaw, 0); set(C.sRoll, r.lean * 0.6); set(C.hPitch, 0.08 + f * 0.6); set(C.hRoll, -r.lean * 0.6);
+    for (const side of [1, -1]) {
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, w = Math.min(r.wide, 0.46);
+      const leg = r.broad ? [side * 0.2, 0.3, -0.62, -0.25, -side * 0.12, 0.12, 0] : [side * (w + 0.085), -0.1 + w * 0.18, -0.13 - w * 0.1, -0.12, -side * 0.22, 0.75 + w * 0.5, 0], up = side > 0 ? r.whoop : 0;
+      const arm = [lerp(0.62 + f * 0.25, 2.5, up), lerp(0.05, 0.5, up), lerp(0.12, 0, up), lerp(0.62 - f * 0.25, 0.5, up), 0, 0, lerp(0.75, 0.2, up)];
+      for (let i = 0; i < 7; i++) { set(L + i, leg[i]!); if (!(side > 0 && this.waveAmt > 0.3)) set(A + i, arm[i]!); }
+    }
+  }
+  private handful(o: Float32Array, dt: number, p: AndroidPose) {
+    this.towed += ((p.tow ? 1 : 0) - this.towed) * damp(7, dt);
+    if (this.towed > 0.002) for (const A of [C.armR, C.armL]) { const to = [2.62, 0.08, 0, 0.42, -0.35, 0, 1]; for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, this.towed); }
+    const c = p.carry ?? 0;
+    if (c > 0.002) { const to = [0.72, 0.1, 0.34, 1.12, 0, 0, 0.5]; for (const A of [C.armR, C.armL]) for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, c); }
+    this.sat += ((p.sit ?? 0) - this.sat) * damp(9, dt);
+    const s = this.sat;
+    if (s < 0.002) return;
+    o[C.py] = lerp(o[C.py]!, -0.44, s); o[C.pz] = lerp(o[C.pz]!, 0, s); o[C.pPitch] = lerp(o[C.pPitch]!, 0, s); o[C.sPitch] = lerp(o[C.sPitch]!, -0.06, s);
+    for (const side of [1, -1]) {
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, leg = [side * 0.12, 0.09, 0.4, 0, side * 0.08, 0.05, 0], arm = [0.5, 0.08, 0.35, 0.75, 0, 0, 0.3];
+      for (let i = 0; i < 7; i++) { o[L + i] = lerp(o[L + i]!, leg[i]!, s); o[A + i] = lerp(o[A + i]!, arm[i]!, s * (1 - this.waveAmt)); }
+    }
+  }
   private waveOver(o: Float32Array, dt: number, time: number) {
     this.waving = Math.max(0, this.waving - dt);
     this.waveAmt += ((this.waving > 0.45 ? 1 : 0) - this.waveAmt) * damp(this.waving > 0.45 ? 9 : 6, dt);
@@ -1221,8 +1284,10 @@ export class Android {
   private bored = 9;
 
   /** Before the bones are set: how much of a grip there is, and what the back and shoulders do about it. */
+  private drum = 0; private full = 1;
   private shoulder(o: Float32Array, dt: number, p: AndroidPose) {
-    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
+    this.drum = p.drum ?? 0; this.full = p.full ?? 1;
+    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && (!p.swim || !!p.wet) && !!this.gun;
     g.drawn = clamp(g.drawn + (out ? dt / 0.42 : -dt / 0.34), 0, 1);
     if (swap && g.drawn === 0) this.take();
     const kick = p.kick ?? 0;
@@ -1234,6 +1299,11 @@ export class Android {
     g.raise = Math.max(g.aim, g.hip) * smoothstep(0.4, 1, g.drawn);
     g.yaw += (p.lookYaw - g.yaw) * damp(20, dt);
     g.pitch += ((p.pitch ?? p.lookPitch) - g.pitch) * damp(20, dt);
+    this.cutUp += ((p.cut && !p.armed ? 1 : 0) - this.cutUp) * damp(p.cut ? 13 : 7, dt);
+    if (this.cutUp > 0.01) {
+      o[C.sYaw] = lerp(o[C.sYaw]!, -o[C.pYaw]! * 0.9 + clamp(g.yaw, -1.5, 1.5) * 0.68 + 0.3, this.cutUp);
+      o[C.sPitch] = lerp(o[C.sPitch]!, -o[C.pPitch]! * 0.6 + g.pitch * 0.32 - 0.05, this.cutUp);
+    }
     if (!this.gun || g.raise < 0.001) return;
     const two = SMALL_ARM[this.gun.arm].hands === 2, blade = two ? 0.52 : 0.12;
     // Feet do what they like; from the belt up, everything turns to the mark and stands side on to it.
@@ -1242,6 +1312,24 @@ export class Android {
     o[C.sRoll] = lerp(o[C.sRoll]!, 0, g.raise);
     o[C.hRoll] = o[C.hRoll]! - (two ? 0.13 : 0.04) * g.aim * g.raise;
     o[C.hPitch] = o[C.hPitch]! - 0.05 * g.aim * g.raise;
+  }
+
+  /** The cutter: always on the wrist, and the arm goes up behind it. */
+  readonly wrist: WristTool; private cutUp = 0;
+  private point(p: AndroidPose) {
+    this.wrist.glow(p.cutLens ?? 0, (p.cut ?? 0) > 0.9 ? 1 : 0, p.cutHeat ?? 0);
+    const w = smoothstep(0, 1, this.cutUp), g = this.grip, b = this.bones;
+    if (w < 0.004) return;
+    const pel = b[B.pelvis]!;
+    chestP.set(0, CHEST_Y - SPINE_Y, 0).applyQuaternion(b[B.spine]!.quaternion).add(tb.set(0, SPINE_Y - PELVIS_Y, 0)).applyQuaternion(pel.quaternion).add(pel.position);
+    tc.set(SH[0], SH[1] - CHEST_Y, SH[2]).applyQuaternion(chestQ).add(chestP);
+    // Straight out from the shoulder, a little across, palm down.
+    tq.setFromEuler(eu.set(g.pitch, g.yaw + 0.05, 0, 'YXZ'));
+    wR.pos.set(-0.03, -0.045, -0.455).applyQuaternion(tq).add(tc);
+    wR.quat.copy(tq).multiply(PALM);
+    reachFor(tc, wR, tb.set(0.75, -1, 0.1).applyQuaternion(tq2.setFromAxisAngle(Y, g.yaw)), UPPER, FORE, chestQ, bent);
+    b[B.armR]!.quaternion.slerp(bent.upper, w); b[B.foreR]!.quaternion.slerp(bent.fore, w); b[B.handR]!.quaternion.slerp(bent.hand, w);
+    b[B.fingR]!.quaternion.slerp(tq.setFromAxisAngle(Z, -1.15), w); b[B.tipR]!.quaternion.slerp(tq.setFromAxisAngle(Z, -1.3), w);
   }
 
   /** After: puts the gun where it belongs and brings the hands to it. */
@@ -1273,7 +1361,7 @@ export class Android {
     now.quat.copy(kept.quat).slerp(held.quat, come);
     gun.position.copy(now.pos);
     gun.quaternion.copy(now.quat);
-    gun.motion.x = slideBack(g.kick);
+    gun.motion.x = slideBack(g.kick); gun.motion.z = this.drum; gun.motion.w = this.full;
     belt.set(-0.17, 1.0, -0.06).applyQuaternion(tq.copy(pel.quaternion)).setY(1.0 + o[C.py]! - this.drop);
     gun.motion.y = wrists(now, at, t, belt, wR, wL).out;
     if (near <= 0) return;
@@ -1475,7 +1563,7 @@ export class Android {
     this.fx.position.copy(g.position);
     this.fx.quaternion.copy(g.quaternion);
     this.fx.scale.copy(g.scale);
-    this.bones[0]!.updateWorldMatrix(true, true);
+    this.bones[0]!.updateWorldMatrix(true, true); this.worn?.update(dt, time, this.spd);
     m4.copy(g.matrixWorld).invert();
     const chest = this.bones[B.chest]!, on = u.uJet.value > 0.02;
     m5.multiplyMatrices(m4, chest.matrixWorld);
@@ -1495,7 +1583,7 @@ export class Android {
 
   dispose() {
     this.dead = true;
-    this.gun?.dispose();
+    this.gun?.dispose(); this.wrist.dispose(); this.worn?.dispose();
     this.world.scene.remove(this.group);
     this.world.fx.remove(this.fx);
     for (const t of this.trash) t.dispose();
@@ -1504,6 +1592,8 @@ export class Android {
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const ta = new THREE.Vector3(), tb = new THREE.Vector3(), tc = new THREE.Vector3(), td = new THREE.Vector3();
+/** Limbs hang along -Y: this lays one along -Z with the back of the hand up. */
+export const PALM = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
 const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tq3 = new THREE.Quaternion(), tilt = new THREE.Quaternion(), idQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion();
 const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), eu = new THREE.Euler();
 const held = seat(), kept = seat(), now = seat(), wR = seat(), wL = seat(), bent = elbow(), chestP = new THREE.Vector3(), belt = new THREE.Vector3();

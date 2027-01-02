@@ -48,7 +48,7 @@ export interface FloraDef {
 }
 
 /** A city as planned. Terrain picks the actual ground for it: see `Terrain.cities`. */
-export interface CityPlan { seed: number; name: string; faction: number; /** Metres. */ radius: number; /** No breathable air outside. */ dome: boolean }
+export interface CityPlan { seed: number; name: string; /** Who built it, and so how it looks. */ faction: number; /** Who has it now, if the war has made that somebody else: see war.ts. */ owner?: number; /** Metres. */ radius: number; /** No breathable air outside. */ dome: boolean }
 
 export interface PlanetDef {
   id: number;
@@ -77,11 +77,15 @@ export interface PlanetDef {
   snowLine: number;
   creatures: number;
   /** Settlements. Empty on a `city` world, where the whole surface is one. */
-  cities: CityPlan[];
+  cities: CityPlan[]; /** Venar Prime, the Dominion's own city world: universe/capital. */ prime?: boolean;
+  /** Whose space it is in, by faction, or null: who lives there when nobody has built a town. Not who has won it since. */
+  folk?: number | null;
   weather: 'none' | 'snow' | 'dust' | 'spores' | 'ember' | 'pollen';
   /** Tones for banded giants. */
   bands: Rgb[];
   tagline: string;
+  /** Set on what is left once a world has been destroyed: what it was, and what is floating about where it stood. */
+  rubble?: { was: string; radius: number; rock: Rgb; crust: Rgb; giant: boolean };
 }
 
 export interface SystemDef {

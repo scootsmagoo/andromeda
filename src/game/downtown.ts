@@ -35,6 +35,8 @@ export interface TownHooks {
   bring(pos: THREE.Vector3, fwd: THREE.Vector3): void;
   /** What a giver has heard about the player's driving, if anything. */
   gossip(seed: number): string;
+  /** What is said about the lost places, a different one each time. Null when the player has been to them all. */
+  odd(): string | null;
   /** What the town is called on the list of places. */
   town(): { star: string; key: string; name: string };
 }
@@ -61,6 +63,8 @@ export class Downtown {
   private shelf = new Map<string, { n: number; t: number }>();
   private feet = V();
   private driving = false;
+  /** The ground has still to be laid: a frame after the houses, or it is all one stutter. */
+  private bare = false;
 
   constructor(private world: World, private deals: Dealings, private locals: Locals, private talk: Talk, private on: TownHooks) {}
 
@@ -80,6 +84,8 @@ export class Downtown {
   }
   update(dt: number, p: { focus: THREE.Vector3; cam: THREE.Vector3; time: number; body: PlanetBody | null; /** On foot or in a car, planet axes. */ feet: THREE.Vector3 | null; driving: boolean }) {
     const city = this.locals.city, body = p.body;
+    if (this.bare) { this.bare = false; this.laying = this.here && this.grounds(this.here); }
+    else if (this.laying && (this.laying.next().done || !this.here)) this.laying = null;
     if ((this.tick += dt) > 0.7) {
       this.tick = 0;
       if (!city || !body || city.layout.empty || city.body !== body) { if (this.here) this.far(); }
@@ -101,7 +107,7 @@ export class Downtown {
     this.feet.copy(p.feet);
     if (!this.greeted && !p.driving && this.inside(p.feet)) {
       this.greeted = true;
-      this.on.announce(this.name, `${this.on.town().name}. Shops, gardens, music and other people’s business.`, 5);
+      this.on.announce(this.name, `Shops and side jobs in ${this.on.town().name}.`, 5);
     }
     if (this.marked) { const v = this.venue(this.marked); if (v && this.at(v, ...v.front).distanceTo(p.feet) < 6) this.marked = null; }
     this.step(p.feet);
@@ -131,7 +137,7 @@ export class Downtown {
     for (const b of this.plan.built) if (b.k === 'statue') b.sign = 'Whoever you like';
     // A colony nobody owns: the same walls, lamps and doors, and none of the accounts.
     this.here = new Settlement(this.world, body, { name: this.name, dir, h: body.heightAt(up), turn, seed: this.seed, clock: 1, built: this.plan.built, folk: [], yields: { mine: 'ore', lab: 'glass', sun: 1 } } as unknown as Colony, true);
-    this.grounds();
+    this.bare = true;
     this.locals.byways = () => {
       const kept = this.locals.regulars.map((g) => g.post!.pos);
       return this.here?.walks().filter((w) => w.length > 1 || kept.every((k) => k.distanceTo(w.pos) > 1.2)) ?? [];
@@ -141,8 +147,9 @@ export class Downtown {
   }
 
   /** Lawns, a paved round in the middle, and lanterns on strings. */
-  private grounds() {
-    const S = this.here!, k = new Kit(), rng = new Rng(this.seed), y0 = S.ground(0, 0), y = (x: number, z: number, up = 0) => S.ground(x, z) - y0 + up;
+  private laying: Generator<void, void> | null = null;
+  private *grounds(S: Settlement): Generator<void, void> {
+    const k = new Kit(), rng = new Rng(this.seed), y0 = S.ground(0, 0), y = (x: number, z: number, up = 0) => S.ground(x, z) - y0 + up;
     const lay = (x0: number, x1: number, z0: number, z1: number, up: number, keep: (x: number, z: number) => boolean = () => true) => {
       const n = Math.round((x1 - x0) / 2), m = Math.round((z1 - z0) / 2), P = (i: number, j: number): [number, number, number] => { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * j) / m; return [x, y(x, z, up), z]; };
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) if (keep(x0 + ((i + 0.5) / n) * (x1 - x0), z0 + ((j + 0.5) / m) * (z1 - z0))) k.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j));
@@ -150,17 +157,19 @@ export class Downtown {
     const stone: [number, number, number] = [0.3, 0.26, 0.2];
     for (const [a, b, c, d] of [[-32, -5, -17, -3], [5, 32, -17, -3], [-32, -5, 5, 18], [5, 32, 5, 18]] as const) {
       k.mat(stone, K.wall, a).at(0, 0, 0, () => { for (const [p, q, r, s] of [[a, c, b, c], [b, c, b, d], [b, d, a, d], [a, d, a, c]] as const) k.bar([p, y(p, q, 0.06), q], [r, y(r, s, 0.06), s], 0.28, 0.16); });
-      k.mat([0.05, 0.095, 0.022], K.leaf, b); lay(a, b, c, d, 0.05);
+      k.mat([0.05, 0.095, 0.022], K.leaf, b); lay(a, b, c, d, 0.05); yield;
       for (let i = 0; i < 130; i++) { const x = rng.range(a + 0.6, b - 0.6), z = rng.pick([c + 0.7, d - 0.7]) + rng.range(-0.3, 0.3), h = rng.range(0.15, 0.36); k.mat([0.08, 0.2, 0.05]).rod([x, y(x, z), z], [x, y(x, z, h), z], 0.012, 3); k.mat(rng.pick([[0.5, 0.34, 0.05], [0.46, 0.08, 0.07], [0.36, 0.16, 0.42], [0.55, 0.52, 0.45]] as [number, number, number][]), K.leaf, i).ball(x, y(x, z, h), z, 0.065, 5); }
     }
     k.mat(stone, K.tile); lay(-4.6, 4.6, -19, 20, 0.045); lay(-32, -4.6, -2.6, 4.6, 0.045); lay(4.6, 32, -2.6, 4.6, 0.045);
+    yield;
     // From one lamp to the one across the square, sagging as they do.
     for (const x of [-36, -18, 0, 18, 36]) {
+      yield; if (S !== this.here) return;
       const a = y(x, -21.6, 4.3), b = y(x, 22.6, 4.3), at = (t: number): [number, number, number] => [x, a + (b - a) * t + (4.6 * (Math.abs(t - 0.5) * 2) ** 2 - 4.6) * 0.32 + 0.4, -21.6 + 44.2 * t], N = 22;
       k.mat([0.03, 0.03, 0.03]); for (let i = 0; i < N; i++) k.rod(at(i / N), at((i + 1) / N), 0.012, 3);
       for (let i = 1; i < N; i++) { const [u, v, w] = at(i / N); k.glow(i % 3 ? [1, 0.72, 0.38] : [1, 0.42, 0.26], 7).ball(u, v - 0.12, w, 0.085, 7, 0.11); }
     }
-    S.put(k, 0, 0);
+    yield; if (S === this.here) S.put(k, 0, 0);
   }
 
   // ---- Who is where
@@ -220,7 +229,7 @@ export class Downtown {
       if (goals.has(g.id) || d < 2.6 || !(mark || (near && (wish ? d < 150 : d < 75 && g.id[2] !== 'c' && g.id[3] !== ':')))) continue;
       if (t === 'den' && !this.knows && !mark) continue;
       const v = this.venue(t);
-      out.push({ key: g.id, pos: over(p), label: wish ? `${g.name} wants a word` : v ? v.sign : g.name, sub: wish ? g.note : v ? v.label : g.note, goal: mark });
+      out.push({ key: g.id, pos: over(p), label: wish ? `${g.name} has a job for you` : v ? v.sign : g.name, sub: wish ? g.note : v ? v.label : g.note, goal: mark });
     }
     return out;
   }
@@ -308,7 +317,7 @@ export class Downtown {
           if (!this.driving || feet.distanceTo(S.origin) > START) continue;
           e.by = s.secs ? clock + s.secs : 1e12;
           e.got = [];
-          this.on.say(s.do === 'race' ? 'Go!' : L.f.title, s.do === 'race' ? 'Low, and through every gate.' : s.secs ? `${s.secs} seconds. Up and over is quicker than round.` : 'Nobody is in a hurry. That is what worries them.');
+          this.on.say(s.do === 'race' ? 'Go' : L.f.title, s.do === 'race' ? 'Fly low, through every gate.' : s.secs ? `Get there within ${s.secs} seconds.` : 'Follow the marker. There is no time limit.');
           this.gate(L);
           continue;
         }
@@ -316,7 +325,7 @@ export class Downtown {
         if (clock > e.by) {
           e.by = undefined; e.got = [];
           this.gate(L);
-          this.on.say(s.do === 'race' ? 'Out of time' : 'Too late', `Come back to the ${this.name} in a car to try again.`, true);
+          this.on.say(s.do === 'race' ? 'Out of time' : 'Too late', `Get into a car near the ${this.name} to try again.`, true);
         } else if (d < (s.do === 'race' ? 13 : 16) && high < (s.do === 'race' ? 26 : 7) && high > -6) {
           e.got.push(e.got.length);
           this.on.chime();
@@ -425,12 +434,13 @@ export class Downtown {
     if (S.wares.length > 2) o.push({ label: v.trade === 'den' ? 'What do you not have?' : 'Show me what you have', pick: () => this.shop(v, this.idle(v)) });
     else for (const g of S.wares) o.push(this.ware(v, g, (l) => this.counter(v, l)));
     if (v.trade === 'den') o.push(...this.fence(v));
-    if (v.trade === 'night') o.push({ label: 'Cut the cards', note: cr(CUT), off: this.deals.p.credits < CUT ? 'You cannot cover it' : undefined, pick: () => this.counter(v, this.cards()) });
+    if (v.trade === 'night') o.push({ label: 'Cut the cards', note: cr(CUT), off: this.deals.p.credits < CUT ? 'Not enough credits' : undefined, pick: () => this.counter(v, this.cards()) });
     if ((v.trade === 'bar' || v.trade === 'night' || v.trade === 'hall') && !this.knows) o.push({ label: 'Where would I buy something I should not?', pick: () => { this.learn(); this.counter(v, v.trade === 'hall' ? 'I am a clerk. I could not possibly say. I could possibly look at the back of the square, and at a sign, and raise one eyebrow. There.' : `There is a door round the back that says “${this.venue('den')!.sign}”. It has never been that. Do not say I sent you. They will know.`); } });
+    if (v.trade === 'bar' || v.trade === 'night') o.push({ label: 'Seen anything strange out there?', pick: () => this.counter(v, this.on.odd() ?? 'Nothing you have not already walked about in, by all accounts.') });
     for (const [q, a] of S.asks) o.push({ label: q, pick: () => this.counter(v, a) });
     this.view(w, line, o.slice(0, 8));
   }
-  private learn() { if (!this.knows) { this.p.dens.push(this.key); this.on.say('Marked: a back door', 'It is on your list of places now.'); this.on.save(); } }
+  private learn() { if (!this.knows) { this.p.dens.push(this.key); this.on.say('Black market found', 'It is in your Places list. Press N.'); this.on.save(); } }
   private idle(v: Venue) { const h = ['Anything else?', 'What else can I do for you?', 'Take your time.', 'Go on.']; return h[(this.chats.get(v.who.id) ?? 0) % h.length]!; }
   private shop(v: Venue, line: string) {
     this.view(v.who, line, [...SCRIPT[v.trade].wares.map((g) => this.ware(v, g, (l) => this.shop(v, l))), { label: 'Something else', pick: () => this.counter(v, this.idle(v)) }]);

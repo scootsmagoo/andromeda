@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shadowMatrix } from './depth';
 import { clamp, smoothstep } from '../core/math';
 import { FACTIONS, type StationDef } from '../universe/civ';
 import type { Post } from '../universe/keepers';
@@ -158,8 +159,12 @@ export class Station {
     this.trash.push(mat);
     yield* d.build();
     if (this.dead) return;
+    yield;
     const g = k.build();
-    g.translate(O.x, O.y, O.z);
+    // Only moved: no call for working all its normals and bounds out anew, as `translate` does.
+    const at = g.attributes.position!.array as Float32Array;
+    for (let i = 0; i < at.length; i += 3) { at[i]! += O.x; at[i + 1]! += O.y; at[i + 2]! += O.z; }
+    g.boundingSphere!.center.add(O);
     this.trash.push(g);
     const m = new THREE.Mesh(g, mat);
     m.matrixAutoUpdate = false;
@@ -224,7 +229,7 @@ export class Station {
     r.setRenderTarget(old);
     m.dispose();
     this.u.uShadow!.value = t.depthTexture;
-    (this.u.uShadowM!.value as THREE.Matrix4).makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    shadowMatrix(r, cam, this.u.uShadowM!.value as THREE.Matrix4);
     this.u.uShadowOn!.value = 1;
   }
 
@@ -298,6 +303,11 @@ export class Station {
   }
 
   /** Pushes a walker out of walls and back from deck edges (station-local feet position). */
+  stops(p: THREE.Vector3): boolean {
+    const O = this.offset, x = (p.x - O.x) * this.side, y = p.y - O.y, z = p.z - O.z;
+    for (const b of this.blocks) if (x > b.x0 - 0.08 && x < b.x1 + 0.08 && z > b.z0 - 0.08 && z < b.z1 + 0.08 && y > b.y0 && y < (b.cover ?? b.y1)) return true;
+    return this.floor(p.x, p.y, p.z) === null || p.y > this.ceiling(p.x, p.y, p.z);
+  }
   collide(p: THREE.Vector3, r: number): void {
     const O = this.offset;
     let x = (p.x - O.x) * this.side, z = p.z - O.z;

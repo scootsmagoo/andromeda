@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, saturate, smoothstep } from '../core/math';
 import { hash32 } from '../core/rng';
+import { spend } from '../core/spare';
 import { dirToFace, faceDir } from '../universe/cubesphere';
 
 // ---------------------------------------------------------------------------------------------
@@ -27,11 +28,14 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
   const n = [0, 1, 2].map((a) => Math.ceil((max[a]! - min[a]!) / cell[a]! / B) * B) as [number, number, number];
   const [nx, ny, nz] = n;
   const sx = 1, sy = nx + 1, sz = (nx + 1) * (ny + 1);
-  const val = new Float32Array(sz * (nz + 1)).fill(1);
+  const val = new Float32Array(sz * (nz + 1)).fill(1, sz * nz);
   const [cx, cy, cz] = cell;
   const X = (i: number) => min[0] + i * cx, Y = (j: number) => min[1] + j * cy, Z = (k: number) => min[2] + k * cz;
   const reach = 0.5 * Math.hypot(cx, cy, cz) * B * 1.3;
+  let busy = 0;
   for (let k = 0; k < nz; k += B) {
+    // The far sides of the box are outside. Written a slab at a time, as touching four megabytes at once takes as many milliseconds.
+    for (let c = k; c < k + B; c++) { val.fill(1, c * sz + ny * sy, (c + 1) * sz); for (let j = 0; j < ny; j++) val[c * sz + j * sy + nx] = 1; }
     for (let j = 0; j < ny; j += B)
       for (let i = 0; i < nx; i += B) {
         const bx = X(i + B / 2), by = Y(j + B / 2), bz = Z(k + B / 2);
@@ -42,6 +46,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
         if (near) for (let c = 0; c < B; c++) for (let b = 0; b < B; b++) for (let a = 0; a < B; a++)
           val[i + a + (j + b) * sy + (k + c) * sz] = sdf(X(i + a), Y(j + b), Z(k + c));
         else for (let c = 0; c < B; c++) for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) val[i + a + (j + b) * sy + (k + c) * sz] = d;
+        if ((busy += near ? B * B * B : 1) > 200) { busy = 0; yield; }
       }
     yield;
   }
@@ -90,6 +95,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
           a.at(x, y, z, a.out);
           a.data.push(...a.out);
         }
+        if (++busy > 16) { busy = 0; yield; }
       }
     yield;
   }
@@ -99,7 +105,8 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
     if (flip) idx.push(a, c, b, a, d, c);
     else idx.push(a, b, c, a, c, d);
   };
-  for (let k = 1; k < nz; k++)
+  for (let k = 1; k < nz; k++) {
+    if ((busy += nx * ny) > 6000) { busy = 0; yield; }
     for (let j = 1; j < ny; j++)
       for (let i = 1; i < nx; i++) {
         const o = i + j * sy + k * sz, s = val[o]! < 0;
@@ -107,9 +114,12 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
         if (s !== val[o + sy]! < 0) quad(V(i - 1, j, k - 1), V(i - 1, j, k), V(i, j, k), V(i, j, k - 1), !s);
         if (s !== val[o + sz]! < 0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), !s);
       }
+  }
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  yield;
   for (const a of extra) g.setAttribute(a.name, new THREE.Float32BufferAttribute(a.data, a.size));
   g.setIndex(idx);
   return g;
@@ -119,6 +129,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
 export class SlowWork {
   private q: { g: Generator<void, void>; rank: () => number }[] = [];
   private now: Generator<void, void> | null = null;
+  /** `rank` is how badly it is wanted, least first; Infinity is not yet. */
   add(g: Generator<void, void>, rank: () => number = () => 0) {
     this.q.push({ g, rank });
   }
@@ -126,19 +137,20 @@ export class SlowWork {
     return !this.q.length && !this.now;
   }
   run(ms: number) {
-    const t = performance.now();
-    while (performance.now() - t < ms) {
+    if (this.idle || (!this.now && !this.q.some((q) => q.rank() < Infinity))) return;
+    spend(ms, () => {
       if (!this.now) {
-        if (!this.q.length) return;
-        let best = 0, low = Infinity;
+        let best = -1, low = Infinity;
         for (let i = 0; i < this.q.length; i++) {
           const r = this.q[i]!.rank();
           if (r < low) { low = r; best = i; }
         }
+        if (best < 0) return true;
         this.now = this.q.splice(best, 1)[0]!.g;
       }
       if (this.now.next().done) this.now = null;
-    }
+      return this.idle;
+    });
   }
   clear() {
     this.q.length = 0;
@@ -222,6 +234,8 @@ export function tangents(up: THREE.Vector3): [THREE.Vector3, THREE.Vector3] {
 
 /** Rides along with a planet inside the effects scene, whatever order things are updated in. */
 export class FxFollow extends THREE.Group {
+  /** Belongs under water: everything else that floats about is not drawn while the eye is. */
+  wet = false;
   constructor(private src: THREE.Object3D) {
     super();
     this.matrixAutoUpdate = false;

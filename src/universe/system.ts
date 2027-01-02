@@ -1,7 +1,9 @@
 import { clamp, hex, hsl, lerp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { capitalOf, holdAt, settle } from './civ';
+import { DOMINION, capitalOf, holdAt, settle } from './civ';
 import { moonName, planetName } from './names';
+import { after } from './lost';
+import { occupied } from './war';
 import type {
   AtmosphereDef, CloudDef, FloraDef, OceanDef, Palette, PlanetDef, PlanetType, RingDef, StarKind, StarRef, SystemDef, TerrainParams,
 } from './types';
@@ -123,7 +125,7 @@ function atmosphereFor(t: PlanetType, rng: Rng, R: number, hue: number): Atmosph
     toxic: { ray: [0.12, 0.16, 0.05], mie: 0.18, mc: [0.86, 0.95, 0.45], g: 0.65 },
     exotic: { ray: hsl(hue, 0.85, 0.55).map((v) => 0.03 + v * 0.26) as Vec3, mie: 0.06, mc: hsl((hue + 0.1) % 1, 0.4, 0.85), g: 0.76 },
     gas: { ray: [0.09, 0.1, 0.12], mie: 0.06, mc: [1, 0.92, 0.8], g: 0.7 },
-    city: { ray: [0.052, 0.1, 0.225], mie: 0.1, mc: [1, 0.9, 0.76], g: 0.74 },
+    city: { ray: [0.036, 0.058, 0.105], mie: 0.085, mc: [1, 0.88, 0.72], g: 0.74 },
     icegiant: { ray: [0.05, 0.13, 0.22], mie: 0.05, mc: [0.8, 0.95, 1], g: 0.7 },
   };
   const s = spec[t];
@@ -232,7 +234,10 @@ function typeAt(rng: Rng, tempK: number): PlanetType {
   return rng.weighted([['ice', 3], ['gas', 2], ['icegiant', 4], ['barren', 1.4]] as const);
 }
 
-export function generateSystem(star: StarRef): SystemDef {
+/** A system as it stands today, less whatever somebody has done to it, and under whoever has won it. */
+export const generateSystem = (star: StarRef): SystemDef => occupied(after(pristine(star)));
+/** A system as it was made. */
+export function pristine(star: StarRef): SystemDef {
   const rng = new Rng(hash32(star.seed, 0x5e57));
   const planets: PlanetDef[] = [];
   const notes: string[] = [];
@@ -281,6 +286,7 @@ export function generateSystem(star: StarRef): SystemDef {
   if (star.kind === 'neutron') notes.unshift('Pulsar');
   const starRadius = star.sx === 0 && star.sy === 0 && star.sz === 0 && star.n === 0 ? 1.6e8 : STAR_RADIUS[star.kind] * lerp(0.85, 1.2, rng.next());
   const civ = settle(star, planets, starRadius);
+  for (const p of planets) p.folk = civ.faction?.id ?? null;
   if (planets.some((p) => p.type === 'city')) notes.unshift('City world');
   if (civ.capital) notes.unshift(`Capital of ${civ.faction!.name.replace(/^The /, 'the ')}`);
   return { star, starRadius, planets, notes: [...new Set(notes)], civ };
@@ -295,7 +301,10 @@ function crown(star: StarRef, planets: PlanetDef[]) {
   if (!capital && !solid.length) return;
   const p = (solid.length ? solid : main).sort((a, b) => Math.abs(a.tempK - 288) - Math.abs(b.tempK - 288))[0]!;
   const city = makePlanet({ id: p.id, name: p.name, seed: p.seed, type: 'city', radius: clamp(p.radius, 4.6e5, 7.6e5), pos: p.pos, parent: -1, au: p.orbitAu, tempK: clamp(p.tempK, 268, 306) });
+  if (capital?.id === DOMINION) { city.prime = true; city.name = `${star.name} Prime`; }
   planets[p.id] = city;
 }
 
+/** What a world is called on a label. */
+export const typeLabel = (p: Pick<PlanetDef, 'type' | 'rubble'>) => (p.rubble ? 'Debris field' : TYPE_LABEL[p.type]);
 export const isGiant = (p: PlanetDef) => p.type === 'gas' || p.type === 'icegiant';

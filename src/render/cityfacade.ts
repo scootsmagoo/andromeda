@@ -1,3 +1,5 @@
+import { FRONTAGE_GLSL } from './frontage';
+
 /**
  * What city prisms look like up close: masonry, windows with depth, shop fronts, and the odd skins (cloth,
  * planks, water, lit boards, hedges). Spliced into the pixel shader in citykit.ts, which decides how much
@@ -48,6 +50,7 @@ float person(vec2 p, float w) {
   float ax = abs(p.x), body = p.y > 1.38 ? mix(0.05, 0.2, smoothstep(1.5, 1.4, p.y)) : p.y > 0.8 ? mix(0.155, 0.205, smoothstep(0.95, 1.4, p.y)) : mix(0.1, 0.16, p.y / 0.8);
   return max(disc((p - vec2(0.0, 1.62)) * vec2(1.25, 1.0), 0.118, w), max(band(ax, p.y < 0.76 ? 0.018 : -1.0, body, w) * band(p.y, 0.0, 1.54, w), band(ax - (1.45 - p.y) * 0.07, 0.195, 0.255, w) * band(p.y, 0.78, 1.42, w)));
 }
+#if SHOP
 /** Inside of a shop: a lit box with stocked walls, people part way in and a dressed window. rp runs from the room's own corner. */
 vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float fp, vec3 tone) {
   vec3 tt = vec3((step(0.0, rd.x) * sz.x - rp.x) / (abs(rd.x) < 1e-3 ? (rd.x < 0.0 ? -1e-3 : 1e-3) : rd.x), (step(0.0, rd.y) * sz.y - rp.y) / (abs(rd.y) < 1e-3 ? (rd.y < 0.0 ? -1e-3 : 1e-3) : rd.y), sz.z / rd.z);
@@ -115,6 +118,7 @@ vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float 
   return c;
 }
 
+${FRONTAGE_GLSL}
 /** Street level: one unit after another, each with its own paint, sign, door and trade. y from the pavement, tall is the height to fill, shut the share closed. */
 void shopRow(float u, float y, float tall, float side, float seed, float shut, vec2 fw, float fp, float dist, float night, vec3 V, vec3 T, vec3 up, vec3 N, vec4 d0, vec4 d2, inout vec3 alb, out float win, out vec3 glow) {
   win = 0.0; glow = vec3(0.0);
@@ -124,6 +128,13 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
   vec2 aw = fw + 0.003; float half_ = w * 0.5 - 0.2, F1 = min(3.9, tall - 0.14), F0 = F1 - 0.66, G0 = b > 0.55 ? 0.14 : 0.55, G1 = F0 - 0.07;
   float in_ = band(abs(x), -1.0, half_, aw.x);
   vec3 coat = paint(a) * mix(0.75, 1.1, c), trim = mix(coat * 0.45, vec3(0.5, 0.44, 0.34), step(0.6, d));
+  if (e > 0.11 && e < 0.17 && w > 3.4 && gWard < 6.5) {
+    // Through to a yard behind.
+    float aw2 = min(1.7, w * 0.4), top = min(tall - 0.5, 3.5); vec2 p = vec2(x, y - top * 0.5); float o = hole(p, vec2(aw2, top * 0.5), 1.0, aw), rim = max(hole(vec2(x, y - top * 0.5 - 0.1), vec2(aw2 + 0.26, top * 0.5 + 0.18), 1.0, aw) - o, 0.0);
+    alb = mix(alb, alb * 1.4, rim * (0.8 + 0.2 * step(0.06, fract(y / 0.4)))); vec3 in_ = hood() * mix(0.02, 0.14, night) + gDay * 0.004;
+    if (fp < 0.2 && dist < 260.0) in_ = mix(in_, throughArch(vec3(x + aw2, max(y, 0.01), 0.0), vec3(dot(V, T), dot(V, up), max(-dot(V, N), 0.03)), aw2 * 2.0, top, id, seed, fp * (1.0 + 2.0 / max(dist, 1.0)), night, gDay), smoothstep(0.2, 0.09, fp));
+    alb *= 1.0 - o; glow += in_ * o; return;
+  }
   if (e < 0.11 && w > 3.0) {
     // The way up to the homes above: a panelled door in an arch, with a lamp over it.
     vec2 p = vec2(x, y); float o = max(cbox(p - vec2(0.0, 1.15), vec2(0.72, 1.15), aw), disc(p - vec2(0.0, 2.3), 0.72, aw.x)), rim = max(cbox(p - vec2(0.0, 1.15), vec2(0.95, 1.15), aw), disc(p - vec2(0.0, 2.3), 0.95, aw.x)) - o;
@@ -148,6 +159,14 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
     if (d > 0.4) sheet = mix(sheet, mix(paint(a + 0.4), paint(b + 0.1), smoothstep(-0.04, 0.04, s2)) * 0.8, smoothstep(-0.05, 0.05, s1) * step(0.36, d2.r * 0.5 + d0.r * 0.5));
     alb = mix(alb, sheet * (1.0 + 0.4 * (sl - 0.5) * f1) * (0.75 + 0.4 * d2.r), on); gN = normalize(gN + up * (sl - 0.5) * 0.7 * f1 * on); gRo = mix(gRo, 0.5, on); return;
   }
+  int let_ = letTo(id, seed);
+  if (let_ >= 0) {
+    // Open to the street: no glass, a shutter rolled up under the sign, and somebody's work.
+    float hd = F0 - 0.34, m = in_ * band(abs(x), -1.0, half_ - 0.12, aw.x) * band(y, 0.03, hd, aw.y), roll = in_ * band(y, hd, F0 - 0.03, aw.y); vec3 r = mix(TRADE[let_ < 12 ? let_ : 1], vec3(1.0, 0.8, 0.55), 0.4) * 0.22;
+    alb = mix(alb, vec3(0.24, 0.24, 0.23) * (0.7 + 0.5 * step(0.4, fract(y / 0.07)) * (1.0 - smoothstep(0.02, 0.06, fw.y))), roll);
+    if (fp < 0.2 && dist < 260.0) r = mix(r, workshop(vec3(x + w * 0.5, clamp(y, 0.02, F0), 0.0), vec3(dot(V, T), dot(V, up), max(-dot(V, N), 0.03)), vec3(w, F0 + 0.1, 5.5), id, seed, let_, fp * (1.0 + 2.0 / max(dist, 1.0))), smoothstep(0.2, 0.09, fp));
+    alb *= 1.0 - m; glow += r * m * mix(0.6, 0.5, night); glow += alb * TRADE[let_ < 12 ? let_ : 1] * (1.0 - m) * below * 0.08 * night; return;
+  }
   // Frame, door, stall riser.
   float ds = d < 0.5 ? -1.0 : 1.0, dx = x - ds * (half_ - 0.85), door = below * band(abs(dx), -1.0, 0.6, aw.x), fr = 0.055;
   float bay = max(1.0, floor((2.0 * half_ - 1.4) / 1.6 + 0.5)), px = (x * ds + half_) / ((2.0 * half_ - 1.4) / bay), mx = abs(fract(px) - 0.5) * (2.0 * half_ - 1.4) / bay, pw = 0.5 * (2.0 * half_ - 1.4) / bay;
@@ -170,6 +189,8 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
   glow += alb * tone * (1.0 - win) * below * mix(0.05, 0.12, night);
 }
 
+#endif
+#if KIT == 0
 /** A big lit picture: adverts for things that need no words. p is -1 to 1 across, with the shape in k. */
 vec3 boardArt(vec2 p, float k, float seed, vec3 tint, float w) {
   float beat = uClock / 7.0 + seed * 9.0, id = floor(beat), t = fract(beat), kind = floor(h1(vec2(id, 3.0), seed) * 6.0), a = h1(vec2(id, 5.0), seed), b = h1(vec2(id, 6.0), seed); w = max(w, 0.004);
@@ -192,6 +213,7 @@ vec3 boardArt(vec2 p, float k, float seed, vec3 tint, float w) {
   return c * smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.96, t);
 }
 
+#endif
 /** What a pane mirrors: the far side of the street, windows and all, and the sky above its roofs. */
 vec3 mirror(vec3 r, vec3 vp, float u, float y, float seed, float fp, float dist, vec3 T, vec3 up, vec3 N, vec3 day) {
   float rn = max(dot(r, N), 0.02), ry = dot(r, up), s = 26.0 / rn, U = u + dot(r, T) * s, Y = y + ry * s, wide = fp * (dist + s) / dist / rn;

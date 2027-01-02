@@ -230,18 +230,18 @@ export function dress(H: Heritage, coat: Coat, rng: Rng, glow: number): Dress {
   };
 }
 
-export function beastSkin(b: Beast, d: Dress, size: number, lit: LitUniforms, detail: THREE.Texture, rig: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
+export function beastSkin(b: Beast, d: Dress, size: number, lit: LitUniforms, detail: THREE.Texture, rig: Record<string, THREE.IUniform>, /** Moves some other way: its own program, and a name for it. */ own?: { rig: string; key: string }): THREE.MeshStandardMaterial {
   const c = (v: Rgb) => ({ value: new THREE.Color(...v) }), v4 = (x: number, y: number, z: number, w: number) => ({ value: new THREE.Vector4(x, y, z, w) });
   const h = b.g.head;
   return patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8 }), lit, {
-    key: 'life-beast',
+    key: own?.key ?? 'life-beast',
     uniforms: {
       ...rig, uDetail: { value: detail }, uCA: c(d.coat.a), uCB: c(d.coat.b), uCC: c(d.coat.belly), uGlowC: c(d.coat.glow), uIris: c(d.iris), uSize: { value: size },
       uPat: v4(d.pattern, d.scale, d.strength, (d.horn * 13) % 1), uKind: v4(d.hide === 'fur' ? 1 : 0, d.hide === 'scale' ? 1 : 0, d.hide === 'plate' ? 1 : 0, b.g.leg === 'arch' ? 0.8 : d.hide === 'hide' ? 0.15 : 0),
       uHeadF: v4(b.head.y, b.head.z, b.g.hip, h.kind === 'beak' ? 0 : 1), uHeadS: v4(h.long, h.r, Math.cos(h.tilt), Math.sin(h.tilt)),
       uTrim: v4(d.stockings, d.mask, d.tail, d.show), uGaze: v4(b.eyeDir[0], b.eyeDir[1], b.eyeDir[2], d.horn), uPupil: { value: d.pupil }, uLight: { value: d.light },
     },
-    vertPars: RIG, vertNormal: 'vec3 rp = position; rig(rp, objectNormal);', vertBegin: 'transformed = rp;',
+    vertPars: own?.rig ?? RIG, vertNormal: 'vec3 rp = position; rig(rp, objectNormal);', vertBegin: 'transformed = rp;',
     fragPars: `${PARS}\nuniform float uPupil, uLight;`, color: COLOR,
     normal: 'normal = bumpBy(normal, skH * uSize);', rough: 'roughnessFactor = skRough;', emissive: EMIT,
   });

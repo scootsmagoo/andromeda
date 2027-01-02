@@ -1,4 +1,5 @@
-.hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; text-shadow: 0 0 5px rgb(0 0 0 / 0.85), 0 1px 2px rgb(0 0 0 / 0.8); transition: opacity 0.4s; }
+/* Written straight on the world, which may be snow or a pink sky: brighter small print than on a panel, and a hard edge under all of it. */
+.hud { --dim: rgb(243 238 230 / 0.86); position: fixed; inset: 0; pointer-events: none; z-index: 10; text-shadow: 0 0 1px rgb(0 0 0 / 0.95), 0 1px 2px rgb(0 0 0 / 0.95), 0 0 6px rgb(0 0 0 / 0.85), 0 0 14px rgb(0 0 0 / 0.4); transition: opacity 0.4s; }
 .hud.off { opacity: 0; }
 .hud p { margin: 0; }
 .hud-flight { position: absolute; left: 36px; bottom: 30px; }
@@ -11,11 +12,19 @@
 .hud-place { position: absolute; right: 36px; bottom: 30px; text-align: right; max-width: 320px; }
 .hud-place b { display: block; font-size: 21px; font-weight: 600; line-height: 1.15; }
 .hud-place span { color: var(--dim); display: block; }
-.hud-prompt { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: flex; gap: 18px; }
+.hud-prompt { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; width: max-content; max-width: max(520px, calc(100vw - 940px)); }
+/* In a narrow window the bars and the name of the place leave no room beside them. */
+@media (max-width: 1760px) { .hud:has(.hud-gauges:not([style*='none'])) .hud-prompt { bottom: 34px; left: calc(50% + 62px); max-width: calc(100vw - 840px); } }
+@media (max-width: 1240px) { .hud:has(.hud-gauges:not([style*='none'])) .hud-prompt { left: 50%; bottom: 138px; max-width: 90vw; } }
 .hud-prompt span { display: flex; align-items: center; gap: 8px; }
 kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padding: 5px 7px; text-align: center; border-radius: 3px; background: rgb(243 238 230 / 0.92); color: #17151b; text-shadow: none; }
-.hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: 80vw; transition: opacity 0.4s; }
+.hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: max(420px, calc(100vw - 760px)); width: max-content; text-align: center; text-wrap: balance; transition: opacity 0.4s; }
 .hud-hint:empty { opacity: 0; }
+.hud-force { position: absolute; left: 50%; top: 116px; width: 300px; transform: translateX(-50%); text-align: center; font-size: 18px; visibility: hidden; }
+.hud-force.on { visibility: visible; }
+.hud-force b { display: block; margin-bottom: 7px; font-weight: 500; }
+.hud-force span { display: block; height: 6px; background: rgb(14 13 18 / 0.72); border-radius: 3px; overflow: hidden; }
+.hud-force i { display: block; height: 100%; background: var(--gold); transform-origin: left; }
 .hud-toasts { position: absolute; left: 36px; top: 34px; display: grid; gap: 8px; width: 330px; }
 .hud-toast { background: var(--panel); border-radius: 4px; padding: 9px 13px; text-shadow: none; animation: toast 6s forwards; }
 .hud-toast b { display: block; font-weight: 600; }
@@ -24,7 +33,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-banner { position: absolute; left: 0; right: 0; top: 21%; text-align: center; opacity: 0; transition: opacity 0.9s; }
 .hud-banner.on { opacity: 1; }
 .hud-banner b { display: block; font-size: 52px; font-weight: 500; line-height: 1.05; }
-.hud-banner span { font-size: 19px; color: var(--ink); }
+.hud-banner span { display: block; font-size: 19px; line-height: 1.3; color: var(--ink); max-width: min(540px, 80vw); margin: 2px auto 0; text-wrap: balance; }
 .hud-stick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .hud-stick::before { content: ''; position: absolute; width: 5px; height: 5px; left: -2.5px; top: -2.5px; border-radius: 50%; background: rgb(243 238 230 / 0.7); }
 .hud-stick i { position: absolute; width: 20px; height: 20px; left: -10px; top: -10px; border: 1.5px solid var(--ink); border-radius: 50%; }
@@ -34,11 +43,20 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .mark span { position: absolute; left: 14px; top: -10px; }
 .mark span small { display: block; font-size: 14px; color: var(--dim); }
 .mark.moon { opacity: 0.8; }
+.mark { transition: opacity 0.15s; }
+.mark.aside { opacity: 0.18 !important; }
 .mark.target { color: var(--gold); }
 .mark.target::before { width: 24px; height: 24px; left: -12px; top: -12px; border-width: 2px; }
 .mark.target span { left: 20px; font-weight: 600; }
 .mark.aim::before { background: currentColor; }
 .mark.poi { color: var(--blue); }
+/* The name in white: a pale colour is lost against a sunlit street. */
+.mark.poi span { color: var(--ink); }
+.mark .pict { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
+.mark.iconed:not(.target)::before { display: none; }
+.mark.iconed span { left: 16px; }
+.mark.iconed.target span { left: 20px; }
+.mark.target .pict { width: 14px; height: 14px; left: -7px; top: -7px; }
 .mark.poi::before { border-radius: 1px; transform: rotate(45deg); }
 .mark.job { color: var(--gold); }
 .mark.job::before { width: 14px; height: 14px; left: -7px; top: -7px; border-radius: 1px; transform: rotate(45deg); background: rgb(242 196 133 / 0.35); }
@@ -48,6 +66,8 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-purse b { display: block; font-size: 21px; font-weight: 600; color: var(--gold); }
 .hud-purse span { color: var(--dim); white-space: pre-line; }
 .hud-goal { margin: 14px 0 0 auto; width: 260px; }
+/* In the lost places, which are bright, and any colour. */
+.hud-goal.boxed { background: var(--panel); border-radius: 4px; padding: 9px 13px; margin-right: -13px; text-shadow: none; }
 .hud-purse .hud-goal b { font-size: 15px; color: inherit; }
 .hud-purse .hud-goal span { color: var(--dim); }
 .hud-purse.alarm > span { color: var(--red); }
@@ -55,14 +75,15 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .mark.edge.l span { left: -8px; transform: none; text-align: left; }
 .mark.edge.r span { left: auto; right: -8px; transform: none; text-align: right; }
 .hud-read { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); width: min(560px, 80vw); padding: 20px 26px; background: rgb(14 13 18 / 0.86); border-radius: 4px; text-shadow: none; opacity: 0; transition: opacity 0.5s; }
+.hud-read.long { width: min(820px, 84vw); }
 .hud-read.on { opacity: 1; }
 .hud-read b { font-weight: 600; color: var(--gold); }
-.hud-read p { font-size: 21px; line-height: 1.38; margin-top: 6px; }
+.hud-read p { font-size: 21px; line-height: 1.38; margin-top: 6px; white-space: pre-line; }
 .hud-jet { position: absolute; left: 50%; top: calc(50% + 46px); width: 70px; margin-left: -35px; height: 3px; background: var(--faint); transition: opacity 0.3s; }
 .hud-jet i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
 
 .hud-gauges { position: absolute; left: 256px; bottom: 30px; width: 200px; transition: opacity 0.6s; }
-.hud-gauges.idle { opacity: 0.45; }
+.hud-gauges.idle { opacity: 0.65; }
 .hud-gauge { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; font-size: 15px; line-height: 1.35; }
 .hud-gauge span { color: var(--dim); }
 .hud-gauge div, .hud-foe div div { height: 5px; background: var(--faint); border-radius: 2px; overflow: hidden; }
@@ -72,20 +93,35 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-gauge.low i { background: var(--red); }
 .hud-gauge.low span { color: var(--red); }
 .hud-gauges p { font-size: 15px; color: var(--dim); margin-top: 3px; }
-.hud-foe { position: absolute; left: 50%; top: 30px; width: 280px; margin-left: -140px; text-align: center; opacity: 0; transition: opacity 0.2s; }
+.hud-foe { position: absolute; left: 50%; top: 26px; width: 300px; margin-left: -150px; text-align: center; opacity: 0; transition: opacity 0.2s; }
 .hud-foe.on { opacity: 1; }
-.hud:has(.hud-foe.on) .hud-hint { top: 122px; }
-.hud-foe b { font-weight: 600; font-size: 18px; color: var(--red); }
+.hud:has(.hud-foe.on) .hud-hint { top: 142px; }
+.hud-foe p { display: flex; justify-content: center; align-items: baseline; gap: 9px; line-height: 1.2; }
+.hud-foe b { font-weight: 600; font-size: 19px; color: var(--red); white-space: nowrap; }
 .hud-foe.friend b { color: var(--ink); }
-.hud-foe div { margin: 4px 0; display: grid; gap: 3px; }
-.hud-foe div div { margin: 0; display: block; }
+.hud-foe em { font-style: normal; font-weight: 600; font-size: 14px; }
+.hud-foe > div { display: grid; grid-template-columns: 40px 1fr 32px; align-items: center; gap: 8px; line-height: 1.15; }
+.hud-foe > div small { font-size: 13px; color: var(--dim); text-align: left; }
+.hud-foe > div small:first-child { text-align: right; }
 .hud-foe .h i { background: var(--red); }
 .hud-foe.friend .h i { background: var(--ink); }
-.hud-foe > span { display: block; margin: 0 -80px; font-size: 15px; color: var(--dim); }
+.hud-foe > span { display: block; margin: 0 -80px; font-size: 15px; line-height: 1.3; color: var(--dim); }
+.hud-sight { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud.talking .hud-sight { opacity: 0.25; }
+.hud-gauge .pips { display: flex; gap: 3px; height: 9px; background: none; overflow: visible; border-radius: 0; }
+.hud-gauge .pips i { flex: 1; max-width: 13px; height: 9px; border-radius: 1px; background: linear-gradient(90deg, rgb(255 178 122 / 0.75) calc(var(--p, 0) * 100%), var(--faint) 0); }
+.hud-gauge .pips i.on { background: #ffb27a; }
+.hud-gauge.rack + .hud-gauge.rack .pips i { max-width: 9px; border-radius: 50%; }
+.hud-gauge.rack + .hud-gauge.rack .pips i.on { background: #fff3cf; }
 .hud-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 48%, rgb(214 48 24 / 0.55) 115%); }
+.hud-wet canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: hud-wet 4.2s ease-in forwards; }
+@keyframes hud-wet { 0% { opacity: var(--k); } 45% { opacity: calc(var(--k) * 0.8); } 100% { opacity: 0; transform: translateY(2.5%); } }
 .hud-flash.shield { background: radial-gradient(ellipse at center, transparent 60%, rgb(80 170 255 / 0.5) 120%); }
 .hud-menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgb(14 13 18 / 0.9); border-radius: 4px; padding: 16px 24px; text-shadow: none; opacity: 0; transition: opacity 0.2s; }
 .hud-menu.on { opacity: 1; }
+/* At the helm it stands to one side: there is something to look at. */
+.hud-menu.aside { left: auto; right: 36px; transform: translateY(-50%); }
+.hud:has(.hud-menu.aside.on) .hud-prompt { opacity: 1; }
 .hud:has(.hud-menu.on) .hud-prompt { opacity: 0; }
 .hud-menu b { font-weight: 600; font-size: 19px; }
 .hud-menu ol { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -114,6 +150,9 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .mark.lead { color: var(--red); }
 .mark.lead::before { width: 14px; height: 14px; left: -8.5px; top: -8.5px; border-width: 1.5px; border-radius: 50%; }
 .mark.lead::after { content: ''; position: absolute; width: 4px; height: 4px; left: -2px; top: -2px; border-radius: 50%; background: currentColor; }
+.mark.can { color: #a9e6c4; }
+.mark.can::before { width: 8px; height: 13px; left: -5.5px; top: -8px; border-radius: 2px; background: rgb(169 230 196 / 0.3); }
+.mark.can span { font-weight: 600; }
 .mark.doom { color: var(--gold); }
 .mark.doom::before { width: 16px; height: 16px; left: -9px; top: -9px; border-width: 2px; border-radius: 1px; transform: rotate(45deg); }
 .mark.doom span { font-weight: 600; }
@@ -139,10 +178,10 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .pause label { display: grid; gap: 4px; margin-bottom: 14px; }
 .pause input[type=range] { width: 100%; accent-color: var(--gold); }
 .pause select { font: inherit; color: var(--ink); background: #1b1a21; border: 1px solid var(--line); border-radius: 3px; padding: 7px; }
-.loading { position: fixed; inset: 0; z-index: 50; background: #000; display: grid; place-items: center; font-size: 19px; color: var(--dim); transition: opacity 0.8s; }
 @media (max-width: 1100px) { .pause .cols { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .pause .cols { grid-template-columns: 1fr; } }
-@media (max-width: 1240px) { .hud-prompt { bottom: 134px; } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }
+@media (max-width: 1240px) { .hud-prompt { bottom: 134px; max-width: calc(100vw - 48px); } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }
+@media (max-width: 1240px) { .hud:has(.compass.on):has(.hud-hint:not(:empty)) .hud-toasts { top: 158px; } }
 @media (prefers-reduced-motion: reduce) { .hud-toast { animation-timing-function: step-end; } }
 .hud-cross { position: absolute; left: 50%; top: 50%; --r: 10px; --hit: 0; color: rgb(243 238 230 / 0.9); }
 .hud-cross i { position: absolute; width: 2px; height: 8px; margin: -4px -1px; background: currentColor; box-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
@@ -151,12 +190,36 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-cross i:nth-of-type(3) { transform: translateX(calc(-4px - var(--r))) rotate(90deg); }
 .hud-cross i:nth-of-type(4) { transform: translateX(calc(4px + var(--r))) rotate(90deg); }
 .hud-cross.on { color: var(--red); }
-.hud-cross s { position: absolute; width: 22px; height: 22px; margin: -11px; opacity: var(--hit); background: linear-gradient(45deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #fff 47% 53%, transparent 53%); }
-.hud-cross.head s { background: linear-gradient(45deg, transparent 45%, var(--red) 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, var(--red) 45% 55%, transparent 55%); }
+.hud-cross.mind { color: #ffc766; }
+.hud-cross.scoped i { display: none; }
+/* Where a shot went: a white cross for a hit, blue brackets of it for a shield, red for a head, and bigger, thicker and ringed for the last one. It lands large and tightens. */
+.hud-cross s { --c: #fff; --w: 3%; position: absolute; width: 30px; height: 30px; margin: -15px; opacity: var(--hit); transform: scale(calc(0.8 + 0.45 * var(--hit))); background: linear-gradient(45deg, transparent calc(50% - var(--w)), var(--c) 0 calc(50% + var(--w)), transparent 0), linear-gradient(-45deg, transparent calc(50% - var(--w)), var(--c) 0 calc(50% + var(--w)), transparent 0); mask: radial-gradient(circle, transparent 5px, #000 6px); filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)); }
+.hud-cross.shield s { --c: var(--blue, #7fd0ff); mask: radial-gradient(circle, transparent 10px, #000 11px); }
+.hud-cross.head s { --c: #ffd24a; --w: 5%; }
+.hud-cross.down s { --c: var(--red); --w: 6%; width: 42px; height: 42px; margin: -21px; }
+.hud-cross b { position: absolute; width: 58px; height: 58px; margin: -29px; border: 2px solid var(--red); border-radius: 50%; opacity: 0; box-sizing: border-box; }
+.hud-cross.down b { opacity: calc(var(--hit) * 0.8); transform: scale(calc(1.5 - 0.8 * var(--hit))); }
+/* How they are doing: shield over hull, under the crosshair, for as long as anybody is in it. */
+.hud-cross u { position: absolute; top: 44px; left: -32px; width: 64px; height: 7px; opacity: 0; transition: opacity 0.12s; background: linear-gradient(90deg, #7fd0ff calc(var(--s) * 100%), rgb(0 0 0 / 0.45) 0) 0 0 / 100% 3px no-repeat, linear-gradient(90deg, #f3eee6 calc(var(--h) * 100%), rgb(0 0 0 / 0.45) 0) 0 100% / 100% 3px no-repeat; }
+.hud-cross.foe u { opacity: 0.95; }
+.hud-blow { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; opacity: 0; border-radius: 50%; background: radial-gradient(circle, transparent 132px, #ff4b36 136px 146px, transparent 150px); mask: conic-gradient(from -24deg, transparent, #000 14deg 34deg, transparent 48deg); pointer-events: none; }
+.hud-blow.shield { background: radial-gradient(circle, transparent 136px, #7fd0ff 139px 145px, transparent 149px); }
 .hud-bark { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); padding: 7px 14px; background: var(--panel); border-radius: 4px; font-size: 18px; opacity: 0; transition: opacity 0.25s; }
 .hud-bark.on { opacity: 1; }
+.hud:has(.hud-foe.on) .hud-bark:not(.on) { transition: none; }
+/* Clear of what somebody else is still saying. */
+.hud:has(.hud-read.on) .hud-bark { bottom: 266px; }
+/* Over the radio in a ship it goes where the keys are, clear of the sights. */
+.hud:has(.hud-foe.on) .hud-bark { bottom: 40px; }
+.hud:has(.hud-foe.on):has(.hud-bark.on) .hud-prompt { visibility: hidden; }
+@media (max-width: 1240px) { .hud:has(.hud-foe.on) .hud-bark { bottom: 128px; } }
+@media (max-height: 700px) { .hud-toast:nth-last-child(n + 4) { display: none; } }
 .hud-bark b { font-weight: 600; color: var(--gold); margin-right: 9px; }
 .hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark:not(.call) { visibility: hidden; }
+
+/* In a small window the keys stand higher up: what somebody says goes over them, and a shout over that. */
+@media (max-width: 1240px) { .hud:not(.bare) .hud-read { bottom: 180px; } .hud.hud:not(.bare):not(.aside):has(.hud-read.on) .hud-bark { bottom: auto; top: 96px; } }
+@media (max-width: 1240px), (max-height: 640px) { .hud-read { padding: 9px 16px 10px; width: min(500px, 60vw); } .hud-read.long { width: min(820px, 84vw); } .hud-read p { font-size: 16px; margin-top: 2px; } }
 
 /* What to build, along the bottom. */
 .hud-strip { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(1100px, calc(100% - 48px)); display: none; text-align: center; }
@@ -174,3 +237,30 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-strip li.on { background: var(--gold); color: #14110c; }
 .hud-strip li.on small { color: inherit; }
 .hud-strip li.no:not(.on) { opacity: 0.45; }
+/* Which train one is on, and what is next: towns/transitseat.ts. */
+.hud-line { position: absolute; left: 50%; top: 106px; transform: translateX(-50%); padding: 8px 16px 9px 20px; background: var(--panel); border-radius: 4px; border-left: 6px solid var(--line); text-shadow: none; font-size: 18px; white-space: nowrap; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.hud-line.on { opacity: 1; }
+.hud-line b { display: block; font-weight: 600; }
+.hud-line span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.hud-line small { display: block; margin-top: 2px; font-size: 15px; color: var(--dim); }
+.hud-line small.bad { color: #ffb35c; }
+.hud:has(.hud-menu.on) .hud-line, .hud:has(.hud-foe.on) .hud-line { opacity: 0; }
+.hud-line { max-width: calc(100vw - 560px); min-width: 300px; box-sizing: border-box; white-space: normal; text-wrap: balance; }
+@media (max-width: 1240px) { .hud:has(.hud-line.on):not(:has(.hud-foe.on)) .hud-toasts { top: 226px; } }
+/* Nothing to see yet: only where one is and that it is coming. */
+.hud-wait { position: absolute; left: 50%; top: 54%; width: 220px; transform: translateX(-50%); text-align: center; font-size: 18px; display: none; }
+.hud-wait::after { content: ''; display: block; height: 3px; margin-top: 12px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent) no-repeat 0 0 / 40% 100%, var(--faint); animation: wait 1.2s linear infinite; }
+@keyframes wait { from { background-position: -70% 0, 0 0; } to { background-position: 170% 0, 0 0; } }
+.hud.dark .hud-wait { display: block; }
+.hud.dark :is(.mark, .hud-prompt, .hud-hint, .hud-flight, .hud-stick, .hud-cross, .hud-blow, .hud-gauges, .hud-strip, .mini, .compass) { visibility: hidden; }
+/* The middle of the screen is wanted (`Wonder.bare`): what people say goes to the left, and hints wait. */
+.hud.bare > :is(.hud-hint, .hud-flight) { visibility: hidden; }
+/* Somewhere the ship in the middle is what one is looking at: what is said goes to the left of it, over the gauges. */
+.hud.aside.aside:not(.bare) .hud-bark { left: 28px; bottom: 190px; transform: none; max-width: min(340px, 27vw); } .hud.aside .hud-bark b { display: block; }
+@media (max-width: 1099px) { .hud.aside.bare .hud-bark { left: 28px; bottom: 60px; transform: none; max-width: 240px; } }
+@media (max-height: 620px) { .hud.aside.aside:not(.bare) .hud-bark { bottom: 140px; } }
+@media (min-width: 1100px) { .hud.bare .hud-bark { left: 28px; bottom: 132px; transform: none; max-width: min(340px, 24vw); } .hud.bare .hud-bark b { display: block; }
+  .hud.bare .hud-prompt { left: 28px; bottom: 34px; transform: none; justify-content: flex-start; max-width: min(360px, 25vw); } }
+/* Where there is little room, what is said on the radio keeps to the middle and out of the way of the rest. */
+@media (max-width: 1240px), (max-height: 640px) { .hud-bark { font-size: 15px; line-height: 1.3; padding: 5px 11px; max-width: min(540px, 56vw); } .hud:not(:has(.hud-foe.on)) .hud-bark { bottom: 172px; } .hud-toast { padding: 6px 11px; } .hud-toast:nth-last-child(n + 3) { display: none; } }
+@media (min-width: 1241px) and (max-width: 1760px) { .hud:not(.bare):has(.hud-foe.on) .hud-bark { left: calc(50% + 134px); max-width: 560px; font-size: 16px; } }

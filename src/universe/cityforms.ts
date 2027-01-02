@@ -8,22 +8,24 @@ import { Pen, Skin, type Block, type SkinId, type Ward } from './cityvol';
 
 export type Rect = readonly [number, number, number, number];
 /** Who builds here: their style, the town's look, the usual roof height. */
-export interface Taste { style: HullStyle; look: CityLook; H: number; world: boolean }
+export interface Taste { style: HullStyle; look: CityLook; H: number; world: boolean; /** Venar Prime. */ prime?: boolean }
 type Mix = readonly (readonly [SkinId, number])[];
 const S = Skin;
 
 const LOW: Record<HullStyle, Mix> = {
   brass: [[S.Brick, 5], [S.Punched, 5]], clean: [[S.Ribbon, 4], [S.Punched, 3], [S.Curtain, 2]], patched: [[S.Industrial, 5], [S.Punched, 2], [S.Brick, 2], [S.Metal, 0.7]],
   crystal: [[S.Crystal, 5], [S.Curtain, 2]], organic: [[S.Terrace, 5], [S.Punched, 2], [S.Wood, 1]],
+  iron: [[S.Punched, 6], [S.Brick, 1]],
 };
 const HIGH: Record<HullStyle, Mix> = {
   brass: [[S.Punched, 6], [S.Brick, 3], [S.Ribbon, 1]], clean: [[S.Curtain, 5], [S.Ribbon, 4], [S.Punched, 1.5]], patched: [[S.Industrial, 5], [S.Ribbon, 2], [S.Punched, 2]],
   crystal: [[S.Crystal, 6], [S.Curtain, 3]], organic: [[S.Terrace, 6], [S.Ribbon, 2]],
+  iron: [[S.Punched, 6], [S.Curtain, 1]],
 };
-const TRIM: Record<HullStyle, SkinId> = { brass: S.Metal, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Green };
+const TRIM: Record<HullStyle, SkinId> = { brass: S.Metal, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Green, iron: S.Solid };
 
-const box = ([x0, x1, z0, z1]: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
-const inset = ([x0, x1, z0, z1]: Rect, d: number): Rect => [x0 + d, x1 - d, z0 + d, z1 - d];
+export const box = ([x0, x1, z0, z1]: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
+export const inset = ([x0, x1, z0, z1]: Rect, d: number): Rect => [x0 + d, x1 - d, z0 + d, z1 - d];
 
 export const sign = (g: Rng) => (g.chance(0.5) ? 1 : -1);
 function shuffle<V>(g: Rng, a: V[]): V[] {
@@ -32,7 +34,7 @@ function shuffle<V>(g: Rng, a: V[]): V[] {
 }
 
 /** Cuts a plot in two until the pieces are the right size, leaving alleys. */
-function split([x0, x1, z0, z1]: Rect, min: number, gap: number, rng: Rng, out: Rect[] = []): Rect[] {
+export function split([x0, x1, z0, z1]: Rect, min: number, gap: number, rng: Rng, out: Rect[] = []): Rect[] {
   const w = x1 - x0, d = z1 - z0, long = Math.max(w, d);
   if (long < min * 2 + gap || (long < min * 3 && rng.chance(0.18))) {
     out.push([x0, x1, z0, z1]);
@@ -95,7 +97,7 @@ export function build(o: Block, rng: Rng, T: Taste) {
 // Tall.
 
 /** Podium of shops, a terrace garden, a shaft in one of several plans, and something on top. */
-function tower(p: Pen, r: Rect, h: number, T: Taste) {
+export function tower(p: Pen, r: Rect, h: number, T: Taste) {
   const { x, z, hx, hz } = box(r), g = p.r, m = Math.min(hx, hz), st = T.style, trim = TRIM[st];
   const skin = g.weighted(h > 40 ? HIGH[st] : LOW[st]), pod = clamp(h * g.range(0.1, 0.2), 6, 24);
   if (T.look.lively > 0.5) {
@@ -152,11 +154,6 @@ function tower(p: Pen, r: Rect, h: number, T: Taste) {
 function crown(p: Pen, x: number, z: number, hx: number, hz: number, t: number, n: number, T: Taste, h: number) {
   const g = p.r, m = Math.min(hx, hz), st = T.style, k = g.next();
   if (st === 'crystal') return p.drum(x, z, m * 0.8, t, t + m * g.range(2, 4), S.Crystal, 0.06, 6);
-  if (T.look.lively > 0.75 && k < 0.16 && h > 30) {
-    // A lit board over the roof, standing on its own plant room.
-    p.add(x, z, hx * 0.8, hz * 0.8, t, t + 4, n, 1, S.Metal);
-    return p.box(x, z, hx * 0.75, hz * 0.75, t + 4, t + 4 + clamp(h * 0.09, 4, 11), S.Board);
-  }
   if (st === 'brass') {
     if (k < 0.5) { p.add(x, z, m * 0.82, m * 0.82, t, t + m * 0.5, 8, 1, S.Punched); return p.mast(x, z, 0.5, p.dome(x, z, m * 0.78, t + m * 0.5, S.Metal, 1.15, 2) - 1, t + m * 1.4 + h * 0.08); }
     p.add(x, z, hx * 0.94, hz * 0.94, t, t + m * 1.3, 4, 0.18, S.Metal);
@@ -204,7 +201,7 @@ function stack(p: Pen, r: Rect, h: number, T: Taste) {
     for (const s of [-1, 1]) p.box(cx + s * 1.7, cz, 0.18, 1.8, b, b + 5, S.Metal);
     p.drum(cx, cz, 2.6, b + 5, b + 9.5, S.Wood, 0.96);
     p.drum(cx, cz, 2.8, b + 9.5, b + 11.2, S.Metal, 0.1);
-  } else if (k < 0.5 && T.look.lively > 0.5) p.box(cx, cz, Math.min(ax * 0.8, 9), 0.4, b, b + clamp(h * 0.18, 5, 10), S.Board);
+  }
   else if (k < 0.64) {
     // A crane nobody took down.
     const l = Math.min(ax * 0.9, 14), u = b + g.range(12, 22);
@@ -531,6 +528,10 @@ export function plaza(o: Block, rng: Rng, T: Taste) {
     p.box(x, z, a + 1, c + 1, h + 1.2, h + 6, st === 'organic' ? S.Green : st === 'brass' ? S.Metal : S.Curtain, 0.5);
     p.box(x, z, a * 0.5, c * 0.4, h + 6, h + 9, S.Curtain);
     p.box(x, z, a * 0.52, c * 0.44, h + 9, h + 11, metal, 0.5);
+  } else if (T.prime) {
+    // Steps and a block, and on the block whatever the Paramount’s people, or others, have put there: game/capital/insignia.
+    for (let i = 0; i < 4; i++) p.add(x, z, 21 - i * 3.6, 21 - i * 3.6, i * 0.5, i * 0.5 + 0.5, 8, 1, S.Solid);
+    p.box(x, z, 5, 5, 2, 7, S.Solid, 0.9);
   } else if (k < 0.86 || st === 'patched') {
     // Something heavy, raised in thanks: steps, plinth, and a figure or a hull fin.
     for (let i = 0; i < 4; i++) p.add(x, z, 21 - i * 3.6, 21 - i * 3.6, i * 0.5, i * 0.5 + 0.5, st === 'brass' ? 4 : 8, 1, S.Solid);

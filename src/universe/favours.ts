@@ -3,18 +3,24 @@ import type { Trade } from './quarter';
 
 /** Things people in a city would like done. Each is a few steps, and the last of them pays. */
 
-export type Step =
+export type Step<T extends string = Trade> =
   /** Talk to whoever minds a place, or to the one who asked. A choice may be offered, and is remembered. */
-  | { do: 'talk'; to: Trade | 'giver'; note: string; say: string; pick?: { label: string; answer: string; flag: string; pay?: number; mind?: number }[] }
+  | { do: 'talk'; to: T | 'giver'; note: string; say: string; pick?: { label: string; answer: string; flag: string; pay?: number; mind?: number }[] }
   /** Things lying about, to be walked up to. */
   | { do: 'find'; n: number; what: string; where: 'quarter' | 'city'; note: string; done: string }
   /** Somewhere across town, by car, and maybe by a certain time. */
   | { do: 'drive'; far: number; secs?: number; note: string; done: string; back?: boolean }
   /** Through gates, round the blocks, against the clock. */
-  | { do: 'race'; secs: number; note: string; done: string };
-export interface Favour {
-  id: string; title: string; from: Trade | 'stranger'; /** For strangers: who they are. */ who?: { name: string; title: string; cast: number; cloth: readonly [number, number, number] };
-  ask: string; yes: string; steps: Step[]; /** What they say at the end, by what was chosen. */ end: Record<string, string>; pay: number; mind: number;
+  | { do: 'race'; secs: number; note: string; done: string }
+  /** Only in the peoples' quarters (enclave-asks.ts). Somewhere across town by any means, maybe by a certain time: too late is a different ending, not a second try. */
+  | { do: 'run'; far: number; secs?: number; note: string; done: string; late?: string }
+  /** Something to be done with one's hands, at so many spots. */
+  | { do: 'act'; n: number; where: 'quarter' | 'city'; label: string; what: string; hold: number; secs?: number; note: string; done: string; late?: string }
+  /** Something out of the pack, handed over. */
+  | { do: 'bring'; to: T | 'giver'; item: string; n: number; note: string; say: string };
+export interface Favour<T extends string = Trade> {
+  id: string; title: string; from: T | 'stranger'; /** For strangers: who they are. */ who?: { name: string; title: string; cast: number; cloth: readonly [number, number, number] };
+  ask: string; yes: string; steps: Step<T>[]; /** What they say at the end, by what was chosen. */ end: Record<string, string>; pay: number; mind: number;
 }
 
 export const FAVOURS: readonly Favour[] = [
@@ -52,13 +58,13 @@ export const FAVOURS: readonly Favour[] = [
   {
     id: 'race', title: 'Round the houses', from: 'garage', pay: 320, mind: 1,
     ask: 'There is a course. Officially there is no course. Gates round the blocks, one car, one clock, and nobody has beaten it since my sister, who is now a judge.', yes: 'Get in whatever is nearest. The clock starts when you do.',
-    steps: [{ do: 'race', secs: 70, note: 'Through every gate before the clock runs out', done: 'That is the course done. Somewhere, a judge has just put down her pen.' }, { do: 'talk', to: 'giver', note: 'Go and gloat at the motor pool', say: 'I had my ear on the pavement. I could hear you smiling.' }],
+    steps: [{ do: 'race', secs: 70, note: 'Through every gate before the clock runs out', done: 'That is the course done. Somewhere, a judge has just put down her pen.' }, { do: 'talk', to: 'giver', note: 'Go back to the motor pool', say: 'I had my ear on the pavement. I could hear you smiling.' }],
     end: { '': 'There. And if my sister asks, it was raining, and you had help.' },
   },
   {
     id: 'parcel', title: 'Pipe fittings', from: 'den', pay: 620, mind: -4,
     ask: 'You have an honest face. It is the only one in the quarter and it is wasted on you. There is a parcel. It goes across town. You do not shake it, open it, or ask why it is warm.', yes: 'You were never here. Neither was I. The parcel was, but it is leaving.',
-    steps: [{ do: 'drive', far: 1600, note: 'Take the warm parcel across town', done: 'A hatch opens, a hand takes it, the hatch shuts. After a moment it opens again and the hand waves.' }, { do: 'talk', to: 'giver', note: 'Report to nobody, at the laundry', say: 'What parcel?', pick: [{ label: 'Exactly.', answer: 'You are wasted on exploring.', flag: 'sly' }, { label: 'It was an egg, was it not?', answer: '...The last of its kind, from a world that does not have a sky any more. There are people across town who are going to sit up with it. You did not hear that from pipe fittings.', flag: 'egg' }] }],
+    steps: [{ do: 'drive', far: 1600, note: 'Take the warm parcel across town', done: 'A hatch opens, a hand takes it, the hatch shuts. After a moment it opens again and the hand waves.' }, { do: 'talk', to: 'giver', note: 'Report back at the laundry', say: 'What parcel?', pick: [{ label: 'Exactly.', answer: 'You are wasted on exploring.', flag: 'sly' }, { label: 'It was an egg, was it not?', answer: '...The last of its kind, from a world that does not have a sky any more. There are people across town who are going to sit up with it. You did not hear that from pipe fittings.', flag: 'egg' }] }],
     end: { sly: 'For the parcel there was not. Mind the step.', egg: 'Take it. I would have paid you double to carry it carefully, and you carried it carefully for half. Remember that next time you bargain.' },
   },
   {
@@ -122,7 +128,7 @@ export interface Errand { id: string; /** Which quarter it belongs to. */ at: st
 /** What the notebook says to do next. */
 export function noteOf(e: Errand): string {
   const s = FAVOUR[e.id]?.steps[e.step];
-  return !s ? '' : s.do === 'find' ? `${s.note}. ${e.got.length} of ${s.n}` : s.note;
+  return !s ? '' : s.do === 'find' || s.do === 'act' ? `${s.note}. ${e.got.length} of ${s.n}` : s.note;
 }
 /** What is said at the end, for whatever was chosen on the way. */
-export function endOf(f: Favour, flags: readonly string[]): string { return [...flags].reverse().map((k) => f.end[k]).find(Boolean) ?? f.end[''] ?? Object.values(f.end)[0]!; }
+export function endOf(f: Pick<Favour, 'end'>, flags: readonly string[]): string { return [...flags].reverse().map((k) => f.end[k]).find(Boolean) ?? f.end[''] ?? Object.values(f.end)[0]!; }

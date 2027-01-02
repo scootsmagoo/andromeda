@@ -46,28 +46,29 @@ export class Hands {
   }
 
   /** Standing about on a concourse, hoping. */
-  interview(id: string) {
-    const d = HAND[id];
-    if (!d) return;
+  interview(id: string) { const d = HAND[id]; if (d) this.offer(d, d.fee, d.pitch, d.terms); }
+  /** Somebody who owes the player their neck, and wants no money for coming along. */
+  thanks(id: string, line: string) { const d = HAND[id]; if (d) this.offer(d, 0, line, line); }
+  private offer(d: HandDef, fee: number, pitch: string, terms: string) {
     const room = bunks(this.deals.p.ship), full = this.list.length >= room, who = { name: d.name, title: `${cap(d.trade)}, looking for a ship`, css: css(d) };
-    const hire = { label: 'Come aboard, then', note: `${cr(d.fee)} up front. ${TRADE_NOTE[d.trade]}`, off: full ? `Every bunk on ${ship(this.deals)} is taken` : this.deals.p.credits < d.fee ? `You need ${cr(d.fee)}` : undefined, pick: () => this.hire(d) };
+    const hire = { label: 'Come aboard, then', note: `${fee ? `${cr(fee)} up front` : 'No fee'}. ${TRADE_NOTE[d.trade]}`, off: full ? `Every bunk on ${ship(this.deals)} is taken` : this.deals.p.credits < fee ? `You need ${cr(fee)}` : undefined, pick: () => this.hire(d, fee) };
     const leave = { label: 'Good luck', pick: () => this.talk.close() };
-    this.talk.open({ ...who, line: d.pitch, options: [{ label: d.ask, pick: () => this.talk.open({ ...who, line: d.terms, options: [hire, leave] }) }, hire, leave] });
+    this.talk.open({ ...who, line: pitch, options: [{ label: d.ask, pick: () => this.talk.open({ ...who, line: terms, options: [hire, leave] }) }, hire, leave] });
   }
-  private hire(d: HandDef) {
-    if (this.list.some((h) => h.id === d.id) || this.deals.p.credits < d.fee) return;
-    this.list.push({ id: d.id, since: this.clock, past: 0, spoke: -OPEN_UP, party: this.party.length < PARTY });
-    this.deals.earn(-d.fee);
+  private hire(d: HandDef, fee: number) {
+    if (this.list.some((h) => h.id === d.id) || this.deals.p.credits < fee) return;
+    this.list.push({ id: d.id, since: this.clock, past: 0, spoke: -OPEN_UP, party: false });
+    this.deals.earn(-fee);
     this.talk.close();
     this.deals.onShip(false);
-    this.on.tell(`${d.name} has joined the crew`, `${TRADE_NOTE[d.trade]}. Press K in the ship to go and see them.`);
+    this.on.tell(`${d.name} has joined the crew`, `${TRADE_NOTE[d.trade]}. Press K in the ship to talk to them, or to ask them to come with you on foot.`);
     this.on.changed();
   }
   private dismiss(d: HandDef) {
     this.deals.p.hands = this.list.filter((h) => h.id !== d.id);
     this.talk.close();
     this.deals.onShip(false);
-    this.on.tell(`${d.name} has left the ship`, 'You may well meet again. It is a big galaxy, but there are not many good bars.');
+    this.on.tell(`${d.name} has left the ship`, '');
     this.on.changed();
   }
 
@@ -76,12 +77,12 @@ export class Hands {
     const d = HAND[id], h = this.list.find((q) => q.id === id);
     if (!d || !h) return;
     const more = h.past < d.past.length, soon = this.clock - h.spoke < OPEN_UP, options: TalkOption[] = [];
-    if (more) options.push({ label: h.past ? 'Go on with your story' : 'Tell me about yourself', off: soon ? 'Give them a little time' : undefined, pick: () => { h.spoke = this.clock; this.chat(id, d.past[h.past++]!); } });
+    if (more) options.push({ label: h.past ? 'Go on with your story' : 'Tell me about yourself', off: soon ? 'Nothing new to say yet. Try again later' : undefined, pick: () => { h.spoke = this.clock; this.chat(id, d.past[h.past++]!); } });
     options.push({ label: 'What do you make of the Quiet Engines?', pick: () => this.chat(id, d.story[this.on.chapter()]) });
     options.push({ label: 'How are things?', pick: () => this.chat(id, this.pick(d, 'hello', d.hello)) });
-    if (h.party) options.push({ label: 'Stay with the ship', note: 'They will keep the kettle on', pick: () => { h.party = false; this.talk.close(); this.on.changed(); } });
-    else options.push({ label: 'Come with me', off: this.party.length >= PARTY ? 'Two at a time is a walk. Three is a parade' : undefined, note: 'On foot, wherever you go', pick: () => { h.party = true; this.talk.close(); this.on.changed(); } });
-    if (this.deals.port && this.on.home()) options.push({ label: 'This is where we part', note: 'They get off here', pick: () => this.talk.open({ name: d.name, title: cap(d.trade), css: css(d), line: 'Here? All right. Are you sure?', options: [{ label: 'I am sure', pick: () => this.dismiss(d) }, { label: 'No. Stay', pick: () => this.chat(id) }] }) });
+    if (h.party) options.push({ label: 'Stay with the ship', note: 'They wait in the ship', pick: () => { h.party = false; this.talk.close(); this.on.changed(); } });
+    else options.push({ label: 'Come with me', off: this.party.length >= PARTY ? 'Only two crew can come with you at once' : undefined, note: 'On foot, wherever you go', pick: () => { h.party = true; this.talk.close(); this.on.changed(); } });
+    if (this.deals.port && this.on.home()) options.push({ label: 'This is where we part', note: 'They leave your crew here', pick: () => this.talk.open({ name: d.name, title: cap(d.trade), css: css(d), line: 'Here? All right. Are you sure?', options: [{ label: 'I am sure', pick: () => this.dismiss(d) }, { label: 'No. Stay', pick: () => this.chat(id) }] }) });
     options.push({ label: 'As you were', pick: () => this.talk.close() });
     this.talk.open({ name: d.name, title: `${cap(d.trade)}, your crew`, css: css(d), line: line ?? this.pick(d, 'hello', d.hello), options });
   }

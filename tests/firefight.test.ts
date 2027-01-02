@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { Firefight, GroundArena, Kit, openArena, type FightInput, type FightOptions, type Guard } from '../src/game/firefight';
 import type { Footing } from '../src/game/footing';
-import { FRAME, SMALL_ARM, type ArmId, type GuardRank } from '../src/universe/smallarms';
+import { FRAME, SMALL_ARM, SMALL_ARMS, type ArmId, type GuardRank } from '../src/universe/smallarms';
 import { dress } from '../src/render/guards';
 import { boxArena } from '../tools/dev/box-arena';
 
@@ -60,7 +60,7 @@ function play(seed: number, o: { ranks?: GuardRank[]; arm?: ArmId; difficulty?: 
     trig -= dt;
     const fire = !!foe && seen > 0.38 && !hide || (!!foe && hide && seen > 0.8), press = fire && trig <= 0;
     if (press) trig = Math.max(0.3, 1.05 / f.arm!.rate) * r.range(0.95, 1.3);
-    f.update(dt, { eye, look: look.clone(), feet, trigger: fire && f.arm!.auto, pressed: press, aim: !!foe && foe.pos.distanceTo(feet) > 6, reload: !foe && kit.rounds() < f.arm!.mag * 0.5, moving: wish.lengthSq() > 0.1, sprint: false });
+    f.update(dt, { eye, look: look.clone(), feet, /* The rail goes off when it is let go of. */ trigger: fire && f.arm!.auto && !(f.arm!.way === 'rail' && f.charge >= 1), pressed: press, aim: !!foe && foe.pos.distanceTo(feet) > 6, reload: !foe && kit.rounds() < f.arm!.mag * 0.5, moving: wish.lengthSq() > 0.1, sprint: false });
     o.check?.(f, dt);
   }
   return f;
@@ -99,6 +99,13 @@ describe('a boarding', () => {
       expect(f.won || f.lost, `seed ${s} still going`).toBe(true);
     }
   }, 60_000);
+  it('can be fought with every weapon in the shop', () => {
+    for (const w of SMALL_ARMS) {
+      let hurt = 0;
+      for (let s = 1; s <= 3 && !hurt; s++) { const f = play(s + 40, { arm: w.id, difficulty: 0.6, limit: 60 }); hurt = f.guards.filter((g) => gone(g) || g.hull < g.hullMax).length; for (const g of f.guards) expect(Number.isFinite(g.pos.x + g.pos.y + g.pos.z), w.id).toBe(true); }
+      expect(hurt, w.id).toBeGreaterThan(0);
+    }
+  }, 30_000);
   it('is the same fight for the same seed', () => {
     const a = play(9), b = play(9);
     expect(a.time).toBe(b.time);
@@ -240,4 +247,40 @@ it('dresses every rank of every faction, whatever the seed', () => {
     const d = dress(f, r, (i * 2654435761) >>> 0);
     expect([...d.cloth, ...d.trim, d.cast].every(Number.isFinite)).toBe(true);
   }
+});
+
+describe('the crosshair', () => {
+  /** One guard, some way off, who does nothing about it. */
+  const range = (d: number, seed: number, arm: ArmId) => {
+    const kit = new Kit(); kit.give(arm); kit.current = arm; kit.safe = true;
+    const f = new Firefight(openArena(), { seed, kit, guards: [{ pos: V(0, 0, -d), face: V(0, 0, 1), rank: 'heavy', room: 0 }] }); f.lead = () => true; f.guards[0]!.hull = f.guards[0]!.hullMax = 1e6;
+    return f;
+  };
+  it('is red only when the first shot would land, from the hip as well', () => {
+    for (const arm of ['sidearm', 'carbine', 'longrifle', 'gatling', 'arc'] as ArmId[]) for (const d of [4, 15, 40, 55]) for (let n = 0; n < 24; n++) {
+      if (d > SMALL_ARM[arm].range) continue;
+      const f = range(d, n + 1, arm); let got = 0, shots = 0; f.onHit = () => { got++; }; f.onShot = () => { shots++; };
+      const off = ((n - 12) / 12) * Math.min(0.2, 1.2 / d), look = V(Math.sin(off), -0.5 / d, -Math.cos(off)).normalize(), inp = { ...idle(), look };
+      f.update(1 / 60, inp);
+      const red = f.over === 'foe';
+      for (let q = 0; q < 90 && !shots; q++) f.update(1 / 60, { ...inp, trigger: true, pressed: !q });
+      expect(shots, arm).toBe(1); if (red) expect(got, `${arm} at ${d} m, ${off.toFixed(3)} off`).toBeGreaterThan(0);
+    }
+  });
+  it('says nothing about somebody out of range, or behind a wall', () => {
+    const f = range(40, 1, 'scatter'); f.update(1 / 60, { ...idle(), look: V(0, -0.01, -1).normalize() }); expect(f.over).toBeNull();
+    const kit = new Kit(), g = new Firefight(openArena({ ray: (from) => (from.z > -3 ? { d: 3, normal: V(0, 0, 1) } : null) }), { kit, guards: [{ pos: V(0, 0, -8), face: V(0, 0, 1), rank: 'guard', room: 0 }] });
+    g.update(1 / 60, { ...idle(), look: V(0, -0.05, -1).normalize() }); expect(g.over).toBeNull();
+  });
+  it('helps with whatever else means harm, and only warns about whoever does not', () => {
+    let hurt = 0;
+    const ball = (foe: boolean) => { const t = { key: {}, mid: V(0.35, 1.2, -12), r: 0.3, dead: false, foe, soul: true, blow: () => { hurt++; } }; return { line: (p: THREE.Vector3, d: THREE.Vector3, m: number) => { const o = t.mid.clone().sub(p), k = o.dot(d); return k > 0 && k < m && o.lengthSq() - k * k < t.r ** 2 ? { d: k - 0.2, head: false, t } : null; }, near: (_: THREE.Vector3, __: number, out: unknown[]) => { out.push(t); } }; };
+    const go = (foe: boolean, x: number) => { const f = new Firefight(openArena(), { kit: new Kit(), guards: [] }); f.quarry = ball(foe); const inp = { ...idle(), look: V(x, -0.033, -1).normalize() }; hurt = 0; f.update(0.3, inp); const over = f.over; f.update(1 / 60, { ...inp, pressed: true }); return [over, hurt]; };
+    expect(go(true, 0)).toEqual(['foe', 1]); expect(go(false, -0.06)).toEqual([null, 0]); expect(go(false, 0.029)).toEqual(['other', 1]); expect(go(true, -0.06)).toEqual([null, 0]);
+  });
+  it('forgives a trigger pulled during a reload or a change of weapon', () => {
+    const f = range(10, 1, 'carbine'); let shots = 0; f.onShot = () => { shots++; };
+    f.kit.mags.carbine = 10; f.startReload(); f.update(0.3, idle()); f.update(1 / 60, { ...idle(), pressed: true }); expect(shots).toBe(1); expect(f.reload).toBe(0);
+    f.swap('sidearm'); f.update(1 / 60, { ...idle(), pressed: true }); for (let i = 0; i < 30; i++) f.update(1 / 60, idle()); expect(shots).toBe(2);
+  });
 });

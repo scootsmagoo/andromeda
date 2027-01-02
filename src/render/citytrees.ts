@@ -9,7 +9,7 @@ export interface TreeSpot { x: number; y: number; z: number; s: number; seed: nu
 
 type Habit = 'broad' | 'column' | 'layers' | 'weeping' | 'parasol';
 /** What each people plants along its streets, and what it plants to set that off. */
-const HABITS: Record<HullStyle, readonly [Habit, Habit]> = { brass: ['broad', 'column'], clean: ['broad', 'layers'], patched: ['broad', 'parasol'], crystal: ['layers', 'weeping'], organic: ['parasol', 'weeping'] };
+const HABITS: Record<HullStyle, readonly [Habit, Habit]> = { brass: ['broad', 'column'], clean: ['broad', 'layers'], patched: ['broad', 'parasol'], crystal: ['layers', 'weeping'], organic: ['parasol', 'weeping'], iron: ['column', 'column'] };
 /** One planted tree, a unit tall: a forked trunk and overlapping clumps whose edges are cut into leaves. */
 function treeShape(seed: number, habit: Habit): THREE.BufferGeometry {
   const rng = new Rng(seed), p: number[] = [], n: number[] = [], a: number[] = [], idx: number[] = [];
@@ -85,7 +85,9 @@ export class CityTrees {
       fragPars: 'uniform sampler2D uDetail; varying vec2 vLeaf; varying vec3 vTp; varying vec3 vTn;',
       color: `${cut}
         { float v = 0.5 * texture2D(uDetail, vTp.xy * 2.1 + vTp.z).r + 0.5 * texture2D(uDetail, vTp.zy * 7.0 + vTp.x).b; diffuseColor.rgb = mix(vec3(0.085, 0.06, 0.042), vColor.rgb * (0.22 + 0.62 * vLeaf.y * vLeaf.y), vLeaf.x) * (0.25 + 1.2 * v); }`,
-      normal: 'normal = normalize(vNormal);',
+      normal: 'normal = normalize(vNormal);', thin: 'vec3(1.2, 1.12, 0.5) * vLeaf.x',
+      // Street lamps from below, or a town's trees are holes in the night.
+      emissive: '{ vec3 u = normalize(-vViewPosition - uPC); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.66, 0.32) * (1.0 - smoothstep(-0.05, 0.12, dot(u, uSunV))) * (0.1 + 0.34 * smoothstep(0.7, -0.7, dot(normalize(vNormal), u))); }',
     });
     this.mat.vertexColors = false;
     this.depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });

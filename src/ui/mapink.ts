@@ -1,6 +1,6 @@
 import { faceDir } from '../universe/cubesphere';
 import { AVENUE, DISTRICT, PAD_RADIUS, Skin, roadHalf, walkWidth, type Block, type CityLayout, type Vol } from '../universe/citylayout';
-import { gridAt, railed } from '../universe/citymap';
+import { gridAt } from '../universe/citymap';
 import { SHAPE, outof } from '../universe/colonyplan';
 import { planQuarter, type House } from '../universe/quarter';
 import { streetPlan } from '../universe/streetplan';
@@ -10,7 +10,7 @@ import type { Vec3 } from '../core/math';
 
 const INK = {
   land: '#1e2229', sea: '#1d4058', block: '#2a2e38', lawn: '#2a3a32', walk: '#363a45', square: '#4b463d', park: '#2f5840', path: '#8f9a78', water: '#3a7ba6', deck: '#34445a', pad: '#8db6d8', quarter: '#40372c',
-  street: '#777b86', avenue: '#a09d99', boulevard: '#cabfa9', rail: '#3a3d47', house: '#a07a50', shade: 'rgba(9,10,14,0.42)', bush: '#4a8558', brick: '#c79a64',
+  street: '#777b86', avenue: '#a09d99', boulevard: '#cabfa9', house: '#a07a50', shade: 'rgba(9,10,14,0.42)', bush: '#4a8558', brick: '#c79a64',
 } as const;
 const road = (line: number) => (line % DISTRICT === 0 ? INK.boulevard : line % AVENUE === 0 ? INK.avenue : INK.street);
 const mix = (a: readonly number[], b: readonly number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * t)).join()})`;
@@ -22,7 +22,8 @@ type Ink = CanvasRenderingContext2D;
 
 /** Outline of a prism seen from above. */
 function outline(c: Ink, v: Vol, dx = 0, dz = 0) {
-  if (v.n === 4) return c.rect(v.x - v.hx + dx, v.z - v.hz + dz, v.hx * 2, v.hz * 2);
+  if (v.a && v.n < 6) { const C = Math.cos(v.a), S = Math.sin(v.a); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], n) => { const a = i! * v.hx, b = j! * v.hz, x = v.x + a * C - b * S + dx, z = v.z + a * S + b * C + dz; if (n) c.lineTo(x, z); else c.moveTo(x, z); }); return c.closePath(); }
+  if (v.n === 4 || v.n === 5) return c.rect(v.x - v.hx + dx, v.z - v.hz + dz, v.hx * 2, v.hz * 2);
   if (v.n > 8) { c.moveTo(v.x + v.hx + dx, v.z + dz); return c.ellipse(v.x + dx, v.z + dz, v.hx, v.hz, 0, 0, 6.2832); }
   const k = 1 / Math.cos(Math.PI / v.n);
   for (let i = 0; i < v.n; i++) { const a = ((i + 0.5) / v.n) * 6.2832, x = v.x + Math.cos(a) * v.hx * k + dx, z = v.z + Math.sin(a) * v.hz * k + dz; if (i) c.lineTo(x, z); else c.moveTo(x, z); }
@@ -180,7 +181,6 @@ export class Atlas {
         const a = spare + (i - w) * px, b = 2 * w * px, e = roadHalf((axis ? X : Y) * n + j) / S, f = roadHalf((axis ? X : Y) * n + j + 1) / S, g = spare + (j - e) * px, l = (1 + e + f) * px;
         if (axis) c.fillRect(g, a, l, b); else c.fillRect(a, g, b, l);
       }
-      if (rank === 1 && railed(L, face, axis, line)) for (let j = -1; j <= n; j++) if (there(j)) { c.fillStyle = INK.rail; const a = spare + i * px - Math.max(0.5, (1.6 / S) * px), b = Math.max(1, (3.2 / S) * px), g = spare + j * px; if (axis) c.fillRect(g, a, px, b); else c.fillRect(a, g, b, px); }
     }
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const o = at(i, j);

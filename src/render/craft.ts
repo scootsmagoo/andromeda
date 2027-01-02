@@ -7,6 +7,7 @@ import { needle } from './craft-needle';
 import { palatine } from './craft-palatine';
 import { berthing, prizeCraft } from './craft-prize';
 import { type Design, type PlayerCraft, Rig, type Stage } from './craft-rig';
+import { farLight } from './farshade';
 import { makeLit } from './lit';
 import { FAR } from './pipeline';
 import { Ship } from './ship';
@@ -77,7 +78,8 @@ export async function photograph(world: World, id: ShipId, o: Pose = {}): Promis
   sc.right = sc.top = R;
   sc.near = 1;
   sc.far = R * 6;
-  stage.scene.add(sun, sun.target, spot, spot.target);
+  const wide = world.far ? [farLight()] : [];
+  stage.scene.add(sun, sun.target, ...wide, spot, spot.target);
   const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, FAR), at = new THREE.Vector3(...(o.from ?? [-0.72, 0.36, -0.8])).normalize();
   cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(at, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
   cam.updateMatrixWorld();

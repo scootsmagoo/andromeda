@@ -27,8 +27,8 @@ const hall = (hw: number, hd: number, h: number, lid: number, inside: Wall[], sp
 export const SHAPE: Record<HouseKind, Shape> = {
   post: hall(4.4, 3.6, 3.9, 3.1, [w(-4.1, -2.9, -3.3, -0.4, 1.9), w(1.2, 4.1, -3.3, -2.5, 1.05)], [[2.4, -1.9, 0, 1], [-1.6, 1.6, 0.6, -0.8]]),
   pad: { hw: 14, hd: 14, round: true, h: 0, walls: [], base: true, ramp: 4, rise: 5, spots: [[-12, 5, 0.9, -0.4]] },
-  home: hall(5.4, 3.7, 3.7, 3, [w(-5.1, -3, -3.4, -0.6, 1.8), w(3, 5.1, -3.4, -0.6, 1.8), w(-1.1, 1.1, -3.4, -2.6, 1)], [[0, -1.8, 0, 1], [4, 1.8, -1, -0.3], [-3.9, 1.6, 1, 0.1]]),
-  solar: { hw: 6, hd: 4.2, h: 2.6, walls: [-4, 0, 4].map((x) => w(x - 0.3, x + 0.3, -0.3, 0.3, 2)), base: false, ramp: 0, rise: 3.2, spots: [] },
+  home: hall(5.4, 3.7, 3.7, 3, [w(-5.1, -3, -3.4, -0.6, 1.8), w(3, 5.1, -3.4, -0.6, 1.8), w(-1.1, 1.1, -3.4, -2.6, 1), w(1.95, 2.45, -3.15, -2.65, 1.2)], [[0, -1.8, 0, 1], [4, 1.8, -1, -0.3], [-3.9, 1.6, 1, 0.1]]),
+  solar: { hw: 6, hd: 4.2, h: 2.6, walls: [-4, 0, 4].flatMap((x) => [w(x - 0.3, x + 0.3, -0.3, 0.3, 2), w(x - 1.7, x + 1.7, 0.5, 1.9, 1.7), w(x - 1.7, x + 1.7, 1.9, 3.15, 1.1)]), base: false, ramp: 0, rise: 3.2, spots: [] },
   farm: hall(4.6, 9, 4.6, 3.4, [w(-4.1, -1.5, -8.2, 7.2, 0.95), w(1.5, 4.1, -8.2, 7.2, 0.95)], [[0, -6.5, 0.9, 0.1], [0, -1, -0.9, 0.2], [0, 4, 0.9, 0]]),
   mine: solid(4.6, 4.6, 6, { walls: [w(-4.6, 4.6, -4.6, 2.2, 3.2), w(2.4, 4.6, 2.2, 4.6, 1.6)], spots: [[-2.6, 3.6, 0.4, -0.9], [0.6, 3.5, 0, -1]] }),
   store: solid(5, 6.4, 5, { walls: [w(-5, 5, -6.4, 4.6, 5)], spots: [[-3.2, 5.6, 0.9, 0.3]] }),
@@ -38,7 +38,7 @@ export const SHAPE: Record<HouseKind, Shape> = {
   lamp: { hw: 0.4, hd: 0.4, h: 4.6, walls: [w(-0.16, 0.16, -0.16, 0.16, 4)], base: false, ramp: 0, rise: 1.2, spots: [] },
   turret: solid(2.2, 2.2, 4.2),
   works: solid(6, 5, 5.4, { walls: [w(-6, 6, -5, 3.2, 5.4)], spots: [[-3.5, 4.2, 0.2, 1], [2, 4.2, -1, 0.3]] }),
-  reactor: solid(5, 5, 7.5, { round: true, walls: [w(-4, 4, -4, 4, 6)] }),
+  reactor: solid(5, 5, 7.5, { round: true, walls: [w(-4, 4, -1.9, 1.9, 6), w(-1.9, 1.9, -4, 4, 6), w(-3.1, 3.1, -3.1, 3.1, 6)] }),
   lab: hall(5.6, 4.6, 4.4, 3.3, [w(-5.3, 5.3, -4.3, -3.4, 1), w(-2.2, 2.2, -1, 0.4, 0.95)], [[-3.4, -2.6, 0, -1], [3, -2.6, 0, -1], [0, 1.3, 0, -1]]),
   statue: { hw: 1.8, hd: 1.8, h: 6, walls: [w(-1.3, 1.3, -1.3, 1.3, 6)], base: true, ramp: 0, rise: 1.4, spots: [] },
   shop: hall(5, 4.4, 4.2, 3.3, [w(-2.3, 2.3, -1.75, -1.1, 1.05), w(-4.7, 4.7, -4.1, -3.55, 2.2), w(-4.7, -4, -3.5, 2.6, 1.9), w(4, 4.7, -3.5, 2.6, 1.9)], [[-2.9, 0.6, -1, 0.1], [2.9, 1.4, 1, 0]]),
@@ -175,11 +175,16 @@ export function solidAt(list: readonly Placed[], x: number, y: number, z: number
 export function ways(list: readonly Placed[], clock: number): { x: number; z: number; dx: number; dz: number; len: number }[] {
   const ready = list.filter((p) => p.q.done <= clock), doors: [number, number][] = [];
   for (const p of ready) if (p.q.k !== 'lamp') doors.push(outof(p.q, 0, p.s.hd + p.at.run + 1.6));
-  const out: ReturnType<typeof ways> = [], open = (x: number, z: number) => ready.every(({ q, s }) => outside(s, ...into(q, x, z)) > 0.7);
+  const out: ReturnType<typeof ways> = [], GAP = 0.7;
+  // Hundreds of lines, a hundred steps each, tens of houses: only the houses a line comes near are worth asking.
+  const houses = ready.map(({ q, s }) => ({ q, s, far: Math.hypot(s.hw + GAP, s.hd + GAP) })), close: typeof houses = [];
+  const open = (x: number, z: number) => close.every(({ q, s, far }) => Math.abs(x - q.x) > far || Math.abs(z - q.z) > far || outside(s, ...into(q, x, z)) > GAP);
   for (let i = 0; i < doors.length; i++) for (let j = i + 1; j < doors.length; j++) {
     const [ax, az] = doors[i]!, [bx, bz] = doors[j]!, len = Math.hypot(bx - ax, bz - az);
     if (len < 4 || len > 90) continue;
     let ok = true;
+    close.length = 0;
+    for (const h of houses) { const t = Math.max(0, Math.min(1, ((h.q.x - ax) * (bx - ax) + (h.q.z - az) * (bz - az)) / (len * len))); if (Math.hypot(ax + (bx - ax) * t - h.q.x, az + (bz - az) * t - h.q.z) <= h.far) close.push(h); }
     for (let t = 0; t <= len && ok; t += 1.2) ok = open(ax + ((bx - ax) * t) / len, az + ((bz - az) * t) / len);
     if (ok) out.push({ x: ax, z: az, dx: (bx - ax) / len, dz: (bz - az) / len, len });
   }

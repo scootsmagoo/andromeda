@@ -1,5 +1,8 @@
 import { DEPTH_GLSL, NOISE_GLSL } from './common';
 import { SCAR_AIR } from './scar';
+import { TRACE_GLSL } from './finish';
+import { UNDER_GLSL } from './under';
+import { REAL_GLSL } from '../sums';
 
 /**
  * Planet composite. Runs over the finished scene and adds, from the depth buffer:
@@ -55,6 +58,10 @@ vec3 sunThrough(float h, float mu) {
 const CLOUD_FIELD = /* glsl */ `
 uniform highp sampler3D uVol;
 uniform float uCover, uCBase, uCThick, uCSeed;
+// Fronts on their way over: middle and radius, planet axes; how much cloud, how dark, how soft an edge. And a flash inside them.
+uniform vec4 uFront[2], uFrontK[2], uBolt;
+float frontAt(vec3 n, int i, float ragged) { return uFrontK[i].x > 0.0 || uFrontK[i].y > 0.0 ? 1.0 - smoothstep(1.0 - uFrontK[i].z, 1.0, length(n - uFront[i].xyz) / max(uFront[i].w, 1e-6) + ragged) : 0.0; }
+float gloomAt(vec3 n) { return max(frontAt(n, 0, 0.0) * uFrontK[0].y, frontAt(n, 1, 0.0) * uFrontK[1].y); }
 // Where weather is: big systems, swirled, addressed by direction so they never tile.
 float weather(vec3 n) {
   vec3 w = textureLod(uVol, n * 0.55 + uCSeed, 0.0).rgb - 0.5;
@@ -63,7 +70,9 @@ float weather(vec3 n) {
   float b = textureLod(uVol, q * 3.7 + uCSeed, 0.0).b;
   float c = textureLod(uVol, q * 11.3 - uCSeed, 0.0).r;
   float v = a * 0.52 + b * 0.3 + c * 0.24;
-  return smoothstep(1.0 - uCover - 0.1, 1.0 - uCover + 0.2, v);
+  float w0 = smoothstep(1.0 - uCover - 0.1, 1.0 - uCover + 0.2, v);
+  if (uFrontK[0].x + uFrontK[1].x > 0.0) { float rag = (b - 0.5) * 0.45 + (c - 0.5) * 0.35; w0 = max(w0, max(frontAt(n, 0, rag) * uFrontK[0].x, frontAt(n, 1, rag) * uFrontK[1].x)); }
+  return w0;
 }
 `;
 
@@ -88,7 +97,7 @@ float density(vec3 tile, float cover, float hf, float lod) {
   return clamp(d * 4.2, 0.0, 1.0);
 }
 void main() {
-  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, nearNdc, 1.0);
   vec3 vd = normalize(v.xyz / v.w);
   vec3 rd = normalize(uCamRot * vd);
   float dist = viewDepth(vUv) / -vd.z;
@@ -160,6 +169,7 @@ void main() {
 export const COMPOSITE_FRAG = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
+${REAL_GLSL}
 uniform sampler2D uColor, uCloud, uDetail;
 uniform vec2 uCloudTexel;
 uniform mat4 uInvProj; uniform mat3 uCamRot;
@@ -167,9 +177,9 @@ uniform float uHasOcean, uHasCloud, uHasAtmo, uWave, uGiant;
 uniform vec3 uWaterCol, uAbsorb, uCloudCol, uSkyAmbW, uStarAmbW;
 uniform int uSteps;
 uniform float uScan; // radius of the scan pulse, metres; negative when idle
-${DEPTH_GLSL}
+${TRACE_GLSL}
 ${NOISE_GLSL}
-${PLANET_PARS}
+${PLANET_PARS.replace('uR, uAlt;', 'uR, uAltU; float uAlt;')}
 ${CLOUD_FIELD}
 ${SCAR_AIR}
 
@@ -235,10 +245,12 @@ vec3 waveNormal(vec3 tile, vec3 upL, float dist, out float rough) {
   return normalize(upL - g * 0.42 * uWave * (1.0 - far * 0.88));
 }
 
+${UNDER_GLSL}
 void main() {
+  uAlt = uAltU;
   vec4 src = texture2D(uColor, vUv);
   vec3 col = src.rgb;
-  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, nearNdc, 1.0);
   vec3 vd = normalize(v.xyz / v.w);
   vec3 rd = normalize(uCamRot * vd);
   float dist = viewDepth(vUv) / -vd.z;
@@ -253,15 +265,17 @@ void main() {
   float surf = dist;
   bool wet = false;
   if (uHasOcean > 0.5) {
-    if (uAlt < 0.0) {
-      // Under water: everything fades into the deep.
-      float path = min(dist, 400.0);
-      float sunUp = max(dot(up0, uSunD), 0.0);
-      vec3 glow = uWaterCol * (uSunE * sunUp * 0.09 + uSkyAmbW * 0.25) * exp(uAlt * 0.03);
-      vec3 k = exp(-uAbsorb * path * 1.3);
-      gl_FragColor = vec4(col * k + glow * (1.0 - k), 1.0);
+    // The eye is a lens a hand wide, so it can be half under.
+    float lens = uAlt + dot(rd, up0) * 0.2;
+    if (abs(uAlt) < 0.5) { vec2 q = flatAt(rd * 0.6); lens += 0.03 * sin(q.x * 9.0 + uTime * 2.3) + 0.022 * sin(q.y * 14.0 - uTime * 3.1) + 0.012 * sin((q.x + q.y) * 27.0 + uTime * 4.0); }
+    if (lens < 0.0) {
+      uAlt = min(uAlt, -0.03);
+      col = undersea(col, rd, vd, dist);
+      // Water climbs a little way up the glass.
+      gl_FragColor = vec4(col * (1.0 - 0.55 * smoothstep(-0.03, -0.004, lens)) + uScat * (uSunE * max(dot(up0, uSunD), 0.0) + uSkyAmbW) * 0.2 * smoothstep(-0.012, -0.002, lens), 1.0);
       return;
     }
+    if (uAlt < 0.03) { uAlt = 0.03; ground = shell(rd, 0.0, g0, g1); }
     if (ground && g0 > 0.0 && g0 < dist) {
       wet = true;
       vec3 p = rd * g0 - uC;
@@ -294,6 +308,12 @@ void main() {
       // Warm glow around a low sun.
       refl += E * 0.03 * pow(max(dot(rr, uSunD), 0.0), 6.0) * (1.0 - ru);
       if (uHasCloud > 0.5) refl = mix(refl, (E * 0.16 + sky * 0.2) * uCloudCol, 0.55 * weather(normalize(uToLocal * (p + rr * uCBase / max(ru, 0.12)))));
+      // Whatever stands on the shore or hangs over the water, for as far as a wave leaves it in one piece.
+      if (uMirror > 0 && g0 < 5000.0) {
+        vec3 nr = normalize(mix(up, n, 0.4)), Rv = reflect(rd, nr) * uCamRot; vec2 hit;
+        float got = trace(vd * g0, normalize(Rv), ign(gl_FragCoord.xy), hit) * (1.0 - smoothstep(2500.0, 5000.0, g0));
+        if (got > 0.0) refl = mix(refl, min(texture2D(uColor, hit).rgb, vec3(24.0)), got);
+      }
       vec3 hv = normalize(uSunD - rd);
       float nh = max(dot(n, hv), 0.0), a2 = rough * rough; a2 *= a2; a2 = max(a2, 2e-5);
       float D = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
@@ -308,6 +328,8 @@ void main() {
         float swash = 0.5 + 0.5 * sin(depth * 2.6 + uTime * 1.1 + TRI(128.0) * 14.0);
         float foam = smoothstep(2.4, 0.0, depth) * smoothstep(0.38, 0.72, TRI(16.0) * 0.75 + swash * 0.42);
         foam *= 1.0 - smoothstep(6000.0, 30000.0, g0);
+        // Surf is for beaches: a swimmer close by is no beach.
+        if (g0 < 60.0) { vec3 bp = rd * dist, bn = normalize(cross(dFdx(bp), dFdy(bp))); foam *= mix(smoothstep(0.7, 0.92, abs(dot(bn, up))), 1.0, smoothstep(30.0, 60.0, g0)); foam *= max(1.0 - smoothstep(2.4, 4.5, uBed), smoothstep(25.0, 60.0, g0)); }
         w = mix(w, (E * max(muS, 0.0) + sky) * 0.26, clamp(foam, 0.0, 1.0) * 0.85);
       }
       // Boiling water over a fresh wound.
@@ -341,7 +363,7 @@ void main() {
     col += vec3(0.35, 0.9, 1.0) * (band + trail) * 1.6 * (1.0 - smoothstep(1200.0, 2600.0, uScan));
   }
 
-  if (uHasAtmo < 0.5) { gl_FragColor = vec4(col, 1.0); return; }
+  if (uHasAtmo < 0.5) { gl_FragColor = vec4(real(col), 1.0); return; }
 
   float t0 = max(a0, 0.0);
   float t1 = min(a1, surf);
@@ -366,11 +388,15 @@ void main() {
     float ms = dot(normalize(p), uSunD);
     vec3 E = uSunE * sunThrough(uCBase + uCThick * 0.6, ms);
     vec3 sky = uSkyAmbW * smoothstep(-0.2, 0.3, ms) + uStarAmbW * 1.5;
-    vec3 c = uCloudCol * (E * cl.r * 0.42 + (sky * 0.34 + E * 0.035) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
+    vec3 c = uCloudCol * (E * cl.r * 0.5 + (sky * 0.36 + E * 0.05) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
+    if (uFrontK[0].y + uFrontK[1].y + uBolt.w > 0.0) {
+      vec3 cn = normalize(uToLocal * p); float gl = gloomAt(cn); c *= mix(vec3(1.0), vec3(0.13, 0.15, 0.18), gl);
+      if (uBolt.w > 0.0) { float bd = length(cn - uBolt.xyz) * uR / 5200.0; c += vec3(0.72, 0.78, 1.0) * uBolt.w * exp(-bd * bd) * (0.35 + 0.65 * cl.g / max(cl.a, 1e-3)); }
+    }
     outc = mix(outc, c * a.Tc + a.Lc, cl.a);
   }
   // Break up banding in dark gradients.
   outc += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.0025 * outc;
-  gl_FragColor = vec4(outc, 1.0);
+  gl_FragColor = vec4(real(outc), 1.0);
 }
 `;

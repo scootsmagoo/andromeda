@@ -1,53 +1,12 @@
 import './ui/theme.css';
-import { Game } from './game/game';
-import { loadSave } from './game/save';
-import type { Quality } from './render/pipeline';
-import { loadPeople } from './render/figure-load';
-import { World } from './render/world';
-import { el } from './ui/dom';
+import { early } from './render/early';
 
-const params = new URLSearchParams(location.search);
-const loading = el('div', 'loading', 'Charting Andromeda');
+// The whole game is a big thing to fetch and to read. What is on this page first is a line of text and a second pair of hands, which starts on the pictures meanwhile.
+const loading = document.createElement('div');
+loading.className = 'loading busy'; loading.textContent = 'Charting Andromeda';
 document.body.append(loading);
-
-function fail(why: string) {
-  loading.style.opacity = '1';
-  loading.textContent = why;
-  if (!loading.isConnected) document.body.append(loading);
-}
-
-function boot() {
-  const canvas = document.getElementById('view') as HTMLCanvasElement;
-  const quality = (params.get('quality') as Quality | null) ?? loadSave().quality;
-  let game: Game;
-  try {
-    const world = new World(canvas, quality);
-    game = new Game(world, document.body, canvas);
-    // Fetched early, so that people have their faces on by the time anybody meets them.
-    setTimeout(() => void loadPeople(world.quality !== 'low').catch(() => {}), 2500);
-  } catch (e) {
-    console.error(e);
-    fail('Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');
-    return;
-  }
-  // Handy in the browser console, and how the automated playtest drives the game.
-  (window as unknown as { andromeda: Game }).andromeda = game;
-  addEventListener('resize', () => game.world.resize());
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && (game.mode === 'ship' || game.mode === 'foot')) game.setPaused(true);
-  });
-  loading.style.opacity = '0';
-  setTimeout(() => loading.remove(), 900);
-  if (params.has('manual')) return;
-  let last = performance.now();
-  const frame = (now: number) => {
-    const ms = Math.max(0, now - last);
-    last = now;
-    game.step(Math.min(ms / 1000, 0.05));
-    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-// Let the loading line paint before the heavy work.
-requestAnimationFrame(() => setTimeout(boot, 30));
+early();
+requestAnimationFrame(() => setTimeout(() => import('./boot').catch((e) => {
+  console.error(e);
+  loading.classList.remove('busy'); loading.textContent = 'Part of the game did not arrive. Check the connection and reload the page.';
+}), 0));

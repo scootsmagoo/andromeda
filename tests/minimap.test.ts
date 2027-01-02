@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACTIONS, capitalStars } from '../src/universe/civ';
-import { AVENUE, CityLayout, DISTRICT } from '../src/universe/citylayout';
-import { Streets, along, districtName, faceOf, gridAt, placeName, railed, streetName, wardName } from '../src/universe/citymap';
+import { CityLayout, DISTRICT } from '../src/universe/citylayout';
+import { Streets, along, districtName, faceOf, gridAt, placeName, streetName, wardName } from '../src/universe/citymap';
 import { faceDir } from '../src/universe/cubesphere';
 import { starsNear } from '../src/universe/galaxy';
 import { generateSystem } from '../src/universe/system';
@@ -98,9 +98,5 @@ describe('the way there', () => {
     const r = [0, 0, 5, 0, 5, 4], out: Vec3 = [0, 0, 0];
     expect(along(r, 2, 0.1, out)).toBe(0); expect(out[0]).toBeCloseTo(2); expect(out[2]).toBeCloseTo(0.1);
     expect(along(r, 5.2, 3, out)).toBe(1); expect(out[1]).toBeCloseTo(3);
-  });
-  it('puts trains on avenues only', () => {
-    const m = middle(world);
-    for (let i = 0; i < 70; i++) if (railed(world, m.face, 0, m.cx + i)) expect((m.cx + i) % AVENUE).toBe(0);
   });
 });

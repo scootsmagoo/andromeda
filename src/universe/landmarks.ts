@@ -12,6 +12,7 @@ const round = (n: number, f: (c: number, s: number, i: number) => void, from = 0
 /** Lists that differ by style: main wall, then shaft, then what shines. */
 const MAKE: Record<HullStyle, readonly [SkinId, SkinId, SkinId]> = {
   brass: [S.Punched, S.Solid, S.Metal], clean: [S.Curtain, S.Solid, S.Metal], patched: [S.Industrial, S.Metal, S.Metal], crystal: [S.Crystal, S.Crystal, S.Crystal], organic: [S.Terrace, S.Wood, S.Green],
+  iron: [S.Punched, S.Solid, S.Metal],
 };
 const steps = (p: Pen, m: number, n: number, up = 0.55) => { for (let i = 0; i < n; i++) p.box(0, 0, m - i * 1.6, m - i * 1.6, i * up, (i + 1) * up, S.Solid); return n * up; };
 
@@ -260,12 +261,31 @@ const tree: Form = (p, m, H) => {
   round(5, (c, s, i) => cap(c * m * 0.7, s * m * 0.7, H * (0.1 + 0.035 * (i % 3)), m * 0.2), 0.6);
 };
 
+/** A tower that is all shoulders: steps, ribs up every face, a slot of red light in each, and a crown nobody asked for. */
+const bastion: Form = (p, m, H) => {
+  const red = [0.62, 0.012, 0.02] as const, b = steps(p, m * 0.98, 5, 0.7), tiers = [[0.86, 0.2], [0.68, 0.45], [0.5, 0.78], [0.36, 1]] as const;
+  let y = b;
+  tiers.forEach(([w, t], i) => {
+    const q = m * w, top = H * t, n = 5 - i; p.box(0, 0, q, q, y, top, S.Punched, 0.985);
+    // Ribs, prouder than the wall and higher than the roof.
+    for (let j = 0; j < n; j++) { const u = ((j + 0.5) / n - 0.5) * 2 * q * 0.9; for (const s of [-1, 1]) { p.box(u, s * (q + 0.9), 1.3, 1.5, i ? y : 0, top + 5, S.Solid); p.box(s * (q + 0.9), u, 1.5, 1.3, i ? y : 0, top + 5, S.Solid); } }
+    for (const s of [-1, 1]) { p.box(0, s * (q + 0.35), q * 0.1, 0.5, y + 6, top - 4, S.Lamp); p.box(s * (q + 0.35), 0, 0.5, q * 0.1, y + 6, top - 4, S.Lamp); }
+    p.box(0, 0, q + 1.2, q + 1.2, top, top + 2.4, S.Solid); y = top;
+  });
+  const c = m * 0.4; p.hue = [...red];
+  for (const s of [-1, 1]) for (const [u, w] of [[-0.52, 0.17], [0.52, 0.17]] as const) { p.box(u * m, s * m * 0.875, m * w, 0.5, H * 0.03 + b, H * 0.19, S.Solid); p.box(s * m * 0.875, u * m, 0.5, m * w, H * 0.03 + b, H * 0.19, S.Solid); }
+  p.hue = undefined;
+  round(4, (x, z) => { p.box(x * c, z * c, 2.6, 2.6, H, H + 26, S.Solid, 0.35); p.box(x * m * 0.98, z * m * 0.98, 3, 3, 0, 34, S.Solid, 0.8); p.box(x * m * 0.98, z * m * 0.98, 2, 2, 34, 36.5, S.Lamp); }, 0.7854);
+  p.box(0, 0, 5, 5, H, H + 14, S.Solid, 0.8); p.mast(0, 0, 1.4, H + 14, H + 70);
+};
+
 const FORMS: Record<HullStyle, readonly (readonly [Form, number, Partial<Record<Temper, number>>?])[]> = {
   brass: [[cathedral, 3, { grand: 6, old: 5 }], [campanile, 3, { market: 7 }], [ziggurat, 1], [foundry, 0.5, { works: 12 }]],
   clean: [[needle, 3, { neon: 6 }], [twins, 3], [arch, 3, { grand: 7 }], [ziggurat, 0.5, { garden: 5 }]],
   patched: [[hull, 5], [lift, 3, { neon: 6 }], [foundry, 1, { works: 4 }], [needle, 1]],
   crystal: [[jewel, 6], [twins, 1.5, { grand: 3 }], [arch, 1.5, { grand: 3 }]],
   organic: [[tree, 6], [ziggurat, 2, { old: 6 }], [needle, 1]],
+  iron: [[bastion, 1]],
 };
 /** Most towns get what suits them; `H` is its height without the mast. */
 export function landmark(o: Block, rng: Rng, T: Taste) {

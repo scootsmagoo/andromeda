@@ -1,16 +1,18 @@
+import { sizeNow } from '../game/strange/spell';
 import * as THREE from 'three';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { FACTIONS, type Faction } from '../universe/civ';
 import { properName } from '../universe/names';
 import { PIRATES, buildHull, buildMini, colours, shipSkin, type Hull, type ShipClass } from './hulls';
+import type { ShotKind } from '../universe/arms';
 import type { Body, Ordnance } from './ordnance';
 import type { PlanetBody } from './planet';
 import type { Station } from './station';
 import { Floating, Glints, hullUniforms, planetshine, type HullUniforms } from './stationkit';
 import { planRoutes, spot, type Lane, type LaneShip, type Route } from './traffic-lanes';
 import { Prizes, crewOf, manifest } from './traffic-prize';
-import { FIGHTERS, TOUGH, War, type Battle, type Fight } from './traffic-war';
+import { FIGHTERS, TOUGH, War, type Battle, type Fight, type Skill } from './traffic-war';
 import { Wrecks } from './traffic-wreck';
 import type { World } from './world';
 
@@ -38,25 +40,34 @@ export interface Contact extends Body {
   adrift: boolean;
   /** Stopped because it was told to, with its engines idling. */
   hove: boolean;
+  /** Tied up at a station, or not yet clear of one. The grapples can have it out of there. */
+  readonly snug: boolean;
   /** Pinned in place for docking. Nothing can hurt it or send it away. */
   held: boolean;
   variant: number;
+  /** How good its pilot is, 0 to 3, once there has been a reason to find out. */
+  skill?: number;
+  /** Seconds between being beaten and coming apart. */
+  spun?: number;
   /** Half extents of its shield, a little outside the hull. */
   half: THREE.Vector3;
   /** Attitude in system space. Read only. */
   readonly quat: THREE.Quaternion;
 }
 export type Player = Body & { alive: boolean };
+export interface Carried { id: string; cls: ShipClass; faction: number; variant: number; seed: number; name: string; title: string; wanted: number; hull: number; shield: number; skill?: number; pos: THREE.Vector3; vel: THREE.Vector3; quat: THREE.Quaternion }
 /** Who to bring, and what for. */
 export interface Party {
   faction: number; classes: ShipClass[]; at: THREE.Vector3; from?: 'warp' | 'here'; against: 'player' | number | null;
   wanted?: number; title?: string; name?: string;
   /** Loiter round `at` until the player comes within about 4 km. */
   hold?: boolean;
+  /** How good the first of them is, and the rest. Left out, whatever turns up. */
+  skill?: readonly [Skill, Skill];
 }
 export interface Skirmish { ids: string[]; /** Ships still in it on each side. */ left(): [number, number]; /** The winning side, once there is one. */ over(): number | null }
 
-type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail' | 'fight';
+type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail' | 'fight' | 'guard';
 const LINGER: ReadonlySet<Job> = new Set(['lane', 'cruise', 'patrol', 'escort', 'leave', 'depart', 'wing']), NOBODY = new THREE.Vector3(1e15, 0, 0);
 export interface Ship extends Contact {
   seed: number;
@@ -107,9 +118,17 @@ export interface Ship extends Contact {
   /** What is left of its tumble, in system axes. */
   spin: THREE.Vector3;
   hidden: boolean;
+  /** The way out of the dock it is leaving in a hurry, in its station's axes. */
+  tow: THREE.Vector3[] | null;
   /** Which axes it was flying in when it was told to stop. */
   home: PlanetBody | null;
+  /** Its place beside the player's own great ship, in that ship's axes, for one that flies with it. `offset` is where it has got to. */
+  ward: THREE.Vector3 | null;
+  /** Beside the player's small ship, not the great one. */
+  wingman?: boolean;
 }
+/** Something with an escort: where it is, and the ball under it that nobody should fly through. */
+export interface Charge { pos: THREE.Vector3; quat: THREE.Quaternion; vel: THREE.Vector3; ball: { centre: THREE.Vector3; r: number } | null }
 interface Fleet { mesh: THREE.InstancedMesh; low: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; instLow: THREE.InstancedBufferAttribute; n: number; nLow: number; key: string; hull: Hull; hot: readonly [number, number, number] }
 interface Mini { mesh: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; n: number }
 interface Spark { p: THREE.Vector3; d: THREE.Vector3; v: THREE.Vector3; t: number; size: number }
@@ -124,6 +143,8 @@ const CHASE = 1560;
 const TOP: Record<ShipClass, number> = { shuttle: 210, courier: 260, freighter: 130, capital: 70, hauler: 110, barge: 90, interceptor: 340, gunship: 220 };
 const ACC: Record<ShipClass, number> = { shuttle: 34, courier: 30, freighter: 7, capital: 2.5, hauler: 5, barge: 4, interceptor: 60, gunship: 26 };
 const TURN: Record<ShipClass, number> = { shuttle: 1.5, courier: 1.1, freighter: 0.35, capital: 0.12, hauler: 0.26, barge: 0.22, interceptor: 1.9, gunship: 0.9 };
+/** On their way somewhere else, and nobody’s business. */
+const PASSING: readonly string[] = ['lane', 'cruise', 'form', 'patrol', 'wing', 'arrive', 'depart', 'leave'];
 const NOUN: Record<ShipClass, string[]> = { shuttle: ['shuttle', 'runabout', 'tender'], courier: ['courier', 'packet', 'clipper'], freighter: ['freighter', 'tramp freighter', 'trader'], capital: ['liner', 'colony ship', 'flagship'], hauler: ['container hauler', 'long hauler', 'box train'], barge: ['ore barge', 'bulk barge'], interceptor: ['patrol', 'interceptor', 'customs cutter'], gunship: ['gunship', 'monitor'] };
 const ROGUE: Partial<Record<ShipClass, string[]>> = { interceptor: ['raider', 'picaroon'], gunship: ['gunship', 'reaver'], freighter: ['stolen freighter'], courier: ['blockade runner'], capital: ['dread ship'] };
 const NICK = ['Red', 'Lucky', 'Old', 'Quiet', 'Two-Tap', 'Sour', 'Velvet', 'Honest', 'Cold', 'Left-Hand'], KNACK = ['Marrow', 'Ilsa', 'Pinch', 'Dov', 'Hatchet', 'Mags', 'Tallow', 'Quill', 'Crane', 'Sisk', 'Bellweather'];
@@ -131,10 +152,10 @@ const HEAVY = (c: ShipClass) => c === 'freighter' || c === 'capital' || c === 'h
 /** Hold contents by ship, then by what each people are known for. */
 export const CRATED = ['machine parts', 'grain', 'textiles', 'electronics', 'medicine', 'furniture', 'tinned food', 'tools', 'spare rotors', 'paper'];
 export const BULK = ['iron ore', 'copper ore', 'raw ice', 'silicates', 'nickel ore', 'gravel'], TANKED = ['water', 'helium-3', 'deuterium', 'liquid oxygen', 'coolant', 'cooking oil'];
-export const KNOWN: Record<string, string[]> = { brass: ['lamp oil', 'spiced tea', 'clockwork', 'star charts'], clean: ['optics', 'medical kits', 'precision parts', 'filing cabinets'], patched: ['scrap hull plate', 'refurbished engines', 'salvage', 'mixed doors'], crystal: ['memory glass', 'resonators', 'data cores', 'tuning forks'], organic: ['seedlings', 'live timber', 'fruit', 'honey'] };
+export const KNOWN: Record<string, string[]> = { brass: ['lamp oil', 'spiced tea', 'clockwork', 'star charts'], clean: ['optics', 'medical kits', 'precision parts', 'filing cabinets'], patched: ['scrap hull plate', 'refurbished engines', 'salvage', 'mixed doors'], crystal: ['memory glass', 'resonators', 'data cores', 'tuning forks'], organic: ['seedlings', 'live timber', 'fruit', 'honey'], iron: ['portraits of the Paramount', 'rulers', 'flagpoles', 'boots'] };
 const WORDS = ['Patient', 'Second', 'Honest', 'Long', 'Quiet', 'Borrowed', 'Kindly', 'Small', 'Late', 'Bright', 'Wandering', 'Unlikely', 'Gentle', 'Last'], THINGS = ['Lantern', 'Errand', 'Harvest', 'Argument', 'Tide', 'Promise', 'Sparrow', 'Answer', 'Kettle', 'Horizon', 'Letter', 'Margin', 'Orchard', 'Echo'];
 
-const HOT = { brass: [1, 0.6, 0.3], clean: [0.42, 0.68, 1], patched: [1, 0.55, 0.26], crystal: [0.72, 0.5, 1], organic: [0.55, 1, 0.62] } as const, EMBER = [1, 0.28, 0.1] as const;
+const HOT = { brass: [1, 0.6, 0.3], clean: [0.42, 0.68, 1], patched: [1, 0.55, 0.26], crystal: [0.72, 0.5, 1], organic: [0.55, 1, 0.62], iron: [1, 0.16, 0.08] } as const, EMBER = [1, 0.28, 0.1] as const;
 
 const V = () => new THREE.Vector3();
 const a = V(), b = V(), c = V(), f = V(), up = V(), want = V();
@@ -147,8 +168,16 @@ function sent(q: THREE.InstancedBufferAttribute, n: number) {
   q.needsUpdate = true;
 }
 
+/** How hard to climb, metres a second, for somebody `over` metres up who ought to be `floor`. Those landing have a floor of nothing at all, and may well be under it. */
+export const lift = (over: number, floor: number) => (over < floor ? Math.min((floor - over) / Math.max(floor, 60), 4) * 90 : 0);
+const sound = (v: { x: number; y: number; z: number }) => Number.isFinite(v.x + v.y + v.z);
+
 export class Traffic {
   readonly contacts: Contact[] = [];
+  /** What the player's own escort keeps round. Set by the game every frame. */
+  charge: Charge | null = null;
+  /** The player's own ship, when somebody has been told to keep it company. */
+  wing: Charge | null = null;
   /** Set by the game every frame. Anyone hostile aims at this while it is alive. */
   player: Player = { id: 'player', pos: V(), vel: V(), radius: 9, side: -2, alive: false };
   /** Shared with the player's guns. Without one, nobody shoots. */
@@ -163,6 +192,8 @@ export class Traffic {
   readonly ships: Ship[] = [];
   readonly war = new War(this);
   private prizes = new Prizes(this);
+  /** Stations whose big berths have been filled once: nobody takes a stolen ship's place while the thief is looking. */
+  private moored = new WeakSet<Station>();
   /** Stations, as things a shot can hit. */
   readonly halls: (Body & { faction: number; gap(p: THREE.Vector3): number })[];
   private wrecks: Wrecks;
@@ -201,6 +232,8 @@ export class Traffic {
   private home: Faction | null;
   private busy: number;
   private lonely: boolean;
+  /** Nobody new is sent by: somewhere with its own goings-on. */
+  hush = false;
   private last = V();
   private clock = 0;
   /** One lane worked out per frame is plenty. */
@@ -292,8 +325,9 @@ export class Traffic {
       role: cls === 'interceptor' || cls === 'gunship' ? 'patrol' : cls === 'capital' ? 'capital' : freight ? 'freight' : 'civil',
       cargo: !freight ? '' : cls === 'barge' ? nr.pick(variant ? TANKED : BULK) : nr.pick(nr.chance(0.4) ? KNOWN[FACTIONS[fac]?.style ?? 'patched']! : CRATED),
       faction: fac, pos: V(), vel: V(), radius: shape.radius, cls, variant, seed, shape, own: new THREE.Quaternion(), at, quat: at, job,
-      get boardable() { return cls !== 'interceptor' && fac !== -2 && !s.dead && !s.going && !(s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2)); },
-      adrift: false, hove: false, held: false, out: 0, spin: V(), hidden: false, home: null,
+      get boardable() { return fac !== -2 && !s.dead && !(s.going && s.here < 1); },
+      get snug() { return !!s.tow || Prizes.docked(s); },
+      adrift: false, hove: false, held: false, out: 0, spin: V(), hidden: false, tow: null, home: null,
       side: fac, hull, hullMax: hull, shield, shieldMax: shield, hostile: false, wanted: 0, title: '', half, fight: null, dead: false, mine: 0, grudge: 0, quiet: 99, barrel: 0,
       gap: (p) => {
         // A shot stops at the shield while there is one, unless it was fired from inside it.
@@ -310,7 +344,7 @@ export class Traffic {
         }
         return Math.sqrt(best);
       }, body, p: p.clone(), v: V(), age: 0, next: 0, station: null, slot: -1, leader: null, goal: V(), leg: 0,
-      top: TOP[cls] * rng.range(0.85, 1.2), accel: ACC[cls], thrust: 0.4, here: 1, going: false, flash: 0, hail: 0, ground: 0, offset: V(), rail: null, lane: null,
+      top: TOP[cls] * rng.range(0.85, 1.2), accel: ACC[cls], thrust: 0.4, here: 1, going: false, flash: 0, hail: 0, ground: 0, offset: V(), rail: null, lane: null, ward: null,
     };
     this.ships.push(s);
     this.contacts.push(s);
@@ -348,6 +382,11 @@ export class Traffic {
 
   /** Fills an empty scene at once, then keeps it topped up at an easy pace. */
   private populate(player: THREE.Vector3, vel: THREE.Vector3, fresh: boolean) {
+    if (this.hush) {
+      // Whoever was only passing has gone another way, once they are too far off to be missed.
+      for (const s of [...this.ships]) if (!s.fight && !s.held && !s.ward && !s.hostile && PASSING.includes(s.job) && s.p.distanceToSquared(player) > 1.2e6) this.remove(s.id);
+      return;
+    }
     const rng = this.rng, w = this.world;
     const count = (j: Job) => this.ships.reduce((n, s) => n + (s.job === j || s.fight?.was === j ? 1 : 0), 0);
     if (!this.home) {
@@ -381,7 +420,7 @@ export class Traffic {
       }
       const civ = this.world.sys.civ, giants = civ.capital ? 2 : civ.strength > 0.6 ? 1 : 0;
       if (this.ships.reduce((n, s) => n + (s.cls === 'capital' ? 1 : 0), 0) < giants) this.giant(st);
-      if (st.berths.length && !this.ships.some((s) => s.job === 'moored')) st.berths.forEach((q) => {
+      if (st.berths.length && !this.ships.some((s) => s.job === 'moored') && (!this.moored.has(st) || sd > 12e3)) this.moored.add(st), st.berths.forEach((q) => {
         const s = this.spawn('freighter', 'moored', st!.toWorld(q.pos, a), null, this.home!.id);
         if (s) { s.own.copy(st!.quat).multiply(q2.setFromUnitVectors(a.set(0, 0, -1), q.dir)); s.station = st; s.thrust = 0; }
       });
@@ -677,7 +716,7 @@ export class Traffic {
       }
     } else {
       const over = s.p.length() - s.body.def.radius - s.ground, floor = s.job === 'climb' ? (s.leg < 0 ? 0 : 60) : 420;
-      if (over < floor) w.addScaledVector(b.copy(s.p).normalize(), (1 - over / floor) * 90);
+      w.addScaledVector(b.copy(s.p).normalize(), lift(over, floor));
     }
   }
 
@@ -1002,7 +1041,7 @@ export class Traffic {
     if (this.stock.length) { this.fleet(...this.stock.shift()!); this.draw(dt); return; }
     if (this.larder.length) this.fleet(...this.larder.shift()!);
     if (jumped) {
-      for (const s of [...this.ships]) if (!s.fight && !s.held && s.pos.distanceTo(player) > RANGE) this.drop(s);
+      for (const s of [...this.ships]) if (!s.fight && !s.held && !s.ward && s.pos.distanceTo(player) > RANGE) this.drop(s);
     }
     // So does the end of a pulse run. Some let go with us; the rest turn up once we have settled to a speed.
     if (sp > 95e3) { this.pulsed = 0; this.let = false; }
@@ -1041,7 +1080,7 @@ export class Traffic {
     for (let i = this.ships.length - 1; i >= 0; i--) {
       const s = this.ships[i]!;
       if (dt > 0) {
-        if (this.prizes.stopped(s)) this.prizes.rest(s, dt); else if (s.fight) this.war.fly(s, dt); else this.think(s, dt, player, vel);
+        if (s.ward && !s.fight) this.keep(s, dt); else if (this.prizes.stopped(s)) this.prizes.rest(s, dt); else if (s.fight) this.war.fly(s, dt); else this.think(s, dt, player, vel);
         if (s.rail) { /* here, or not, by the timetable */ }
         else if (s.going) {
           s.flash += dt / 1.1;
@@ -1051,9 +1090,12 @@ export class Traffic {
         } else if (s.here < 1 && !(s.job === 'climb' && s.leg < 0 && s.age > 5)) s.here = Math.min(1, s.here + dt * 4);
         s.hail = Math.max(0, s.hail - dt);
       }
+      if (dt > 0 && this.charge?.ball && !s.ward && !s.rail) this.fend(s);
       this.export(s);
+      // Nowhere at all is no place for a ship: anything that touched it would go there too.
+      if (!sound(s.pos) || !sound(s.vel)) { console.warn(`${s.name} (${s.job}) lost its position`); this.drop(s); continue; }
       const d = s.pos.distanceTo(player);
-      if ((d > RANGE * 1.2 && !s.fight?.raised && !s.held) || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.drop(s);
+      if ((d > RANGE * 1.2 && !s.fight?.raised && !s.held && !s.ward) || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.drop(s);
     }
     // Formations last, once their leaders have moved.
     if (dt > 0) for (const s of this.ships) if (s.job === 'form' && s.leader && !this.prizes.stopped(s)) { s.age += dt; if (s.leader.going && !s.going) this.warpOut(s); this.form(s, dt); this.export(s); }
@@ -1083,7 +1125,7 @@ export class Traffic {
       const d = Math.max(s.pos.distanceTo(cam), 1), px = (s.radius / d) * half;
       if (d > s.radius * 6 && this.behind(a.x, a.y, a.z, d)) continue;
       // Down here whoever is too far off to have a shape is not there. Those fighting, or waited for, stay in sight.
-      const calm = s.fight || s.hail > 0 || s.id === this.courted ? 0 : this.low, near = 1 - calm * (1 - smoothstep(4, 9, px));
+      const calm = s.fight || s.hail > 0 || s.id === this.courted ? 0 : this.low, near = (1 - calm * (1 - smoothstep(4, 9, px))) * sizeNow(s);
       if (near < 0.02) continue;
       const q = this.fleets.get(`${s.cls}/${s.faction}/${s.variant}`)!;
       q1.copy(s.own);
@@ -1229,7 +1271,11 @@ export class Traffic {
     for (const c of classes) this.larder.push([c, faction, c === 'capital' ? 1 : 0]);
   }
   /** Damage from anybody to any ship here. Shields, then hull, then the end. Draws its own sparks. */
-  hurt(id: string, damage: number, by: string, point?: THREE.Vector3) { this.war.hurt(id, damage, by, point); }
+  hurt(id: string, damage: number, by: string, point?: THREE.Vector3, kind?: ShotKind) { this.war.hurt(id, damage, by, point, kind); }
+  /** Raiders who are busy with somebody else, and would not mind the player as well. */
+  sour(ids: readonly string[]) { for (const id of ids) { const s = this.ship(id); if (s) s.hostile = true; } }
+  /** Leaves a ship limping about in the open with no way out: bait, or somebody to rescue. Let go, it warps out. */
+  strand(id: string, on: boolean) { const s = this.ship(id), f = s?.fight; if (!f) return; f.stuck = on; if (!on) { f.mode = 'flee'; f.prey = null; f.foe = null; f.t = 6; } }
   /** Picks a quarrel with somebody without having to hit them. */
   provoke(id: string) { const s = this.ships.find((q) => q.id === id); if (s) this.war.provoke(s); }
 
@@ -1238,6 +1284,8 @@ export class Traffic {
   private ship(id: string) { return this.ships.find((q) => q.id === id && !q.dead); }
   /** Tells a ship to stop and wait, or lets it go again. False if it cannot: gone, warping out, or in dock. */
   heave(id: string, on: boolean): boolean { const s = this.ship(id); return !!s && this.prizes.heave(s, on); }
+  /** Has a ship leave its dock at once. */
+  launch(s: Ship) { this.prizes.launch(s); }
   /** Pins a ship still and level for docking. Let go, it stays stopped if it was, and flies on if it was not. */
   hold(id: string, on: boolean): boolean { const s = this.ship(id); return !!s && this.prizes.hold(s, on); }
   /** Out of the picture while the player walks around inside it. */
@@ -1250,10 +1298,72 @@ export class Traffic {
   gather(ids: string[], at: THREE.Vector3) { for (const id of ids) { const f = this.ship(id)?.fight; if (f) { f.at.copy(at); f.camp = true; } } }
   /** Gone, with no fuss: the player is flying it now. */
   remove(id: string) { const s = this.ship(id); if (s) { s.dead = true; this.drop(s); } }
+  /** The end of one, as if the player had shot it down. */
+  slay(id: string) { const s = this.ship(id); if (s && !s.held) this.war.kill(s, 'player'); }
   /** Blows up, on purpose and to nobody's credit. */
   scuttle(id: string) { const s = this.ship(id); if (s) { s.dead = true; this.wreck(s); } }
   crewOf(c: Contact): number { return crewOf(c); }
   manifest(c: Contact) { return manifest(c); }
+
+  /** Somebody to fly beside the player's own great ship until told otherwise. `ward` is their place, in its axes. */
+  escort(cls: ShipClass, ward: THREE.Vector3, name: string, kind: string, warp: boolean, mine = false): Contact {
+    const C = (mine ? this.wing : this.charge)!, s = this.spawn(cls, 'guard', a.copy(ward).applyQuaternion(C.quat).add(C.pos), null, -2, { variant: cls === 'capital' ? 1 : 0, must: true })!;
+    s.ward = ward.clone(); s.offset.copy(ward); s.own.copy(C.quat); s.name = name; s.kind = kind; s.wingman = mine;
+    this.export(s);
+    if (warp) { s.here = 0; this.spark(s, f.set(0, 0, -1).applyQuaternion(C.quat).clone()); }
+    return s;
+  }
+  /** These have finished: they go home by themselves. */
+  dismiss(ids: readonly string[]) { for (const id of ids) { const s = this.ship(id); if (!s?.ward) continue; s.ward = null; s.fight = null; s.hostile = false; s.job = 'leave'; s.age = 0; s.goal.set(0, 0, -1).applyQuaternion(s.own); } }
+  /** A party off on business of its own: out of the doors, into line, and away. */
+  sortie(classes: readonly ShipClass[], at: THREE.Vector3, way: THREE.Vector3) {
+    const side = V().set(0, 1, 0).cross(way).normalize();
+    classes.forEach((cls, i) => {
+      const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1), s = this.spawn(cls, 'leave', at.clone().addScaledVector(side, k * 130).addScaledVector(way, -Math.abs(k) * 90), null, -2, { variant: 0, must: true })!;
+      s.kind = 'Of your legions'; s.goal.copy(way); s.v.copy(way).multiplyScalar(160); this.face(s, way, 1); this.export(s);
+    });
+  }
+  /** Beside its charge, or on the way back there. Worked out in the charge's own axes, so that it neither lags nor cuts corners. */
+  private keep(s: Ship, dt: number) {
+    const C = s.wingman ? this.wing : this.charge;
+    if (!C) { s.ward = null; s.job = 'leave'; s.age = 0; s.goal.set(0, 0, -1).applyQuaternion(s.own); return; }
+    this.axes(s, null);
+    s.job = 'guard'; s.age += dt;
+    const go = a.copy(s.ward!).sub(s.offset), d = go.length(), v = Math.min(d * 0.5, s.cls === 'capital' ? 160 : 420);
+    if (d > 60e3) { s.offset.copy(s.ward!); go.set(0, 0, 0); }
+    else if (d > 0.01) { go.multiplyScalar(v / d); s.offset.addScaledVector(go, dt); }
+    if (C.ball) {
+      // Over the horizon of the thing, not through it.
+      b.copy(C.ball.centre).sub(C.pos).applyQuaternion(q1.copy(C.quat).invert()); c.copy(s.offset).sub(b);
+      const r = c.length(), least = C.ball.r + s.radius + 250;
+      if (r < least) s.offset.addScaledVector(c, (least - r) / Math.max(r, 1));
+    }
+    const sway = s.cls === 'capital' ? 0 : 6;
+    s.p.copy(s.offset).add(c.set(Math.sin(s.age * 0.31 + s.seed), Math.sin(s.age * 0.43 + s.seed * 2), 0).multiplyScalar(sway)).applyQuaternion(C.quat).add(C.pos);
+    s.v.copy(go).applyQuaternion(C.quat);
+    if (v > 40) this.face(s, f.copy(s.v).normalize(), damp(1.5, dt)); else s.own.slerp(C.quat, damp(1.2, dt));
+    s.v.add(C.vel);
+    s.thrust += (saturate(0.3 + C.vel.length() / 3000 + v / 500) - s.thrust) * damp(1, dt);
+  }
+  /** After a fight: carries on from where it is. */
+  rejoin(s: Ship) {
+    const C = s.wingman ? this.wing : this.charge;
+    this.axes(s, null);
+    s.job = 'guard'; s.age = 0;
+    if (C) s.offset.copy(s.p).sub(C.pos).applyQuaternion(q1.copy(C.quat).invert());
+  }
+  /** Nobody flies through the ball. */
+  private fend(s: Ship) {
+    const B = this.charge!.ball!, need = B.r + s.radius + 60;
+    this.export(s);
+    const d = a.copy(s.pos).sub(B.centre).length();
+    if (d > need || d < 1) return;
+    a.divideScalar(d);
+    if (s.body) a.applyQuaternion(q1.copy(s.body.quat).invert());
+    s.p.addScaledVector(a, Math.min(need - d, 120));
+    const into = s.v.dot(a);
+    if (into < 0) s.v.addScaledVector(a, -into);
+  }
 
   /** Drops every quarrel with the player. Battles between others go on. */
   calm() { this.war.calm(); }
@@ -1263,6 +1373,22 @@ export class Traffic {
     const n = this.world.nearest;
     return !!n.terrain && (n.terrain.cityWorld || n.terrain.cities.length > 0) && p.distanceTo(n.pos) < n.def.radius * 1.5;
   }
+
+  /** Everybody with a quarrel with the player, to be put back with `restore` when the scene has been started over. */
+  carry(): Carried[] {
+    return this.ships.filter((s) => s.hostile && s.fight && !s.dead && !s.going && !this.prizes.stopped(s)).map((s) => ({ id: s.id, cls: s.cls, faction: s.faction, variant: s.variant, seed: s.seed, name: s.name, title: s.title, wanted: s.wanted, hull: s.hull, shield: s.shield, skill: s.skill, pos: s.pos.clone(), vel: s.vel.clone(), quat: s.quat.clone() }));
+  }
+  restore(list: readonly Carried[]) {
+    for (const o of list) {
+      const s = this.spawn(o.cls, 'leave', o.pos.clone(), null, o.faction, { variant: o.variant, seed: o.seed, id: `c${o.id}`, must: true })!;
+      s.name = o.name; s.title = o.title; s.wanted = o.wanted; s.v.copy(o.vel); s.own.copy(o.quat);
+      this.export(s);
+      this.war.enlist(s, 'player', true); this.war.train(s, (o.skill ?? 1) as Skill);
+      s.hull = Math.min(s.hullMax, o.hull); s.shield = Math.min(s.shieldMax, o.shield); s.hostile = true;
+    }
+  }
+  /** Everybody with a gun, for one reason, at once. How many that was. */
+  uproar(reach: number) { return this.war.uproar(reach); }
 
   /** Brings people here on purpose. They stay until it is settled one way or the other. */
   raise(o: Party): Contact[] {
@@ -1286,10 +1412,11 @@ export class Traffic {
       if (o.from === 'here' || o.hold) { this.face(s, way, 1); s.v.copy(way).multiplyScalar(60); } else this.warpIn(s, way);
       this.export(s);
       const f = this.war.enlist(s, o.against, true);
+      if (o.skill) this.war.train(s, o.skill[i ? 1 : 0]);
       f.at.copy(o.at);
       if (o.hold) f.mode = 'hold';
       s.hostile = o.against === 'player';
-      if (cls === 'capital' || cls === 'gunship') this.wrecks.ready(this.fleet(cls, o.faction, s.variant), this.skin(o.faction).u);
+      if (o.against === 'player' || cls === 'capital' || cls === 'gunship') this.wrecks.ready(this.fleet(cls, o.faction, s.variant), this.skin(o.faction).u);
       out.push(s);
     });
     return out;
@@ -1350,14 +1477,14 @@ export class Traffic {
   }
   /** Has the shapes and shader for its end ready, so that it does not stutter when it comes. */
   brace(s: Ship) { if (s.radius > 20) this.wrecks.ready(this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u); }
-  /** Out of the sky and into pieces. */
-  wreck(s: Ship) {
+  /** Out of the sky and into pieces, after `spin` seconds of going round. */
+  wreck(s: Ship, spin = 0) {
     const i = this.contacts.indexOf(s), j = this.ships.indexOf(s);
     if (i >= 0) this.contacts.splice(i, 1);
     if (j >= 0) this.ships.splice(j, 1);
     if (this.guard === s) this.guard = null;
     for (const o of this.ships) if (o.leader === s) { o.leader = null; o.job = 'leave'; o.age = 0; }
-    if (s.radius > 20) this.wrecks.add(s, this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u, this.ordnance);
+    if (s.radius > 20 || spin || (s.hostile && s.pos.distanceTo(this.last) < 9e3)) this.wrecks.add(s, this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u, this.ordnance, spin);
     else this.ordnance?.explode(s.pos, s.vel, s.radius * 0.85);
   }
 

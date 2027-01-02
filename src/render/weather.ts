@@ -119,6 +119,7 @@ export class Weather {
       this.kind = k;
       this.amount = 0;
     }
+    if (this.world.sealed) this.amount = 0;
     body.toLocal(this.world.camPos, this.cam);
     // Streets are swept and sheltered. Even snow, under a blue sky and against a wall, is only specks.
     if (k) density *= 1 - inTown(body, this.cam);

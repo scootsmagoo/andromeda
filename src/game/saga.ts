@@ -16,7 +16,7 @@ import type { Locals } from './locals';
 import type { Guest } from './people';
 import type { SagaSave, SaveData } from './save';
 import { play } from './scene';
-import { Vault } from './vault';
+import type { Vault } from './vault';
 
 /** Metres: how far off an Engine can be heard, or spoken to, and where the pirate notices company. */
 const EARSHOT = 60e3, LAIR = 60e3;
@@ -112,8 +112,21 @@ export class Saga {
     const cap = [...capitalStars()].sort((a, b) => distLy(a.star.pos, here.star.pos) - distLy(b.star.pos, here.star.pos))[0]!.star;
     this.meetAt(local.length ? here.star : near?.star ?? cap);
   }
+  /** Wherever they were waiting may not be there any more. They are quick on their feet: they wait somewhere else. */
+  moved() {
+    const s = this.s, star = s.star ? decodeAddress(s.star) : null;
+    if (!star || (s.ch !== 2 && s.ch !== 5 && s.ch !== 3 && s.ch !== 4 && s.ch !== 6) || !s.key || s.key === 'story' || stationPorts(generateSystem(star)).some((p) => p.key === s.key)) return;
+    const was = s.place;
+    this.meetAt(star);
+    this.on.save();
+    this.on.say(`${was} is gone, but the story goes on`, `Go to ${s.place} instead.`);
+  }
   private meetAt(star: StarRef, kind = '') {
-    const all = stationPorts(generateSystem(star)).filter((p) => p.kind !== 'city' && p.kind !== 'world'), p = all.find((q) => q.kind === kind) ?? all[0]!;
+    const at = (s: StarRef) => stationPorts(generateSystem(s)).filter((p) => p.kind !== 'city' && p.kind !== 'world');
+    // Somebody may have been through with a death star.
+    if (!at(star).length) star = [...this.deals.neighbours.map((n) => n.star), ...capitalStars().map((c) => c.star)].find((s) => at(s).length) ?? star;
+    const all = at(star), p = all.find((q) => q.kind === kind) ?? all[0];
+    if (!p) return;
     Object.assign(this.s, { star: encodeAddress(star), key: p.key, place: p.name, system: star.name });
   }
 
@@ -151,14 +164,14 @@ export class Saga {
     return ADDRESSED;
   }
   /** A crate was opened somewhere. */
-  found(c: Contact) { if (c.id === this.lead) this.recorder('It was in with the socks.'); }
-  private recorder(how: string) {
+  found(c: Contact) { if (c.id === this.lead) this.recorder(); }
+  private recorder() {
     if (this.s.ch !== 3 || this.s.got) return;
     this.s.got = true;
     this.mark = null;
     this.on.save();
     this.on.chime();
-    this.on.say('You have the recorder', how);
+    this.on.say('You have the recorder', `Take it to Wren at ${this.s.place}.`);
     this.on.changed();
   }
   /** Listening near an Engine. True if there was something to hear. */
@@ -190,9 +203,13 @@ export class Saga {
     if (!h || this.vault) return;
     this.doom.hold();
     const { radius, clearance } = this.hull();
-    this.vault = new Vault(this.world, h.body, h.engine, radius, clearance);
-    this.on.chime();
-    this.on.say('A door is opening', `Somewhere on ${h.engine.name}, for the first time. Fly close and press L.`);
+    // The long room is fetched when it is first asked for: most people never get this far.
+    import('./vault').then(({ Vault }) => {
+      if (this.vault || this.doom.here !== h) return;
+      this.vault = new Vault(this.world, h.body, h.engine, radius, clearance);
+      this.on.chime();
+      this.on.say(`A door has opened on ${h.engine.name}`, 'Fly close and press L to dock.');
+    }, () => this.on.say('The door did not open', 'Part of the game did not arrive. Check the connection and hail it again.'));
   }
 
   // ---- The long room
@@ -247,7 +264,7 @@ export class Saga {
     if ((s.ch === 4 || s.ch === 6) && dt > 0) {
       const p = this.deals.p, h = this.doom.here;
       // If the player has already blown up all three, one of them has pulled itself together.
-      if (!this.doom.sightings().length) { delete p.stopped[0]; this.on.say('Gentle Correction has put itself back together', 'It did not make a fuss about it.'); }
+      if (!this.doom.sightings().length) { delete p.stopped[0]; this.on.say('The Engine Gentle Correction is back', 'It repaired itself and can be found again.'); }
       // They are in no hurry to leave somebody they half remember.
       if (h && h.body.gap(n.pos) < 400e3) this.doom.hold();
     }
@@ -256,7 +273,7 @@ export class Saga {
       if (c) { this.mark.pos.copy(c.pos); this.seen = near; }
       else if (this.lead) {
         // Blown to bits, or flown away in. Either way it turns up.
-        if (this.seen < 30e3) this.recorder('Fished out of the wreckage, still talking.');
+        if (this.seen < 30e3) this.recorder();
         this.lead = '';
       } else if (near < LAIR) {
         const out = t.raise({ faction: PIRATE_SIDE, classes: ['courier'], at: this.mark.pos, from: 'here', against: 'player', wanted: 1200, title: PIRATE.who, name: PIRATE.ship, hold: true });
@@ -289,8 +306,8 @@ export class Saga {
     this.s.over = true;
     for (let i = 0; i < 5; i++) this.deals.regard(i, 20);
     if (this.s.ending !== 'keep') this.deals.earn(THANKS);
-    this.on.announce('The map is not finished', 'That was the story of the Quiet Engines. The galaxy goes on, and you may go anywhere in it.', 10);
-    this.on.say(this.s.ending === 'keep' ? 'You can hear every price for forty light years' : `${cr(THANKS)}, from people you put on the map`, 'All five peoples think rather better of you.');
+    this.on.announce('End of the story', 'You can keep exploring the whole galaxy.', 10);
+    this.on.say(this.s.ending === 'keep' ? 'You can now see every price within 40 light years' : `You earned ${cr(THANKS)}`, 'All five factions like you more.');
     this.on.save();
   }
 }

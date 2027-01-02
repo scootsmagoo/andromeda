@@ -22,9 +22,9 @@ export const GOODS: readonly Good[] = [
   { id: 'optics', name: 'Precision optics', base: 330, kind: 'made', home: 1, banned: [], note: 'Do not drop.' },
   { id: 'charts', name: 'Star charts', base: 270, kind: 'fine', home: 0, banned: [], note: 'Accurate to within one legend.' },
   { id: 'glass', name: 'Memory glass', base: 520, kind: 'fine', home: 3, banned: [], note: 'Sings when you carry it.' },
-  { id: 'relics', name: 'Monolith shards', base: 640, kind: 'hot', home: 3, banned: [0, 1, 4], note: 'Chipping one off is a crime nearly everywhere.' },
-  { id: 'cores', name: 'Unlicensed AI cores', base: 880, kind: 'hot', home: 2, banned: [0, 1, 3], note: 'Awake, some of them. Be polite.' },
-  { id: 'spores', name: 'Dream spores', base: 410, kind: 'hot', home: 4, banned: [0, 1, 2], note: 'One breath and you remember somebody else’s holiday.' },
+  { id: 'relics', name: 'Monolith shards', base: 640, kind: 'hot', home: 3, banned: [0, 1, 4, 5], note: 'Chipping one off is a crime nearly everywhere.' },
+  { id: 'cores', name: 'Unlicensed AI cores', base: 880, kind: 'hot', home: 2, banned: [0, 1, 3, 5], note: 'Awake, some of them. Be polite.' },
+  { id: 'spores', name: 'Dream spores', base: 410, kind: 'hot', home: 4, banned: [0, 1, 2, 5], note: 'One breath and you remember somebody else’s holiday.' },
 ];
 export const GOOD = Object.fromEntries(GOODS.map((g) => [g.id, g])) as Record<string, Good>;
 
@@ -50,8 +50,8 @@ export function stationPorts(sys: SystemDef): Port[] {
   if (sys.civ.faction) for (const p of sys.planets) if (p.type === 'city') out.push(portOf(sys.star, `p${p.id}`, p.name, sys.civ.faction.id, p.seed, 'world', 9e9));
   return out;
 }
-export const cityPort = (star: StarRef, key: string, c: { name: string; faction: number; seed: number; radius: number }): Port =>
-  portOf(star, key, c.name, c.faction, c.seed, 'city', c.radius ** 2 * 0.12);
+export const cityPort = (star: StarRef, key: string, c: { name: string; faction: number; owner?: number; seed: number; radius: number }): Port =>
+  portOf(star, key, c.name, c.owner ?? c.faction, c.seed, 'city', c.radius ** 2 * 0.12);
 
 export interface Neighbour { star: StarRef; ly: number; faction: Faction; capital: boolean; ports: Port[]; cities: number }
 /** The nearest systems with somewhere to dock. */

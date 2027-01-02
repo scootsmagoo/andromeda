@@ -1,41 +1,62 @@
 import { Rng, hash32 } from '../core/rng';
 import type { HullStyle } from './civ';
 import type { CityLook } from './citylook';
+import { civicForm } from './civic';
+import { habit } from './civic/streets';
+import { FORMS } from './enclave';
+import { gathering } from './enclave/home-life';
+import { inClear } from './transit';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
+import { folkOf } from './zoning';
+import { inDoorway } from './capital/guide/doorway';
+import type { Vol } from './cityvol';
 
 /**
  * What stands on the pavements, squares, parks and yards of a block. Pure and seeded, so that what is
  * drawn (render/citystreet.ts) and what stops a walker come from the same list.
  */
 export type FitKind =
-  | 'tree' | 'bush' | 'bench' | 'bin' | 'planter' | 'bikes' | 'kiosk' | 'shelter' | 'post' | 'hydrant' | 'column' | 'board' | 'news' | 'cabinet' | 'vent' | 'cart' | 'parklet' | 'sign' | 'charger' | 'signal' | 'bollard'
+  | 'tree' | 'bush' | 'bench' | 'bin' | 'planter' | 'bikes' | 'kiosk' | 'shelter' | 'post' | 'hydrant' | 'cabinet' | 'vent' | 'cart' | 'parklet' | 'sign' | 'charger' | 'signal' | 'bollard'
   | 'stall' | 'table' | 'string' | 'lamp' | 'hedge' | 'bed' | 'lawn' | 'pool' | 'jet' | 'statue' | 'urn' | 'tier' | 'stage' | 'pavilion' | 'swing' | 'slide' | 'dome' | 'mat' | 'board8' | 'piece' | 'rock' | 'reeds' | 'rug' | 'sail'
-  | 'inlay' | 'crates' | 'barrels' | 'skip' | 'washing' | 'tank' | 'flag';
+  | `x:${string}` | 'inlay' | 'crates' | 'barrels' | 'skip' | 'washing' | 'tank' | 'flag';
 /** Something standing at x, z in block metres, turned by `a`: its front looks along (-sin a, cos a). Half sizes are its own. */
-export interface Fit { k: FitKind; x: number; z: number; a: number; hx: number; hz: number; t: number; s: number; solid: boolean }
+export interface Fit { k: FitKind; x: number; z: number; a: number; hx: number; hz: number; t: number; s: number; solid: boolean; /** Metres over the block that it stands, if not on the ground, and numbers its own kind knows the meaning of. */ y?: number; p?: readonly number[] }
 export interface Solid { x: number; z: number; hx: number; hz: number; t: number }
 interface Zone { x: number; z: number; hx: number; hz: number }
 
 /** Kerb things along a pavement: half length, half depth, height, solid, narrowest pavement. */
 const KERB: Partial<Record<FitKind, readonly [number, number, number, boolean, number]>> = {
   tree: [0.6, 0.6, 0.1, false, 0], planter: [1.5, 0.45, 0.6, false, 0], bench: [0.95, 0.3, 0.5, false, 0], bin: [0.3, 0.28, 1, true, 0], bikes: [1.9, 0.5, 1, true, 0], post: [0.3, 0.26, 1.3, true, 0], hydrant: [0.18, 0.18, 0.8, false, 0],
-  board: [0.75, 0.16, 2.5, true, 0], news: [0.7, 0.28, 1.2, true, 0], cabinet: [0.7, 0.26, 1.5, true, 0], vent: [1.1, 0.4, 0.1, false, 0], parklet: [3.2, 0.6, 1, false, 0], charger: [0.22, 0.2, 1.6, true, 0], sign: [0.12, 0.12, 3, false, 0],
-  column: [0.75, 0.75, 4, true, 6], kiosk: [1.7, 1.05, 3, true, 6], shelter: [2.6, 0.75, 2.7, true, 6], cart: [1.2, 0.7, 2.4, true, 6],
+  cabinet: [0.7, 0.26, 1.5, true, 0], vent: [1.1, 0.4, 0.1, false, 0], parklet: [3.2, 0.6, 1, false, 0], charger: [0.22, 0.2, 1.6, true, 0], sign: [0.12, 0.12, 3, false, 0],
+  kiosk: [1.7, 1.05, 3, true, 6], shelter: [2.6, 0.75, 2.7, true, 6], cart: [1.2, 0.7, 2.4, true, 6],
 };
 type Mix = readonly (readonly [FitKind, number])[];
 /** A people's own habits first, then what the temper of the town adds. */
 const HABIT: Record<HullStyle, Mix> = {
-  brass: [['tree', 3], ['bench', 2], ['post', 1.2], ['news', 1], ['planter', 2], ['column', 2.5], ['kiosk', 2.5], ['hydrant', 1], ['bin', 1.4], ['cart', 2], ['bikes', 1]],
-  clean: [['tree', 3], ['bikes', 2], ['bench', 1.8], ['board', 1.4], ['charger', 1.5], ['planter', 2.6], ['shelter', 2.5], ['bin', 1.4], ['kiosk', 1.6], ['cabinet', 0.6]],
-  patched: [['cabinet', 2], ['news', 1.2], ['cart', 3], ['vent', 2], ['hydrant', 1.2], ['bin', 2], ['bikes', 2], ['kiosk', 3], ['tree', 0.8], ['board', 1.2], ['planter', 0.8]],
-  crystal: [['tree', 2.4], ['bench', 1.6], ['board', 1.6], ['planter', 2.4], ['column', 1.8], ['shelter', 2], ['bin', 1], ['charger', 1], ['bikes', 0.8]],
+  brass: [['tree', 3], ['bench', 2], ['post', 1.2], ['planter', 2], ['kiosk', 2.5], ['hydrant', 1], ['bin', 1.4], ['cart', 2], ['bikes', 1]],
+  clean: [['tree', 3], ['bikes', 2], ['bench', 1.8], ['charger', 1.5], ['planter', 2.6], ['shelter', 2.5], ['bin', 1.4], ['kiosk', 1.6], ['cabinet', 0.6]],
+  patched: [['cabinet', 2], ['cart', 3], ['vent', 2], ['hydrant', 1.2], ['bin', 2], ['bikes', 2], ['kiosk', 3], ['tree', 0.8], ['planter', 0.8]],
+  crystal: [['tree', 2.4], ['bench', 1.6], ['planter', 2.4], ['shelter', 2], ['bin', 1], ['charger', 1], ['bikes', 0.8]],
   organic: [['tree', 6], ['planter', 4], ['bench', 2.6], ['bikes', 1.4], ['cart', 1.6], ['bin', 1], ['shelter', 1.4], ['kiosk', 1.4], ['post', 0.6]],
+  iron: [['post', 4], ['cabinet', 1.6], ['bin', 1], ['planter', 1], ['shelter', 1], ['hydrant', 0.8], ['tree', 0.7]],
 };
 const EXTRA: Record<CityLook['temper'], Mix> = {
-  market: [['cart', 3], ['parklet', 2.4], ['news', 1]], garden: [['planter', 3], ['tree', 3], ['bench', 1.5]], works: [['cabinet', 2], ['vent', 2], ['bin', 1]],
-  neon: [['board', 4], ['vent', 1.4], ['kiosk', 1.5], ['parklet', 1.4]], old: [['parklet', 2.4], ['post', 1.2], ['bench', 1], ['planter', 1.4]], grand: [['column', 1.6], ['planter', 2], ['bench', 1.4], ['shelter', 1]],
+  market: [['cart', 3], ['parklet', 2.4]], garden: [['planter', 3], ['tree', 3], ['bench', 1.5]], works: [['cabinet', 2], ['vent', 2], ['bin', 1]],
+  neon: [['vent', 1.4], ['kiosk', 1.5], ['parklet', 1.4]], old: [['parklet', 2.4], ['post', 1.2], ['bench', 1], ['planter', 1.4]], grand: [['planter', 2], ['bench', 1.4], ['shelter', 1]],
 };
 
+/** Height of the deck or paving a quarter has laid at a spot, over the block's own ground. */
+export function floorAt(o: Block, x: number, z: number): number {
+  let h = 0;
+  if (o.zone?.enclave) for (const v of o.vols) if (v.t < 1.5 && v.t > h && v.b <= h + 0.6 && Math.abs(x - v.x) <= v.hx && Math.abs(z - v.z) <= v.hz) h = v.t;
+  return h;
+}
+/** Whether a thing that a people fixed to a house has lost the house: a door with nothing behind it, a rope with one end. */
+export function orphan(o: Block, f: Fit): boolean {
+  if (!o.intact || f.solid || f.k[1] !== ':') return false;
+  const at = (vs: readonly Vol[], x: number, z: number) => vs.some((v) => v.t > Math.min(f.t, 3) && v.t - v.b > 0.8 && v.b < Math.max(f.t, 1) && Math.abs(x - v.x) < v.hx + 0.7 && Math.abs(z - v.z) < v.hz + 0.7), c = Math.cos(f.a) * f.hx, s = Math.sin(f.a) * f.hx;
+  return (/\.over$/.test(f.k) ? [-1, 1] : [0]).some((e) => at(o.intact!, f.x + e * c, f.z + e * s) && !at(o.vols, f.x + e * c, f.z + e * s));
+}
 /** Angle whose front looks along a direction. */
 const toward = (dx: number, dz: number) => Math.atan2(-dx, dz);
 
@@ -43,12 +64,12 @@ const toward = (dx: number, dz: number) => Math.atan2(-dx, dz);
 export const onPath = (o: Block, x: number, z: number, r: number) =>
   Math.abs(Math.hypot(x, z) - Math.min(o.lu, o.lv) * 0.24) < 1.8 + r || Math.min(Math.abs(x * 0.8 + z * 0.6 + Math.sin(z * 0.07) * 6), Math.abs(x * 0.6 - z * 0.8 + Math.sin(x * 0.06) * 7)) < 1.5 + r;
 
-class Plan {
+export class Plan {
   out: Fit[] = [];
   constructor(readonly o: Block, readonly look: CityLook, readonly style: HullStyle, readonly r: Rng) {}
   /** Clear of buildings, and of anything already placed if `mind`. */
   free(x: number, z: number, hx: number, hz: number, mind = false, gap = 0.4): boolean {
-    for (const v of this.o.intact ?? this.o.vols) if (v.b < 5 && Math.abs(x - v.x) < v.hx + hx + gap && Math.abs(z - v.z) < v.hz + hz + gap) return false;
+    for (const v of this.o.intact ?? this.o.vols) if (v.b < 5 && v.t > 0.2 && Math.abs(x - v.x) < v.hx + hx + gap && Math.abs(z - v.z) < v.hz + hz + gap) return false;
     if (mind) for (const f of this.out) if (f.k !== 'lawn' && f.k !== 'string' && f.k !== 'inlay' && Math.abs(x - f.x) < f.hx + hx + gap && Math.abs(z - f.z) < f.hz + hz + gap) return false;
     return true;
   }
@@ -67,14 +88,17 @@ class Plan {
 
   pavements() {
     const { o, r, look } = this, busy = o.kind === 'port' || o.kind === 'quarter' ? 0.5 : 0.68 + 0.3 * look.lively + 0.1 * o.density;
-    const all: Mix = [...HABIT[this.style].map(([k, w]) => [k, k === 'tree' ? w * (0.4 + 1.6 * look.green) : w] as const), ...EXTRA[look.temper]];
+    const all: Mix = [...HABIT[this.style].map(([k, w]) => [k, k === 'tree' ? w * (0.4 + 1.6 * look.green) : w] as const), ...EXTRA[look.temper]], own = habit(look).kerb ?? [];
+    // What the town is for shows here and there among the rest: civic/streets.ts.
+    const share = all.reduce((n, [, w]) => n + w, 0) * 0.045; for (const q of own) (all as (readonly [FitKind, number])[]).push([q[0], q[1] * share]);
+    const size = (k: FitKind) => { const q = own.find((e) => e[0] === k); return q ? [q[2], q[3], q[4], q[5], q[6]] as const : KERB[k]!; };
     for (let side = 0; side < 4; side++) {
       const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, L = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rh = roadHalf(line), w = walkWidth(line);
       const at = (p: number, kerb: number): [number, number] => { const q = s * (W / 2 - rh - kerb); return along ? [q, p] : [p, q]; };
       const inward = along ? toward(-s, 0) : toward(0, -s), room = w - w * 0.42 - 1;
-      const mix = all.filter(([k]) => KERB[k]![4] <= w);
+      const mix = all.filter(([k]) => size(k)[4] <= w);
       // Between lamps, in threes; the middle one is a tree wherever the street has trees.
-      const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port';
+      const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port' && !o.plot; /* A plot is there to be seen, and its yard has trees of its own. */
       let was: FitKind | null = null;
       for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
         const f = LAMPS[i]! + (j + 1) * 0.03, p = (f - 0.5) * L;
@@ -83,16 +107,16 @@ class Plan {
         if (k === was && k !== 'planter' && k !== 'tree') k = r.weighted(mix);
         was = k;
         if (!(leafy && j === 1) && !r.chance(busy)) continue;
-        const [hx, hz, t, solid] = KERB[k]!, deep = Math.min(0.35 + hz, room - hz);
+        const [hx, hz, t, solid] = size(k), deep = Math.min(0.35 + hz, room - hz);
         const [x, z] = at(p + r.range(-0.5, 0.5), k === 'tree' ? Math.min(1.15, room - 0.5) : deep);
         this.put(k, x, z, hx, hz, t, solid, k === 'shelter' ? inward + Math.PI : inward);
       }
-      // Corners: a signal facing whoever drives up, bollards, and here and there a post that knows the way.
+      // Corners: a signal facing whoever drives up, bollards, and now and then a post that points to the port.
       for (const e of [-1, 1]) {
         const c = roadHalf(crossA + (e > 0 ? 1 : 0)), p = e * (L / 2 - c - 4.7), [x, z] = at(p, 0.45);
         this.put('signal', x, z, 0.1, 0.1, rh > 8 ? 6.4 : 3.6, false, along ? toward(0, -e) : toward(-e, 0));
         for (let i = 0; i < 2; i++) { const [bx, bz] = at(e * (L / 2 - c - 6.2 - i * 2), 0.3); this.put('bollard', bx, bz, 0.09, 0.09, 0.95); }
-        if (e * s > 0 && r.chance(0.7)) { const [sx, sz] = at(e * (L / 2 - c - 11.2), 0.6); this.put('sign', sx, sz, 0.12, 0.12, 3.2, false, inward); }
+        if (e * s > 0 && r.chance(0.2)) { const [sx, sz] = at(e * (L / 2 - c - 11.2), 0.6); this.put('sign', sx, sz, 0.12, 0.12, 3.2, false, inward); }
       }
     }
   }
@@ -354,21 +378,38 @@ class Plan {
       const [hx, hz, t, solid] = ({ crates: [1.1, 0.8, 1.5, true], barrels: [0.9, 0.7, 1, true], skip: [1.6, 0.9, 1.4, true], cart: [1.2, 0.7, 2.4, true], tree: [0.7, 0.7, 0.1, false], planter: [1.5, 0.5, 0.6, false], table: [1.1, 1.1, 0.8, false], bench: [1, 0.35, 0.5, false], washing: [2.6, 0.3, 2.3, false], tank: [1.2, 1.2, 2.6, true], bikes: [1.9, 0.5, 1, true], bush: [0.6, 0.6, 1.2, false] } as const)[k];
       this.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5707963, true);
     }
+    const { yard = [], tries = 0 } = habit(look);
+    for (let i = 0; i < tries && yard.length; i++) { const [k, , hx, hz, t, solid] = r.weighted(yard.map((q) => [q, q[1]] as const)); this.try(k, r.range(x0 + 4, x1 - 4), r.range(z0 + 4, z1 - 4), hx, hz, t, solid, r.int(0, 1) * 1.5707963, true); }
   }
 }
 type Room = 'market' | 'night' | 'cafe' | 'garden' | 'pool' | 'sculpture' | 'amphi' | 'grove' | 'play' | 'chess';
 
 /** Everything that stands about in a block outside its buildings. The same every time it is asked. */
 export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
+  const all = planned(o, look, style);
+  // Nobody leaves a bench on the steps of the railway, or a tree where people stand to look at something.
+  const shut = o.plot ? (f: Fit) => f.t > 0.5 && inDoorway(o, f.x, f.z, 0.4) || f.k === 'tree' && inDoorway(o, f.x, f.z, 1.2) : null;
+  return o.clear || shut ? all.filter((f) => !inClear(o.clear, f.x, f.z, 0.5) && !shut?.(f)) : all;
+}
+function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const p = new Plan(o, look, style, new Rng(hash32(o.key, 0x57ee)));
   p.pavements();
+  furnish(p);
+  // A park or a public building inside a quarter still has the other leg of its gates to stand on.
+  if (o.host && !folkOf(o)) FORMS[o.host.people].gate(p, o.host);
+  return p.out;
+}
+function furnish(p: Plan) {
+  const { o } = p, z = o.zone;
+  if (z?.civic === 'plot') { o.plot?.def.fit?.(p); return; }
+  if (z?.civic && z.civic !== 'heart') { civicForm(z.civic, o.scheme!).fit?.(p, o.scheme!); return; }
+  if (z?.enclave) { FORMS[z.enclave.people].fit?.(p, z.enclave, z.civic === 'heart'); if (z.civic === 'heart') { const g = gathering(o, p.out, z.enclave.people); if (g) p.put(`x:rite.${z.enclave.people}`, g.x, g.z, g.r - 0.8, g.r - 0.8, 0.1, false, g.a); } return; }
   if (o.kind === 'plaza') p.square();
   else if (o.kind === 'park') p.park();
   else if (o.kind === 'built' || o.kind === 'landmark') {
     if (o.lawn || o.kind === 'landmark') p.grove(o.kind === 'landmark' ? 26 : 34);
     p.yards();
   }
-  return p.out;
 }
 
 /** What of that a walker cannot pass through, as upright boxes in block metres, tops above the block's own ground. */

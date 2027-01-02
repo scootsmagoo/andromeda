@@ -3,7 +3,7 @@ import { TAU, clamp, damp, lerp, smoothstep } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { Life } from './life';
 import { Parts } from './life-body';
-import { Patch, Species, awake, vp, vq, vx, vy, vz, type Coat, type Hours, type Plan, type Swarm } from './life-core';
+import { Patch, Species, awake, vp, vq, vx, vy, vz, type BodyCall, type Coat, type Hours, type Plan, type Swarm } from './life-core';
 import { bone, egg, sdfMesh, smin, tangents, type Cell, type P3 } from './life-mesh';
 import { SKIN_BEGIN } from './life-skin';
 
@@ -22,19 +22,24 @@ export function wingShape(kind: WingShape['kind'], legs: number, rng: Rng): Wing
   };
 }
 
-function* flyerMesh(s: WingShape, q: number): Generator<void, THREE.BufferGeometry> {
-  const f = s.fat, glass = s.kind === 'glass', n = s.neck, hy = glass ? 0.01 : 0.05 + n * 0.35, hz = 0.24 + n * 0.72, hr = glass ? 0.08 : 0.062;
+/** Its body without the wings, as a distance. */
+export function flyerFlesh(s: WingShape) {
+  const f = s.fat, glass = s.kind === 'glass', n = s.neck, hy = glass ? 0.01 : 0.05 + n * 0.35, hz = 0.24 + n * 0.72, hr = glass ? 0.08 : 0.062, tl = glass ? 0.55 : 0.16;
+  return (x: number, y: number, z: number) => {
+    let d = egg(x, y, z - 0.02, 0.1 * f, 0.105 * f, 0.25);
+    if (glass) {
+      // Abdomen in rings.
+      d = smin(egg(x, y, z - 0.1, 0.085, 0.085, 0.13), bone(x, y, z, [0, 0, -0.02], [0, -0.03, -0.02 - tl], 0.05 + 0.006 * Math.cos(z * 80), 0.022), 0.02);
+    } else d = smin(d, bone(x, y, z, [0, 0, -0.14], [0, 0.015, -0.14 - tl], 0.07 * f, 0.022), 0.08);
+    d = smin(d, bone(x, y, z, [0, 0.02, 0.17], [0, hy, hz], glass ? 0.05 : 0.075 * f, glass ? 0.04 : 0.036 + 0.012 / (0.3 + n)), 0.07);
+    return smin(d, egg(x, y - hy, z - hz - 0.02, hr * 0.85, hr * 0.9, hr * 1.2), 0.035);
+  };
+}
+export function* flyerMesh(s: WingShape, q: number): Generator<void, THREE.BufferGeometry> {
+  const glass = s.kind === 'glass', n = s.neck, hy = glass ? 0.01 : 0.05 + n * 0.35, hz = 0.24 + n * 0.72, hr = glass ? 0.08 : 0.062;
   const tl = glass ? 0.55 : 0.16;
   const flesh = yield* sdfMesh({
-    sdf: (x, y, z) => {
-      let d = egg(x, y, z - 0.02, 0.1 * f, 0.105 * f, 0.25);
-      if (glass) {
-        // Abdomen in rings.
-        d = smin(egg(x, y, z - 0.1, 0.085, 0.085, 0.13), bone(x, y, z, [0, 0, -0.02], [0, -0.03, -0.02 - tl], 0.05 + 0.006 * Math.cos(z * 80), 0.022), 0.02);
-      } else d = smin(d, bone(x, y, z, [0, 0, -0.14], [0, 0.015, -0.14 - tl], 0.07 * f, 0.022), 0.08);
-      d = smin(d, bone(x, y, z, [0, 0.02, 0.17], [0, hy, hz], glass ? 0.05 : 0.075 * f, glass ? 0.04 : 0.036 + 0.012 / (0.3 + n)), 0.07);
-      return smin(d, egg(x, y - hy, z - hz - 0.02, hr * 0.85, hr * 0.9, hr * 1.2), 0.035);
-    },
+    sdf: flyerFlesh(s),
     min: [-0.16, -0.16, -0.24 - tl], max: [0.16, hy + 0.14, hz + 0.16], cell: [0.021 * q, 0.021 * q, 0.028 * q],
   });
   const P = new Parts(), body = [0, 0, Part.Body, 0], m = (k: number) => () => [0, 0, 0, k];
@@ -114,7 +119,7 @@ function* flyerMesh(s: WingShape, q: number): Generator<void, THREE.BufferGeomet
 }
 
 // aPose: wingbeat phase, how hard it is flapping, wings folded, own number.
-const VERT = /* glsl */ `
+export const FLYER_RIG = /* glsl */ `
   attribute vec4 aWing, aPose; attribute float aMat; uniform vec4 uWing; uniform float uTime; varying vec3 vOP, vON; varying vec4 vX;
   void rig(inout vec3 p, inout vec3 n) {
     vOP = p; vON = n; vX = vec4(aWing.xy, aMat, aWing.w);
@@ -139,7 +144,7 @@ const VERT = /* glsl */ `
     } else if (aWing.z > 2.5) { p.x *= mix(1.0, 0.35, fold); p.y += 0.03 * sin(uTime * 2.0 + me) * (1.0 - fold); }
     p.y -= amp * 0.035 * sin(th - 0.4) * (1.0 - fold);
   }`;
-const COLOR = /* glsl */ `
+export const FLYER_COLOR = /* glsl */ `
   {
     ${SKIN_BEGIN}
     float mat = vX.z, wing = step(0.001, abs(vX.x));
@@ -165,13 +170,15 @@ const COLOR = /* glsl */ `
     skGlow = uMark.z * wing * smoothstep(0.62, 0.72, sk1.a);
     diffuseColor.rgb = c;
   }`;
-const SUN = /* glsl */ `
+export const FLYER_SUN = /* glsl */ `
   // Thin wings let the sun through.
   totalEmissiveRadiance += skSun * diffuseColor.rgb * sunAt(-vViewPosition) * max(0.0, -dot(normal, uSunV)) * 0.28;`;
 
-interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number }
-interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number }
+/** `rein` is somewhere to come down, in the flock's own map, and which way to stand once there. */
+export interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number; /** When it was hit, or 0. */ dead: number; /** Somewhere to be, fast: in the flock's own map, height over the datum, metres a second. */ stoop?: { x: number; y: number; z: number; v: number } | null; rein?: { x: number; z: number; head: number | null; /** Metres a second on foot. */ walk: number } | null }
+export interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number; /** Somebody has lain there long enough. */ gone: boolean; /** The nearest of them, how far they are spread, metres, and seconds it has yet to catch up on. */ near: number; wide: number; owed: number }
 
+const tB = new THREE.Vector3();
 export class Flyers extends Species {
   readonly size: number;
   readonly range: number;
@@ -188,11 +195,11 @@ export class Flyers extends Species {
     this.size = this.range / 2.7;
     this.speed = spec.darts ? 3.5 : 5.5 + 5.5 * Math.sqrt(s);
     this.rate = sh.kind === 'glass' ? 15 : clamp(2.6 / Math.pow(s, 0.55), 0.7, 9);
-    const mat = life.skin('flyer', VERT, COLOR, spec.coat, 2.4, new THREE.Vector4(spec.pattern, spec.pattern > 0.5 ? 0 : 1, spec.glow, sh.kind === 'glass' ? 1 : 0), { uWing: { value: new THREE.Vector4(sh.span, sh.kind === 'glass' ? 1 : 0, sh.kind === 'feather' ? 1 : 1.6, 0) } }, { pars: 'float skSun;', emissive: SUN, side: THREE.DoubleSide });
-    const rank = () => this.closest / 900;
+    const mat = life.skin('flyer', FLYER_RIG, FLYER_COLOR, spec.coat, 2.4, new THREE.Vector4(spec.pattern, spec.pattern > 0.5 ? 0 : 1, spec.glow, sh.kind === 'glass' ? 1 : 0), { uWing: { value: new THREE.Vector4(sh.span, sh.kind === 'glass' ? 1 : 0, sh.kind === 'feather' ? 1 : 1.6, 0) } }, { pars: 'float skSun;', emissive: FLYER_SUN, side: THREE.DoubleSide });
+    const rank = () => this.within(this.range * 1.1, this.closest / 900);
     life.growWith(flyerMesh(sh, 2.2), (g) => {
       this.far = life.swarm(g, mat, 220, null, false);
-      life.growWith(flyerMesh(sh, 1), (n) => (this.near = life.swarm(n, mat, 36, null, false)), () => 900 + this.closest / 60);
+      life.growWith(flyerMesh(sh, 1), (n) => (this.near = life.swarm(n, mat, 36, null, false)), () => this.within(35 + s * 55, 900 + this.closest / 60));
     }, rank);
   }
   protected spawn(c: Cell, rng: Rng) {
@@ -200,12 +207,46 @@ export class Flyers extends Species {
     if (!rng.chance(spec.often)) return;
     const [e, n] = tangents(c.dir), h = Math.max(0, life.height(c.dir));
     if (life.urban(c.dir) > 0.4) return;
-    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { rng, list: [] as Bird[], h, alt: rng.range(...spec.alt), ang: rng.chance(0.5) ? 1 : -1, r0: spec.darts ? 9 : this.speed * rng.range(5, 10), ph: rng.range(0, TAU), air: true, until: rng.range(5, 50), cx: 0, cz: 0, cy: 0, d: 1e9 });
+    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { rng, list: [] as Bird[], h, alt: rng.range(...spec.alt), ang: rng.chance(0.5) ? 1 : -1, r0: spec.darts ? 9 : this.speed * rng.range(5, 10), ph: rng.range(0, TAU), air: true, until: rng.range(5, 50), cx: 0, cz: 0, cy: 0, d: 1e9, gone: false, near: 0, wide: 0, owed: 0 });
     const count = rng.int(...spec.group), sp = spec.size * 2.6 * Math.cbrt(count);
-    for (let i = 0; i < count; i++) k.list.push({ x: rng.gauss() * sp, y: h + k.alt + rng.gauss() * sp * 0.4, z: rng.gauss() * sp, u: 0, v: 0, w: this.speed, a: rng.gauss() * sp, b: rng.gauss() * sp * 0.4, c: rng.gauss() * sp, ph: rng.next(), beat: rng.next(), amp: 0.5, fold: 0, down: false, gx: 0, gz: 0, gy: NaN, head: 0, bank: 0, tilt: 0, d: 1e9, wait: 0 });
+    for (let i = 0; i < count; i++) k.list.push({ x: rng.gauss() * sp, y: h + k.alt + rng.gauss() * sp * 0.4, z: rng.gauss() * sp, u: 0, v: 0, w: this.speed, a: rng.gauss() * sp, b: rng.gauss() * sp * 0.4, c: rng.gauss() * sp, ph: rng.next(), beat: rng.next(), amp: 0.5, fold: 0, down: false, gx: 0, gz: 0, gy: NaN, head: 0, bank: 0, tilt: 0, d: 1e9, wait: 0, dead: 0 });
     if (spec.lands && rng.chance(0.45)) this.settle(k, true);
     this.flocks.push(k);
   }
+  bodies(cb: BodyCall) {
+    for (const k of this.flocks) if (k.d < 420) for (const b of k.list) if (!b.dead) cb(k.at(b.x, b.z, b.y, vq), null, 0, this.spec.size * 0.3, (damage, dir) => {
+      const down = damage > this.spec.size * 9 * k.rng.next();
+      if (down) { b.dead = this.life.time.value || 1e-3; b.down = false; b.gy = NaN; b.u += dir.dot(k.e) * 4; b.v += 1.5 + dir.dot(k.dir) * 3; b.w += dir.dot(k.n) * 4; }
+      this.scatter(k);
+      return { name: this.name, size: this.spec.size * 0.3, down };
+    }, b);
+  }
+  private scatter(k: Flock) {
+    if (!k.air) { k.air = true; k.until = k.rng.range(25, 60); for (const b of k.list) b.wait = b.ph * 0.4; }
+  }
+  // ---- for anybody who would rather be friends
+
+  wild(at: THREE.Vector3, r: number, cb: (k: Flock, b: Bird, p: THREE.Vector3) => void) { for (const k of this.flocks) for (const b of k.list) if (!b.dead && k.at(b.x, b.z, b.y, tB).distanceTo(at) < r) cb(k, b, tB); }
+  get mesh(): THREE.BufferGeometry | null { return this.near?.mesh.geometry ?? null; }
+  sizeOf(b: Bird) { return this.spec.size * (0.86 + 0.28 * b.ph); }
+  place(k: Flock, b: Bird, out: THREE.Vector3) { return k.at(b.x, b.z, b.y, out); }
+  has(k: Flock, b: Bird) { return this.flocks.includes(k) && k.list.includes(b) && !b.dead; }
+  take(k: Flock, b: Bird) { k.list = k.list.filter((q) => q !== b); }
+  give(k: Flock, b: Bird, p: THREE.Vector3) { if (!this.flocks.includes(k) || k.list.includes(b)) return; b.rein = null; b.x = k.x(p); b.z = k.z(p); b.y = p.length() - this.life.R; b.down = false; b.gy = NaN; b.v = 3; b.fold = 0; k.list.push(b); }
+  /** Walks one that is on the ground towards where it has been asked. */
+  private heed(k: Flock, b: Bird, dt: number) {
+    const r = b.rein!, dx = r.x - b.x, dz = r.z - b.z, d = Math.hypot(dx, dz);
+    if (!b.down) { if (Math.hypot(r.x - b.gx, r.z - b.gz) > 0.5) { b.gx = r.x; b.gz = r.z; b.gy = NaN; } b.wait = -1; return; }
+    const to = d > 0.4 && r.walk > 0 ? Math.atan2(dx, dz) : r.head;
+    if (to !== null) b.head += Math.atan2(Math.sin(to - b.head), Math.cos(to - b.head)) * damp(3, dt);
+    if (d < 0.4 || r.walk <= 0) return;
+    const v = Math.min(r.walk, d) * dt;
+    b.x += (dx / d) * v; b.z += (dz / d) * v; b.gx = b.x; b.gz = b.z;
+    if (this.life.budget > 0 && this.life.frame % 3 === 0) b.gy = this.life.height(k.dirAt(b.x, b.z, vq));
+    b.y += Math.abs(Math.sin(this.life.time.value * 6)) * 0.02 * this.spec.size;
+  }
+  /** A loud noise. */
+  startle(at: THREE.Vector3, r: number, _by?: string) { for (const k of this.flocks) if (Math.hypot(k.x(at) - k.cx, k.z(at) - k.cz) < r) this.scatter(k); }
   protected drop(key: string) {
     this.flocks = this.flocks.filter((p) => p.key !== key);
   }
@@ -224,14 +265,20 @@ export class Flyers extends Species {
       if (now) { b.x = b.gx; b.z = b.gz; b.y = h + 0.2; b.u = b.v = b.w = 0; b.fold = 1; b.down = true; b.head = rng.range(0, TAU); }
     });
   }
-  update(dt: number, time: number, f: THREE.Vector3) {
-    dt = Math.min(dt, 0.1);
+  private owed = 0; private hung = -1;
+  update(dt0: number, time: number, f: THREE.Vector3) {
+    // Specks take their turns every second or third frame, by as many frames' worth.
+    this.owed += Math.min(dt0, 0.1); const every = this.closest < 200 || this.life.frame < 90 ? 1 : this.closest < 450 ? 2 : 3; if (every > 1 && this.hung === this.life.anchors && (this.life.frame + this.salt) % every) return;
+    dt0 = Math.min(this.owed, 0.1); this.owed = 0; this.hung = this.life.anchors;
     const { spec, life, speed } = this, on = awake(spec.hours, life.mu), me = life.player;
     let i = 0, j = 0, closest = 1e9;
     for (const k of this.flocks) {
       const px = k.x(me.p), pz = k.z(me.p), py = me.r - life.R;
       k.d = Math.hypot(px - k.cx, pz - k.cz, py - k.cy);
       if (k.d > this.range * 1.25) { k.cx = 0; k.cz = 0; k.cy = k.h + k.alt; continue; }
+      if (!k.list.length) continue;
+      // Behind one's back they fly on, by longer wingbeats, and are not drawn. The margin is wide, as the camera may turn.
+      const dt = Math.min(k.owed + dt0, 0.1); if (k.near > 60 && vq.set(0, 0, 0).addScaledVector(k.e, k.cx - px).addScaledVector(k.n, k.cz - pz).addScaledVector(k.dir, k.cy - py).dot(life.gaze) + k.wide + 8 < (k.d - k.wide - 8) * 0.3) { closest = Math.min(closest, k.near); if ((life.frame + k.list.length) % 4) { k.owed += dt0; continue; } } k.owed = 0; let nigh = 1e9, span = 0;
       k.until -= dt;
       const scare = !k.air && Math.hypot(px - k.cx, pz - k.cz) < spec.shy * (1 + me.speed * 0.12) && Math.abs(py - k.cy) < 60;
       if (scare || (k.until < 0 && on > 0.4)) {
@@ -244,10 +291,25 @@ export class Flyers extends Species {
       const cvx = -speed * k.ang * Math.sin(u), cvz = speed * k.ang * Math.cos(u), wide = 1 + 0.45 * Math.sin(u * 1.1 + 2), rc = Math.cos(u * 0.5), rs = Math.sin(u * 0.5);
       let sx = 0, sy = 0, sz = 0;
       const mist = spec.plan === 'soarer' && !spec.lands ? on : 1;
+      if (k.gone) { k.gone = false; k.list = k.list.filter((b) => !b.dead || time - b.dead < 45); if (!k.list.length) continue; }
       for (const b of k.list) {
         b.wait -= dt;
         let ax = b.u, ay = b.v, az = b.w, work = 0;
-        if (k.air ? b.down && b.wait > 0 : b.down) {
+        const air = k.air && !b.rein;
+        if (b.rein && !b.dead) this.heed(k, b, dt);
+        if (b.dead) {
+          // Down it comes, turning over, one wing still trying.
+          if (Number.isNaN(b.gy) && life.budget > 0) b.gy = Math.max(life.sea ? -0.05 : -1e9, life.height(k.dirAt(b.x, b.z, vq)));
+          const gy = (Number.isNaN(b.gy) ? -1e9 : b.gy) + 0.12 * spec.size, drag = Math.exp(-dt * 0.5);
+          if (time - b.dead > 45) k.gone = true;
+          if (b.y > gy) {
+            b.v -= Math.max(3, life.body.def.gravity) * dt; b.u *= drag; b.v *= Math.exp(-dt * 0.35); b.w *= drag;
+            b.x += b.u * dt; b.y += b.v * dt; b.z += b.w * dt; b.bank += dt * (5 + 4 * b.ph) * (b.ph > 0.5 ? 1 : -1); b.head += dt * 3 * (b.ph - 0.5);
+            b.amp += (0.35 - b.amp) * damp(2, dt); b.fold = 0.35;
+            if (time % 0.4 < dt) b.gy = NaN;
+            if (b.y <= gy) { b.y = gy; b.u = b.v = b.w = 0; b.bank = Math.PI * (b.ph > 0.5 ? 0.92 : 1.06); life.dust(k.at(b.x, b.z, b.y, vq), spec.size * 0.4, 0); }
+          } else { b.y = gy; b.amp *= 1 - damp(3, dt); }
+        } else if (air ? b.down && b.wait > 0 : b.down) {
           // On the ground: folded up, pecking, the odd hop.
           if (Number.isNaN(b.gy) && life.budget > 0) b.gy = Math.max(life.sea ? -0.02 * spec.size : -1e9, life.height(k.dirAt(b.gx, b.gz, vq)));
           const gy = (Number.isNaN(b.gy) ? b.y : b.gy) + 0.27 * spec.size;
@@ -255,11 +317,11 @@ export class Flyers extends Species {
           b.fold += (1 - b.fold) * damp(6, dt); b.amp *= 1 - damp(8, dt);
           b.u = b.v = b.w = 0;
           const hop = Math.sin(time * (0.4 + b.ph * 0.3) + b.ph * 60);
-          if (hop > 0.93) b.head += dt * (b.ph - 0.5) * 5;
+          if (hop > 0.93 && !b.rein) b.head += dt * (b.ph - 0.5) * 5;
         } else {
           if (b.down) { b.down = false; b.v = speed * 0.55; const a = Math.atan2(b.x - px, b.z - pz); b.u = Math.sin(a) * speed * 0.35; b.w = Math.cos(a) * speed * 0.35; }
           let wx: number, wy: number, wz: number, rate = 1.7;
-          if (!k.air && b.wait < 0) {
+          if (!air && b.wait < 0) {
             const dx = b.gx - b.x, dz = b.gz - b.z, flat = Math.hypot(dx, dz), gy = Number.isNaN(b.gy) ? k.h : b.gy;
             if (Number.isNaN(b.gy) && flat < 40 && life.budget > 0) b.gy = Math.max(life.sea ? 0 : -1e9, life.height(k.dirAt(b.gx, b.gz, vq)));
             const dy = gy + 0.27 * spec.size + Math.min(flat * 0.22, 25) - b.y, v = Math.min(speed, 0.7 + flat * 0.55);
@@ -282,6 +344,7 @@ export class Flyers extends Species {
               wx *= q; wz *= q;
             }
           }
+          if (b.stoop) { const q = b.stoop, dx = q.x - b.x, dy = q.y - b.y, dz = q.z - b.z, l = Math.hypot(dx, dy, dz) || 1; wx = (dx / l) * q.v; wy = (dy / l) * q.v; wz = (dz / l) * q.v; rate = 3.2; }
           const r = damp(rate, dt);
           b.u += (wx - b.u) * r; b.v += (wy - b.v) * r; b.w += (wz - b.w) * r;
           b.x += b.u * dt; b.y += b.v * dt; b.z += b.w * dt;
@@ -295,7 +358,7 @@ export class Flyers extends Species {
         sx += b.x; sy += b.y; sz += b.z;
         k.at(b.x, b.z, b.y, vp);
         b.d = vp.distanceTo(f);
-        closest = Math.min(closest, b.d);
+        nigh = Math.min(nigh, b.d); span = Math.max(span, Math.abs(b.x - k.cx) + Math.abs(b.y - k.cy) + Math.abs(b.z - k.cz));
         const s = spec.size * (0.86 + 0.28 * b.ph) * smoothstep(this.range, this.range * 0.86, b.d) * mist;
         if (s < 0.004) continue;
         const near = this.near && b.d < 10 + spec.size * 34 && i < this.near.max ? this.near : this.far;
@@ -304,7 +367,7 @@ export class Flyers extends Species {
         if (at >= near.max) continue;
         vy.copy(vp).normalize();
         const hv = Math.hypot(b.u, b.w);
-        if (!b.down && hv > 0.4) {
+        if (b.dead) { /* Nobody is steering. */ } else if (!b.down && hv > 0.4) {
           const to = Math.atan2(b.u, b.w), d = Math.atan2(Math.sin(to - b.head), Math.cos(to - b.head));
           b.head += d * damp(spec.darts ? 4 : 7, dt);
           b.bank += (clamp(d * 5, -0.95, 0.95) - b.bank) * damp(3, dt);
@@ -322,7 +385,7 @@ export class Flyers extends Species {
         life.put(near, at, s, b.beat % 1024, b.amp, b.fold, b.ph);
       }
       const n = k.list.length;
-      k.cx = sx / n; k.cy = sy / n; k.cz = sz / n;
+      k.cx = sx / n; k.cy = sy / n; k.cz = sz / n; k.near = nigh; k.wide = span; closest = Math.min(closest, nigh);
     }
     this.closest = closest;
     if (this.near) life.flush(this.near, i);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU, damp, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
 import type { Life } from './life';
-import { Species, awake, vp, vq, vx, vy, vz, type Coat, type Swarm } from './life-core';
+import { Species, awake, vp, vq, vx, vy, vz, type BodyCall, type Coat, type Swarm } from './life-core';
 import { bone, egg, smin, tangents, type Cell, type P3, type SdfJob } from './life-mesh';
 import { SKIN_BEGIN, rot2 } from './life-skin';
 
@@ -80,7 +80,7 @@ const PEEPER_COLOR = /* glsl */ `
 export class Peepers extends Species {
   readonly size = 400;
   readonly range = 520;
-  private list: { key: string; o: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; h: number; s: number; ph: number; head: number; hide: number; calm: number; hop: number; p: THREE.Vector3 }[] = [];
+  private list: { key: string; o: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; h: number; s: number; ph: number; head: number; hide: number; calm: number; hop: number; p: THREE.Vector3; /** Knocked out of its hole: which way, how it turns, and for how long. */ fly?: { v: THREE.Vector3; roll: number; t: number } }[] = [];
   private swarm: Swarm | null = null;
   /** How far down is out of sight, all but the top of an eye. */
   private sink: number;
@@ -90,7 +90,7 @@ export class Peepers extends Species {
     const s: PeeperShape = { eyes: rng.chance(0.35) ? 1 : 2, stalk: rng.range(0.12, 0.34), belly: rng.range(0.85, 1.15) };
     this.sink = 0.73 + s.stalk;
     const mat = life.skin('peeper', PEEPER_VERT, PEEPER_COLOR, coat, 1.9, new THREE.Vector4(), {});
-    life.grow(peeperJob(s, 0.03), (g) => (this.swarm = life.swarm(g, mat, 70, life.depthMat('peeper', PEEPER_VERT, {}), false)), () => this.closest / this.range + 0.05);
+    life.grow(peeperJob(s, 0.03), (g) => (this.swarm = life.swarm(g, mat, 70, life.depthMat('peeper', PEEPER_VERT, {}), false)), () => this.within(this.range * 1.1, this.closest / this.range + 0.05));
   }
   protected spawn(c: Cell, rng: Rng) {
     if (!rng.chance(0.6)) return;
@@ -113,6 +113,7 @@ export class Peepers extends Species {
     const asleep = awake('day', this.life.mu) < 0.4;
     let i = 0;
     this.closest = 1e9;
+    if (this.list.some((c) => c.fly && c.fly.t > 40)) this.list = this.list.filter((c) => !(c.fly && c.fly.t > 40));
     for (const c of this.list) {
       const d = c.p.distanceTo(f);
       this.closest = Math.min(this.closest, d);
@@ -120,6 +121,18 @@ export class Peepers extends Species {
       const k = smoothstep(this.range, this.range * 0.75, d);
       if (k <= 0 || i >= 70) continue;
       // Everyone turns to look. Get close and they are suddenly not here.
+      if (c.fly) {
+        const q = c.fly, g = Math.max(2, this.life.body.def.gravity); q.t += dt; vy.copy(c.p).normalize();
+        if (q.v.lengthSq() > 0.01) {
+          q.v.addScaledVector(vy, -g * dt); c.p.addScaledVector(q.v, dt); q.roll += q.v.length() * dt * 1.6;
+          const gone = c.p.length() - this.life.R - this.life.height(vq.copy(c.p).normalize());
+          if (gone < 0.12) { c.p.addScaledVector(vy, 0.12 - gone); const down = q.v.dot(vy); q.v.addScaledVector(vy, -down * 1.3).multiplyScalar(down < -1 ? 0.6 : 1 - damp(5, dt)); if (q.v.length() < 0.6) { q.v.set(0, 0, 0); q.roll = (Math.floor(q.roll / Math.PI) + 0.5) * Math.PI; } }
+        }
+        vz.copy(c.e).multiplyScalar(Math.sin(c.head)).addScaledVector(c.n, Math.cos(c.head)); vx.copy(vy).cross(vz).normalize(); vz.copy(vx).cross(vy);
+        vy.applyAxisAngle(vx, q.roll); vz.applyAxisAngle(vx, q.roll);
+        vp.copy(c.p).addScaledVector(vy, -0.45 * c.s).addScaledVector(vq.copy(c.p).normalize(), 0.2 - Math.max(0, q.t - 34) * 0.12);
+        this.life.put(this.swarm, i++, c.s * k, c.ph, 0.2, 0, 0); continue;
+      }
       vq.copy(f).sub(c.p);
       const th = Math.atan2(vq.dot(c.e), vq.dot(c.n)) + (d > 45 ? Math.sin(time * 0.13 + c.ph * 50) * 1.8 : 0);
       const da = (((th - c.head + Math.PI) % TAU) + TAU) % TAU - Math.PI;
@@ -137,8 +150,16 @@ export class Peepers extends Species {
     }
     if (this.swarm) this.life.flush(this.swarm, i);
   }
+  bodies(cb: BodyCall) {
+    for (const c of this.list) if (c.hide < 0.4 && c.p.distanceTo(this.life.player.p) < 120) cb(vq.copy(c.p).addScaledVector(c.o, 0.4 * c.s), null, 0, 0.27 * c.s, (damage, dir) => {
+      const down = damage > 5; c.calm = 6;
+      for (const q of this.list) if (q !== c && q.p.distanceTo(c.p) < 25) q.calm = 4 + q.ph * 6;
+      if (down) { const v = dir.clone().multiplyScalar(Math.min(14, 2 + damage * 0.16)).addScaledVector(c.o, 2 + Math.min(5, damage * 0.06)); if (c.fly) { c.fly.v.add(v); c.fly.t = Math.min(c.fly.t, 5); } else { c.p.addScaledVector(c.o, 0.4 * c.s); c.fly = { v, roll: 0, t: 0 }; } }
+      return { name: this.name, size: 0.4 * c.s, down };
+    }, c);
+  }
   each(cb: (p: THREE.Vector3) => void) {
-    for (const c of this.list) cb(c.p);
+    for (const c of this.list) if (!c.fly) cb(c.p);
   }
 }
 

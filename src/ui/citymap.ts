@@ -2,8 +2,11 @@ import { el, fmtDist } from './dom';
 import { glyph, type BlipKind } from './glyphs';
 import { Lens } from './mapink';
 import { drawMe, drawRoute, stamp, type Chart } from './minimap';
+import { WARDS, isPrime, wardAt } from '../universe/capital';
 import { AVENUE, DISTRICT, type CityLayout } from '../universe/citylayout';
 import { districtName, faceOf, placeName, streetName, wardName, type Streets } from '../universe/citymap';
+
+import { advice, drawLines, drawStops, stopAt, stopSub } from './transitmap';
 
 type V3 = { x: number; y: number; z: number };
 export interface MapPlace { kind: BlipKind; name: string; sub: string; at: V3 }
@@ -14,7 +17,7 @@ export interface MapHooks {
   way(): V3 | null;
   blip(): void;
 }
-const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Where to'], ['favour', 'Favours'], ['wish', 'Wants a word'], ['story', 'The story'], ['job', 'Contracts'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['landmark', 'Landmark'], ['target', 'Next town']];
+const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Offers a job'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['evening', 'An evening out'], ['landmark', 'Landmark'], ['target', 'Next town']];
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 /** Most and least pixels to a metre. */
 const MOST = 2.4;
@@ -29,8 +32,10 @@ export class CityMap {
   private list = el('ul', 'cm-list');
   private tipB = el('b');
   private tipS = el('span');
+  /** What the marks mean. Only those that are on this map: a key to what is not there is no help. */
+  private key = new Map<BlipKind | 'me', HTMLElement>();
   private tip = el('div', 'cm-tip', this.tipB, this.tipS);
-  private foot = el('span', '', 'Click where you want to go. Click it again to forget it');
+  private foot = el('span', '', 'Click where you want to go. Click again to clear it');
   private root = el('div', 'cmap');
   private lens = new Lens();
   /** What is at the top of the screen, planet axes. It stays put while the map is moved about. */
@@ -49,8 +54,8 @@ export class CityMap {
   constructor(parent: HTMLElement, private on: MapHooks) {
     const shut = el('button', 'cm-close', 'Close');
     shut.onclick = () => on.close();
-    const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); return el('li', '', i, t); }));
-    this.root.append(this.can, el('div', 'cm-side', this.name, this.sub, el('h3', '', 'Places'), this.list, el('h3', '', 'What is what'), key), shut, el('div', 'cm-foot', this.foot), this.tip);
+    const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); const e = el('li', '', i, t); this.key.set(k, e); return e; }));
+    this.root.append(this.can, el('div', 'cm-side', this.name, this.sub, el('h3', '', 'Places'), this.list, el('h3', '', 'Key'), key), shut, el('div', 'cm-foot', this.foot), this.tip);
     this.root.hidden = this.tip.hidden = true;
     parent.append(this.root);
     addEventListener('keydown', (e) => {
@@ -98,7 +103,7 @@ export class CityMap {
     lens.s = this.want = Math.max(this.least, Math.min(0.55, this.limit ? h / 1500 : h / 1700));
     this.move(up);
     this.fill();
-    this.foot.textContent = 'Click where you want to go. Click it again to forget it';
+    this.foot.textContent = 'Click where you want to go. Click again to clear it';
   }
   close() { this.isOpen = false; this.root.hidden = this.tip.hidden = true; this.keys.clear(); this.drag = null; }
   private fit() {
@@ -112,9 +117,13 @@ export class CityMap {
     this.list.replaceChildren(...(this.places.length ? this.places : []).map((p) => {
       const i = el('i'), b = el('button', way && far(way, p.at) < 3 ? 'on' : '', i, el('div', '', el('b', '', p.name), el('span', '', p.sub)));
       i.append(this.icon(p.kind));
-      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Forgotten. Click somewhere else' : `${p.name}, ${fmtDist(far(p.at, this.q.me))}. The dots know the way`; this.fill(); this.on.blip(); this.stale = true; };
+      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.anchor.x = this.mid; this.anchor.y = innerHeight / 2; this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : this.told(p.name, p.at); this.fill(); this.on.blip(); this.stale = true; };
       return el('li', '', b);
     }));
+    const on = new Set<string>(['me', ...this.places.map((p) => p.kind)]);
+    for (let i = 0; i < this.q.count; i++) on.add(this.q.blips[i]!.kind);
+    if (way) on.add('way');
+    for (const [k, e] of this.key) e.style.display = on.has(k) ? '' : 'none';
   }
 
   // ---- Looking about
@@ -146,11 +155,17 @@ export class CityMap {
 
   private hit(x: number, y: number): { at: V3; name: string; sub: string; way: boolean } | null {
     const { lens, q } = this, way = this.on.way(), near = (p: V3, r: number, up = 0) => { lens.to(p.x, p.y, p.z); return Math.hypot(lens.px - lens.x + this.mid - x, lens.py - lens.y + innerHeight / 2 - up - y) < r; };
-    if (way && near(way, 13, 7)) return { at: way, name: 'Where you are going', sub: 'Click to forget it', way: true };
+    if (way && near(way, 13, 7)) return { at: way, name: 'Where you are going', sub: 'Click to clear it', way: true };
     for (const p of this.places) if (near(p.at, 12)) return { at: p.at, name: p.name, sub: p.sub, way: false };
     for (let i = q.count - 1; i >= 0; i--) { const b = q.blips[i]!; if (b.label && near(b, 12)) return { at: { x: b.x, y: b.y, z: b.z }, name: b.label, sub: b.sub, way: false }; }
-    for (const f of q.atlas!.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); if (near(p, 13)) return { at: p, name: f.kind === 'port' ? 'Landing pads' : placeName(q.atlas!.L, 'landmark', f.key)!, sub: f.kind === 'port' ? 'Four of them, and a tower' : 'You cannot miss it', way: false }; }
+    for (const n of q.nets) for (const s of n.stations) { const p = stopAt(q.atlas!.L, n, s, Math.hypot(q.me.x, q.me.y, q.me.z)); if (near(p, 9)) return { at: p, name: s.name, sub: stopSub(n, s), way: false }; }
+    for (const f of q.atlas!.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); if (near(p, 13)) return { at: p, name: f.kind === 'port' ? 'Landing pads' : placeName(q.atlas!.L, 'landmark', f.key)!, sub: f.kind === 'port' ? 'Ships land here' : 'Landmark', way: false }; }
     return null;
+  }
+  /** What it says once somewhere has been chosen, with the train to take if there is a good one. */
+  private told(name: string, at: V3) {
+    const f = this.face(at.x, at.y, at.z), x = g.x, y = g.y, F = this.face(this.q.me.x, this.q.me.y, this.q.me.z), by = f === F ? advice(this.q.nets, f, g.x, g.y, x, y) : '';
+    return `${name}, ${fmtDist(far(at, this.q.me))}. ${by ? `${by}, or follow the dots` : 'Follow the dots'}`;
   }
   private point() {
     const { x, y } = this.mouse;
@@ -166,12 +181,12 @@ export class CityMap {
   }
   private click(x: number, y: number, clear: boolean) {
     const h = this.hit(x, y);
-    if (h?.way || clear) { this.on.mark(null, ''); this.foot.textContent = 'Forgotten. Click somewhere else'; }
+    if (h?.way || clear) { this.on.mark(null, ''); this.foot.textContent = 'Marker cleared'; }
     else {
       const at = h?.at ?? this.under(x, y), what = h ?? this.describe(at);
-      if (!what) { this.foot.textContent = 'Nothing but countryside out there'; return; }
+      if (!what) { this.foot.textContent = 'There is nothing to mark out there. Click inside the city'; return; }
       this.on.mark(at, what.name);
-      this.foot.textContent = `${what.name}, ${fmtDist(far(at, this.q.me))}. The dots know the way`;
+      this.foot.textContent = this.told(what.name, at);
     }
     this.on.blip();
     this.fill();
@@ -182,8 +197,8 @@ export class CityMap {
   describe(p: V3): { name: string; sub: string } | null {
     const L = this.q.atlas!.L, f = this.face(p.x, p.y, p.z), x = g.x, y = g.y, b = L.brief(f, Math.floor(x), Math.floor(y)), s = this.streets.snap(f, x, y);
     if (!s || (!b && s.far > 0.3)) return null;
-    const o = L.world || !b ? null : b, name = b && s.far > 0.09 ? placeName(L, b.kind, (f * 8192 + Math.floor(x)) * 8192 + Math.floor(y)) : null;
-    return { name: name ?? streetName(L, f, s.axis, s.line, s.at), sub: b ? `${wardName(b.ward)}${o ? '' : `, ${districtName(L, f, Math.floor(x), Math.floor(y))}`}` : '' };
+    const own = wardAt(L, f, Math.floor(x), Math.floor(y)), o = L.world || !b ? null : b, name = b && s.far > 0.09 ? placeName(L, b.kind, (f * 8192 + Math.floor(x)) * 8192 + Math.floor(y)) : null;
+    return { name: name ?? streetName(L, f, s.axis, s.line, s.at), sub: b ? (own ? WARDS[own].name : isPrime(L) ? districtName(L, f, Math.floor(x), Math.floor(y)) : `${wardName(b.ward)}${o ? '' : `, ${districtName(L, f, Math.floor(x), Math.floor(y))}`}`) : '' };
   }
 
   // ---- Drawing
@@ -219,12 +234,17 @@ export class CityMap {
     A.draw(c, lens, W, H);
     if (A.pending || A.fresh !== before) this.stale = true;
     this.boxes.length = 0;
+    const r = Math.hypot(q.me.x, q.me.y, q.me.z); drawLines(c, lens, L, q.nets, r, k, s < 0.2 ? 2.6 : 4, q.time);
     this.letters(L, W, H, k);
     drawRoute(c, lens, q, k * 1.15);
     for (const f of A.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); lens.to(p.x, p.y, p.z); if (seen(lens, W, H)) stamp(c, f.kind, lens.px, lens.py, k, s < 0.15 ? 0.8 : 1.1); }
+    // A stop called after the quarter it is in, or after the other platform across the road, has its name up already.
+    const up = new Set(this.places.filter((p) => p.kind === 'enclave').map((p) => p.name));
+    drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && !up.has(t.name) && x > 0 && y > 0 && x < W && y < H) up.add(t.name), this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
     // Shops are on top of one another from far off.
-    if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'landmark' && p.kind !== 'quarter') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
+    if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'station' && p.kind !== 'landmark' && p.kind !== 'quarter' && p.kind !== 'enclave' && p.kind !== 'civic' && p.kind !== 'evening') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
     for (const p of this.places) if (p.kind === 'quarter' && s <= 0.42) { lens.to(p.at.x, p.at.y, p.at.z); stamp(c, 'quarter', lens.px, lens.py, k); }
+    for (const p of this.places) if (p.kind === 'enclave' || p.kind === 'civic' || p.kind === 'evening') { lens.to(p.at.x, p.at.y, p.at.z); if (!seen(lens, W, H)) continue; stamp(c, p.kind, lens.px, lens.py, k, p.kind === 'enclave' ? 1.15 : 0.95); if (p.kind === 'evening' && s > 0.3) this.write(p.name, lens.px, lens.py + 20 * k, `600 ${13 * k}px ${FONT}`, '#ffd6f4'); if (p.kind === 'enclave' && s > 0.2) this.write(p.name, lens.px, lens.py + 21 * k, `600 ${14 * k}px ${FONT}`, '#ffd3dd'); }
     for (let i = 0; i < q.count; i++) { const b = q.blips[i]!; if (b.kind === 'port' || b.kind === 'landmark' || b.kind === 'quarter' || this.places.some((p) => p.kind === b.kind)) continue; lens.to(b.x, b.y, b.z); if (seen(lens, W, H)) stamp(c, b.kind, lens.px, lens.py, k, 1.15); }
     lens.to(q.me.x, q.me.y, q.me.z);
     const f = q.face;
@@ -256,17 +276,19 @@ export class CityMap {
     // Neighbourhoods first, so that street names lie over them.
     if (L.world) { if (css < 46) for (let i = x0 >> 5; i <= x1 >> 5; i++) for (let j = y0 >> 5; j <= y1 >> 5; j++) { to(i * DISTRICT + 16, j * DISTRICT + 20); if (seen(lens, W, H)) this.write(districtName(L, f, i * DISTRICT, j * DISTRICT), lens.px, lens.py, `600 ${22 * k}px ${FONT}`, 'rgba(255,240,214,0.95)'); } }
     if (css > (L.world ? 18 : 9) && css < 90) {
-      const step = css < 22 ? 8 : 4, said: [number, number][] = [];
+      const prime = isPrime(L), step = prime || css < 22 ? 8 : 4, said: [number, number][] = [];
       for (let i = x0 - (x0 % step); i <= x1; i += step) for (let j = y0 - (y0 % step); j <= y1; j += step) {
+        // The Metropole’s wards have names of their own, and the rest of its planet has districts.
+        const own = prime ? wardAt(L, f, i, j) : null; if (prime && !own) continue;
         const n = new Map<string, number>();
         for (const [a, b] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8], [0.5, 0.5]] as const) { const q = L.brief(f, i + Math.floor(a * step), j + Math.floor(b * step)); if (q) n.set(q.ward, (n.get(q.ward) ?? 0) + 1); }
         const [w, most] = [...n].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
-        if (most < 4) continue;
+        if (most < 4 && !own) continue;
         to(i + step / 2, j + step / 2);
         const X = lens.px, Y = lens.py;
         if (!seen(lens, W, H) || said.some(([a, b]) => Math.abs(a - X) < 130 * k && Math.abs(b - Y) < 60 * k)) continue;
         said.push([X, Y]);
-        this.write(wardName(w as never), X, Y, `500 ${(css < 22 ? 14 : 16) * k}px ${FONT}`, 'rgba(214,220,232,0.82)');
+        this.write(own ? WARDS[own].name : wardName(w as never), X, Y, `500 ${(css < 22 ? 14 : 16) * k}px ${FONT}`, 'rgba(214,220,232,0.82)');
       }
     }
     const lines = css >= 105 ? 1 : css >= 24 ? AVENUE : css >= 9 ? DISTRICT : 0;

@@ -1,0 +1,17 @@
+.war { display: grid; grid-template-columns: 1fr 320px; gap: 28px; align-items: start; }
+.war-side canvas { width: 100%; display: block; border-radius: 50%; background: rgb(6 6 9); margin-top: 14px; }
+.war-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 15px; }
+.war-key span { display: inline-flex; gap: 8px; align-items: center; }
+.war-line { display: flex; gap: 10px; font-size: 15px; line-height: 1.35; }
+.war-line .desk-dot { margin-top: 6px; }
+.war-line small { display: block; color: var(--dim); font-size: 14px; }
+.war-bar { height: 7px; border-radius: 4px; background: var(--faint); overflow: hidden; margin: 12px 0 6px; }
+.war-bar i { display: block; height: 100%; }
+.war-ranks { list-style: none; margin: 12px 0 0; padding: 0; }
+.war-ranks li { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; padding: 7px 10px; align-items: baseline; border-radius: 4px; }
+.war-ranks li.on { background: rgb(242 196 133 / 0.09); }
+.war-ranks li:not(.on, .had) { color: var(--dim); }
+.war-ranks small { color: var(--dim); font-size: 14px; }
+.war .desk-list li { flex-wrap: wrap; }
+.war .desk-list .grow { flex: 1 1 260px; }
+@media (max-width: 900px) { .war { grid-template-columns: 1fr; } .war-side { max-width: 360px; } }

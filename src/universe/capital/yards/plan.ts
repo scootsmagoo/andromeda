@@ -77,7 +77,7 @@ export function* layout(f: Field, ward: WardId, seed: number, most: number, wish
   return out;
 }
 /** And how many of a kind one yard is given, pairs counting once: vehicles are the dear part of it. */
-const MOST: Partial<Record<RoomKind, number>> = { parked: 2, racks: 2, fire: 2, booth: 3, stores: 3 };
+const MOST: Partial<Record<RoomKind, number>> = { parked: 2, racks: 2, fire: 2, booth: 3, stores: 3, queue: 3 };
 /** What would hide a front. */
 const TALL = new Set<RoomKind>(['grove', 'market', 'play', 'wash']);
 const LEAST: Partial<Record<RoomKind, number>> = { parked: 10, market: 11, basin: 10, play: 11, steps: 10 }, LONG: Partial<Record<RoomKind, number>> = { parked: 13, queue: 12 };

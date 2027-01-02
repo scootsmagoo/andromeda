@@ -1,5 +1,6 @@
 import { TAU, type Rgb } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
+import { arrived } from './goods-late';
 import { GOOD, type Good } from '../../universe/goods';
 import { K, type Kit, type Prof } from '../stationkit';
 import { lump, torus } from '../things';
@@ -118,3 +119,4 @@ export function wing(k: Kit, t: Rgb, u: Rgb, s: number) { const P: P3[] = [[s * 
 /** Draws one of them. Nothing at all for a name nobody knows, which is a hint to spell it properly. */
 export function drawGood(k: Kit, g: Good, seed = 1) { const f = k.fine; k.fine = 5; (SHAPE[g.shape] ?? box)(k, [...g.tint], [...g.two], g.glow ?? 0, new Rng(hash32(seed, g.id.length, g.id.charCodeAt(2)))); k.fine = f; }
 export const isGood = (id: string) => !!GOOD[id];
+arrived({ drawGood, umbrella, SHAPE });

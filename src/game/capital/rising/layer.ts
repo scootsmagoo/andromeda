@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlanetBody } from '../../../render/planet';
 import { WARD_IDS, wardOf, type WardId } from '../../../universe/capital';
 import { CAME, CUE, DRAUGHT, STREETS } from '../../../universe/capital/rising/words';
-import { LAST, loose, type Next, type Where } from '../../../universe/capital/rising/tale';
+import { CHAPTERS, LAST, loose, type Next, type Where } from '../../../universe/capital/rising/tale';
 import { sceneSpot, type SceneId } from '../../../universe/capital/rising/spots';
 import { DOMINION } from '../../../universe/civ';
 import { tellNews } from '../../../universe/war';
@@ -88,7 +88,8 @@ export class Rising implements Layer {
   floor(p: THREE.Vector3) { let f = -Infinity; for (const s of this.up.values()) if (s.far < 120) f = Math.max(f, s.floor(p)); return f; }
   blocked(p: THREE.Vector3) { for (const s of this.up.values()) if (s.far < 120 && s.blocked(p)) return true; return false; }
   readonly quarry: NonNullable<Layer['quarry']> = { line: (f, d, m) => { let best: ReturnType<NonNullable<Layer['quarry']>['line']> = null; for (const s of this.up.values()) if (s.far < 200) best = s.quarry.line(f, d, best ? best.d : m) ?? best; return best; }, near: (p, r, o) => { for (const s of this.up.values()) if (s.far < 200) s.quarry.near(p, r, o); } };
-  prompts(): [string, string][] { const R = reignOf(this.c); return (R.side === 'rising' || R.end === 'free') && !this.c.room && this.quiet++ >= 0 ? [['Y', R.end ? 'Whistle' : 'Whistle for the Rising']] : []; }
-  goal() { if (finaleNow()) return null; const n = this.next; if (!n) return null; let s = n.step; for (const q of this.up.values()) if (q.far < 130) { const w = q.step(); if (w && (q.key === n.key || (n.at && 'plot' in n.at && q.key === 'curtain' && n.key === 'curtain') || q.key === 'van' || q.key.startsWith('chalk'))) s = w; } return { title: n.title, step: s }; }
+  prompts(): [string, string][] { const R = reignOf(this.c); return (R.side === 'rising' || R.end === 'free') && !this.c.room && !finaleNow() && this.quiet++ >= 0 ? [['Y', R.end ? 'Whistle' : 'Whistle for the Rising']] : []; }
+  get only() { return finaleNow() && !this.c.room ? 'palf' : undefined; }
+  goal() { const F = finaleNow(); if (F) { const g = F.goal(); return g ? { title: F.kind === 'coup' ? CHAPTERS[6]!.name : 'The great ruler', step: g } : null; } const n = this.next; if (!n) return null; let s = n.step; for (const q of this.up.values()) if (q.far < 130) { const w = q.step(); if (w && (q.key === n.key || (n.at && 'plot' in n.at && q.key === 'curtain' && n.key === 'curtain') || q.key === 'van' || q.key.startsWith('chalk'))) s = w; } return { title: n.title, step: s }; }
   dispose() { this.meter.dispose(); for (const f of this.offs) f(); for (const s of this.up.values()) s.dispose(); this.up.clear(); this.hello?.dispose(); this.sky?.dispose(); this.hello = this.sky = null; EXTRA.coup.length = EXTRA.climb.length = 0; }
 }

@@ -13,3 +13,5 @@
 .grip-meter.free .grip-bar i { background: #38b39a; }
 .grip-meter.free em { color: #7fe6cf; }
 @keyframes grip-gone { 0%, 45% { opacity: 0.85; } 100% { opacity: 0.18; } }
+/* On a narrow screen the keys in the middle come nearly as far as this. */
+@media (max-width: 1100px) { .grip-meter { width: 188px; padding: 7px 11px 8px; } }

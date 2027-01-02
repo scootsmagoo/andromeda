@@ -17,7 +17,7 @@ export class Meter {
   private take() {
     const L = [...this.q].filter(([, q]) => q.was !== q.now); this.q.clear(); if (!L.length) return; const R = reignOf(this.c), n = R.loose.length, big = L.sort((a, b) => Math.abs(b[1].now - b[1].was) - Math.abs(a[1].now - a[1].was)), [w, q] = big[0]!, turned = gripWord(q.was) !== gripWord(q.now);
     if (L.length > 4) { const was = WARD_IDS.reduce((s, v) => s + (L.find(([k]) => k === v)?.[1].was ?? R.grip(v)), 0) / WARD_IDS.length; this.put({ name: 'The whole city', was, now: R.hold, note: `${n} of 16 wards free of him`, notch: false }); return; }
-    if (Math.abs(q.now - q.was) < 2 && !turned) return; this.put({ name: WARDS[w].name, was: q.was, now: q.now, note: q.now < LOOSE ? `Free of him. ${n} of 16` : `${gripWord(q.now)}, ${Math.round(q.now)}%`, notch: true });
+    if (Math.abs(q.now - q.was) < 2 && !turned) return; this.put({ name: WARDS[w].name, was: q.was, now: q.now, note: q.now < LOOSE ? `Free of him. ${n} ${n === 1 ? 'ward' : 'wards'} of 16` : `${gripWord(q.now)}, ${Math.round(q.now)}%`, notch: true });
   }
   private put(s: NonNullable<Meter['show']>) {
     this.box?.remove(); this.show = s; this.left = LONG; this.t = 0; const down = s.now < s.was, free = s.notch && s.now < LOOSE;

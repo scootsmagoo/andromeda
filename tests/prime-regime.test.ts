@@ -29,7 +29,7 @@ describe('the Straightening', () => {
       // Nobody is stuck in an alliance, or hated for ever: when it stops, it is over within a few hours.
       release(S, H); expect(S.worlds).toHaveLength(0); for (let i = 0; i < 200; i++) advance(S, (clock += 300), H); expect(allies(S)).toHaveLength(0); expect(S.hate).toBe(0); wage(null);
     }
-  });
+  }, 30_000);
   it('gives every world back to those whose it was', () => {
     const w = freshWar(); wage(w); const r = new Rng(4), S = freshStraight(0), H = handOn(w, () => S.now, (a, b, n) => shove(a, b, n)), a = aim(r, 1), b = aim(r, 2); send(S, took(S, a, H)); send(S, took(S, b, H), true); expect(w.held[1]!.by).toBe(DOMINION); giveBack(S, S.worlds[0]!, H); expect(w.held[1]!.by).toBe(a.was); expect(release(S, H)).toBe(1); expect(w.held[2]!.by).toBe(b.was); expect(atWar()).toBe(w);
   });

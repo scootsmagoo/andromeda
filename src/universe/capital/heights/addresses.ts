@@ -38,6 +38,8 @@ function find(T: Terrain, L: CityLayout, ad: Ad): Address | null {
   }
   return null;
 }
+/** Where a plot of the Metropole stands, its sides along its block's. */
+export function plotSpot(T: Terrain, L: CityLayout, id: string): { dir: THREE.Vector3; h: number; turn: number } | null { const M = metropole(L), p = M?.plots.find((q) => q.def.id === id); if (!M || !p) return null; const dir = V(...L.spot(M.face, p.cx, p.cy)); return { dir, h: T.height(dir.x, dir.y, dir.z), turn: along(L, M.face, p.cx, p.cy, dir) }; }
 /** Where one of them is, or null anywhere but on Venar Prime. */
 export function addressOf(T: Terrain, id: FlatId, L?: CityLayout): Address | null { if (!T.def.prime) return null; let m = kept.get(T); if (!m) kept.set(T, (m = new Map())); const had = m.get(id); if (had !== undefined) return had; const ad = FLATS.find((q) => q.id === id), a = ad ? find(T, L ?? new CityLayout(T, 'iron'), ad) : null; m.set(id, a); return a; }
 /** As somewhere people live, for whatever goes by that. */

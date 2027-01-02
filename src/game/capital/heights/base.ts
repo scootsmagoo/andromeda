@@ -38,7 +38,7 @@ export const words = (t: string, ink = '#f0d9a8', back = '#0c0b0d') => (g: G2, W
 /** What the four of them share: glass, rails, lifts, signs, and ways of talking. */
 export abstract class High extends PlotPlace {
   readonly w: Works; private sun = V(); /** 0 by day to 1 after dark. */ night = 0; private flying = true; protected flags: THREE.Object3D[] = []; protected halls: { dispose(): void }[] = [];
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c); this.w = new Works(b, c.city as never, c.world.tex.detail); this.bin.push(this.w); this.most = c.world.lean ? 12 : 24; }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c); this.w = new Works(b, c.city as never, c.world.tex.detail); this.bin.push(this.w); this.most = c.world.lean ? 12 : 24; (this.cover as { k: number }).k = 0; this.recover(); /* They dust. */ }
   get b() { return bookOf(this.c); } get N() { return this.hour >= 19 || this.hour < 5.5; }
   /** Whether the servants have stopped work. */ get strike() { return this.b.out > this.c.deals.p.clock; }
   protected hang(w: number, h: number, px: number, x: number, y: number, z: number, a: number, paint: (g: G2, W: number, H: number) => void, k = 1.1) { const p = poster(w, h, px, paint, this.u.uDim as unknown as { value: number }, k); const m = p.mesh.material as THREE.ShaderMaterial; m.uniforms.uDim = this.dim1; p.mesh.position.set(x, y, z); p.mesh.rotation.y = a; this.group.add(p.mesh); this.bin.push(p); return p; }

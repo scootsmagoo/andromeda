@@ -97,14 +97,16 @@ export class Flat extends HomePlace {
   private ask1() {
     const c = this.c, cost = this.ad1.id === 'pent' ? 300 : 120; this.say({ name: 'A party', title: '', css: CSS }, 'Who will you ask?', [{ label: 'The neighbours', note: `${cost} cr for the drinks. They stay about three minutes, and bring friends`, off: short(c, cost), pick: () => { if (!pay(c, cost)) return; c.talk.close(); const r = new Rng(hash32(this.stead.seed, Math.floor(c.time))); this.party = 180; const kin = this.ad1.people ? [kinCast(this.ad1.people)] : [0, 1, 2, 4]; for (let i = 0; i < (c.world.lean ? 5 : 10); i++) { const q = i % 5, to = V(-4.5 + q * 2.4, 0, 9.2 + (i > 4 ? 2.1 : 0)), s = this.add({ pos: V(8.6, 0, 10 + i * 0.05), face: V(-1, 0, 0), seed: r.int(1, 1e8), cloth: r.pick(GOWNS), trim: BRASS, cast: r.pick(kin), act: dancing, curious: false, pace: 1.2 + i * 0.08 }); s.goal = to; s.there = () => s.face.set(r.range(-1, 1), 0, r.range(-1, 1)).normalize(); this.crowd1.push(s); } const b = bookOf(c); b.pals[this.ad1.id] = (b.pals[this.ad1.id] ?? 0) + 2; c.keep(); c.audio.rap('china', 0.8, 0.8); c.announce('They are coming up in the lift', TALK[this.ad1.id].who.name + ' has told everybody', 4); } }], 'Not tonight');
   }
-  override dispose() { this.tune.dispose(); super.dispose(); }
+  override dispose() { if (up1 === this) up1 = null; this.tune.dispose(); super.dispose(); }
 }
 
+let up1: Flat | null = null;
+/** The one that stands just now, for scripts. */ export const standing = () => up1;
 /** One of them, as somebody would sell it. */
 export interface Flat0 { id: FlatId; name: string; where: string; price: number; pitch: string }
 export interface Homes { list(): Flat0[]; lives(id: FlatId): boolean; /** To the front door of one, on foot. */ visit(id: FlatId): void }
 const made = new WeakMap<PlanetBody, Map<FlatId, Lodging | null>>();
-function lodge(c: Ctx, b: PlanetBody, id: FlatId): Lodging | null { let m = made.get(b); if (!m) made.set(b, (m = new Map())); const had = m.get(id); if (had !== undefined) return had; const T = b.terrain, A = T ? addressOf(T, id, c.city?.layout) : null; if (!T || !A) { if (T) m.set(id, null); return null; } const stead = steadOf(T, A), l: Lodging = { stead, dir: A.dir, h: A.h, turn: A.turn, make: (body, q, L) => new Flat(stead, A, body, q, L) }; m.set(id, l); return l; }
+function lodge(c: Ctx, b: PlanetBody, id: FlatId): Lodging | null { let m = made.get(b); if (!m) made.set(b, (m = new Map())); const had = m.get(id); if (had !== undefined) return had; const T = b.terrain, A = T ? addressOf(T, id, c.city?.layout) : null; if (!T || !A) { if (T) m.set(id, null); return null; } const stead = steadOf(T, A), l: Lodging = { stead, dir: A.dir, h: A.h, turn: A.turn, make: (body, q, L) => (up1 = new Flat(stead, A, body, q, L)) }; m.set(id, l); return l; }
 /** Puts them where the house on planets looks for houses. One is worked out at a time. */
 export function letFlats(c: Ctx, b: PlanetBody) { LODGINGS.set(b, (at) => { const m = made.get(b); let best: Lodging | null = null, d = 380; for (const { id } of FLATS) { if (!m?.has(id)) { lodge(c, b, id); break; } const l = m.get(id); if (!l) continue; const q = l.dir.distanceTo(at) * b.def.radius; if (q < d) { d = q; best = l; } } return best; }); }
 export function homes(c: Ctx, b: PlanetBody): Homes {

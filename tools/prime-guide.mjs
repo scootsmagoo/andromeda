@@ -1,4 +1,4 @@
-// The guide to Venar Prime: finding it, its map, arriving. Parts: page (the map, from the street), travel (the door of every plot in PLOTS; FAST=1 without pictures), from (to a door from a room, a station, another star), find (the Places list: N, typed words, Enter), down (what the radio says on the way in), port (the planet by name: coming down, the stand, what they say, a taxi), posts (a signpost between wards, by day and by night), steps (the leaflet of the first minutes)
+// The guide to Venar Prime: finding it, its map, arriving. Parts: page (the map, from the street), travel (the door of every plot in PLOTS; FAST=1 without pictures), from (to a door from a room, a station, another star), after (the pace of the game before and after the map), find (the Places list: N, typed words, Enter), down (what the radio says on the way in), port (the planet by name: coming down, the stand, what they say, a taxi), posts (a signpost between wards, by day and by night), steps (the leaflet of the first minutes)
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, parts) => {
   const { go, look, ok, done } = await play(page, shot, base), want = (p) => parts.includes(p), arg = (process.env.PLOTS ?? '').split(',').filter(Boolean);
@@ -21,7 +21,14 @@ export default async (page, shot, base, parts) => {
       await page.setViewportSize({ width: W, height: H }); await page.evaluate(() => dispatchEvent(new Event('resize'))); await page.evaluate(async () => { (await import('/src/game/capital/guide/page.ts')).current().pick({ k: 'home' }); }); await still(); await page.waitForTimeout(300); await shot(`page-${W}`);
       console.log(W, 'out of the window:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.vp-foot button, .vp-side > input, .vp h2, .vp-acts button, .vp-moons button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 0.5 || r.left < -0.5); }).map((e) => e.textContent))));
     }
-    ok('M closes it', await page.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' })); return !G.sheet.isOpen; }));
+    ok('M closes it', (await page.keyboard.press('KeyM'), await page.evaluate(() => !G.sheet.isOpen)));
+  }
+  if (want('after')) { // Whether the game goes on as it did once the map has been shut: milliseconds a step, and then a journey.
+    const pace = (w) => page.evaluate(async (w) => { const t = performance.now(); await run(2); return `${w}: ${F((performance.now() - t) / 60, 1)} ms a step, mode ${G.mode}, sheet ${G.sheet.isOpen}`; }, w);
+    await door(arg[0] ?? 'court'); console.log(await pace('before')); await tapKey('KeyM'); await still(); await page.keyboard.press('KeyM'); await page.waitForTimeout(300); console.log(await pace('after the map')); console.log(JSON.stringify(await door('mile')));
+    
+    await tapKey('KeyM'); await key('/'); await page.keyboard.type('casino'); await key('ArrowDown'); await key('Enter'); await still(); await page.keyboard.press('KeyM'); console.log(await pace('after a search'));
+    await tapKey('KeyM'); await page.setViewportSize({ width: 640, height: 700 }); await still(); await page.setViewportSize({ width: 800, height: 450 }); await still(); await page.keyboard.press('KeyM'); console.log(await pace('after a smaller window')); await page.evaluate(() => { const B = R.s; B.grip.oldtown = 12; B.grip.folk1 = 20; }); console.log(await pace('two wards free')); await page.evaluate(() => { R.s.moons[1] = 1; }); console.log(await pace('and a moon out')); console.log(JSON.stringify(await door('court')));
   }
   async function tapKey(k) { await page.evaluate((k) => tap(k), k); await page.waitForFunction(() => document.querySelector('.vp'), null, { timeout: 20000 }); }
   if (want('travel')) for (const id of arg) { const r = await door(id); console.log(JSON.stringify(r)); ok(`${id} on foot, facing it`, r.mode === 'foot' && r.faces > 0.9 && r.off < 6); if (process.env.FAST) continue; await settle(+(process.env.SUN ?? 0.5)); await page.evaluate(() => { document.querySelectorAll('[class^=hud],.minimap').forEach((e) => (e.style.visibility = 'hidden')); G.save.third = G.walker.third = false; }); await look(`door-${id}`); }

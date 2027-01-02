@@ -321,6 +321,8 @@ export class World {
 
   /** How far out, and how many, of the things a town is made of: a share of what the quality says. */
   get lean() { return this.least ? 0.62 : 1; }
+  /** Whether to do with fewer of everything: on low and on least. `lean` is a number and never nothing, so it is no good for asking. */
+  get thrifty() { return this.quality === 'low'; }
   get tier(): Tier { return this.least ? 'least' : this.quality; }
   /** Shadows are a second drawing of everything near. Where time is short, somebody on foot gets a new one every other frame. */
   private spare = false; private cast = false; private castOn: PlanetBody | null = null; private castAt = new THREE.Vector3(); private shift = new THREE.Matrix4();

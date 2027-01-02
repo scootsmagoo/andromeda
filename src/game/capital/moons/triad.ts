@@ -76,7 +76,7 @@ export class Triad {
   static maker: (t: Triad, id: MoonId, c: WildCtx) => MoonThing;
   static of(c: WildCtx): Triad { const body = c.world.planets.find((p) => p.def.prime)!; let t = Triad.all.get(body); if (!t) Triad.all.set(body, (t = new Triad(c, body))); return t; }
   constructor(private c: WildCtx, body: PlanetBody) {
-    this.hang = hangOf(body); this.R = c.reign; this.life = new MoonLife(c.world, c.world.lean ? 12 : 22); this.fx = new Beams(4, c.world.pipe.depthUniforms, this.time, this.glow); this.fx.mesh.renderOrder = 3; this.fxg.add(this.fx.mesh); c.world.fx.add(this.fxg);
+    this.hang = hangOf(body); this.R = c.reign; this.life = new MoonLife(c.world, c.world.thrifty ? 12 : 22); this.fx = new Beams(4, c.world.pipe.depthUniforms, this.time, this.glow); this.fx.mesh.renderOrder = 3; this.fxg.add(this.fx.mesh); c.world.fx.add(this.fxg);
     const u = V(...UNDER).normalize(), R = body.def.radius; this.mids = this.hang.at.map((p) => p.clone()); this.docks = this.hang.at.map((p, i) => p.clone().addScaledVector(V().copy(u).multiplyScalar(R).sub(p).normalize(), MOONS[i]!.r * 1.1)); this.feet = this.hang.at.map((p, i) => u.clone().addScaledVector(p.clone().normalize(), 0.06 + i * 0.03).normalize().multiplyScalar(R + 6000));
   }
   thing(id: MoonId, c: WildCtx): MoonThing { const t = Triad.maker(this, id, c); this.things[id] = t; return t; }

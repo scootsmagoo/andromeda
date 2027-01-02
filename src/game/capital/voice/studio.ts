@@ -23,7 +23,7 @@ const SAID: readonly { label: string; note?: string; line: string; back: string;
 export class Studio extends Plot {
   private mob: Suits | null = null; private hester: Soul | null = null; private caster: Soul | null = null; private said = 0; private on = '';
   constructor(s: PlotStead, b: PlanetBody, c: Ctx) {
-    super(s, b, c); const k = new Kit(), { hall: H, box: B, glass: Z, step: S0, cans } = HOUSE, back = 20, lean = c.world.lean; this.telly = null;
+    super(s, b, c); const k = new Kit(), { hall: H, box: B, glass: Z, step: S0, cans } = HOUSE, back = 20, lean = c.world.thrifty; this.telly = null;
     // Behind the glass: steps with people on them, and the picture.
     this.later(() => { for (const q of [-1, 1]) { const mid = q * 28.5, w = 39; k.mat([0.09, 0.035, 0.035]).box(mid, S0, 27, w, 0.05, 13.6, 0); k.glow([0.9, 0.42, 0.3], 0.35).quad([mid - w / 2, S0, back + 0.05], [mid + w / 2, S0, back + 0.05], [mid + w / 2, H.t, back + 0.05], [mid - w / 2, H.t, back + 0.05]); for (let i = 0; i < 4; i++) k.mat(i % 2 ? [0.16, 0.04, 0.04] : [0.1, 0.03, 0.03]).box(mid, S0, 29.5 + i * 1.1 - 2, 30, 0.35 + i * 0.4, 1.1, 0.02); k.mat(DARK); for (let i = 0; i <= 6; i++) k.box(q * 8.6 + (q * 40 * i) / 6, S0, Z + 0.02, 0.34, H.t - S0, 0.4, 0.02); k.box(mid, 9.4, Z + 0.02, w, 0.4, 0.3, 0.02); k.mat(STEEL); for (const z of [23, 26]) { k.rod([mid - 18, 17.2, z], [mid + 18, 17.2, z], 0.1, 6); for (let i = 0; i < 9; i++) { const x = mid - 16 + i * 4; k.mat(DARK).at(x, 16.5, z, () => k.lathe([[0.22, 0], [0.34, 0.6], [0.1, 0.7]], 10)); k.glow(i % 3 ? LIT : COOL, 5).ball(x, 16.5, z, 0.2, 7); k.mat(STEEL); } } this.lamps.push({ x: mid, y: 8, z: 31, c: LIT, p: 9, r: 20 }, { x: mid, y: 4, z: 40, c: [1, 0.6, 0.45], p: 9, r: 18, far: true }); } });
     // The way in.

@@ -24,7 +24,7 @@ export abstract class VillageGround extends SteadPlace {
   constructor(s: Stead, body: PlanetBody, c: Ctx) {
     super(s, body, c); const d = body.def; this.way = wayOf(d.seed, s.nth, d.type, s.people, s.seed); this.plan = layOut(this.way, s.seed, this.ground); this.herd = herdOf(d.seed);
     const S = body.terrain!.surface(s.dir.x, s.dir.y, s.dir.z, s.h, 0.97, { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 }), green: Rgb = [S.r, S.g, S.b], rng = new Rng(hash32(s.seed, 0x0a11)), P = paletteOf(this.way, s.people, this.culture.colours, green, this.look.earth, rng, d.type === 'exotic');
-    const W = (this.W = new Works(this.S, this.ground, this.look, P, rng, this.lamps, { air: true, type: d.type, green, night: false })), L = this.plan, C = this.culture, lean = c.world.lean;
+    const W = (this.W = new Works(this.S, this.ground, this.look, P, rng, this.lamps, { air: true, type: d.type, green, night: false })), L = this.plan, C = this.culture, lean = c.world.thrifty;
     for (const f of stands(W, L)) this.later(f); for (const h of L.houses) this.later(() => raise(W, this.way, h)); for (const f of mark(W, L)) this.later(f);
     for (const h of L.houses) if (h.use !== 'house') this.later(() => furnish(W, h, C)); for (const f of [...fitOut(W, L, C), ...paving(W, L), ...grown(W, L, C)]) this.later(f);
     for (const [k, list, sun] of [[W.far.k, this.far1, true], [W.near.k, this.near1, !lean], [W.deep.k, this.deep1, false]] as const) { this.light(k); this.later(() => { const w = new Float32Array(k.nv * 4); let i = 0; const some = () => { const to = Math.min(k.nv, i + 12000); torn(this, k, w, i, to); i = to; this.soon(i < k.nv ? some : () => { list.push(this.mesh(this.whole(k, w), undefined, this.mat, sun)); }); }; some(); }); }

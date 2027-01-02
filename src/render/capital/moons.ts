@@ -222,6 +222,7 @@ export class Moon {
   private ways: V3[] = [];
   /** How much the city and its haze light up the side it sees. For those down there: from close by it is as dark as it is. */ pale = 0;
   update(dt: number, time: number, cam: V3) {
+    /* Nobody indoors sees the sky, and three of these are eighty thousand triangles of every room. */ this.group.visible = this.fx.visible = !this.world.sealed;
     this.time.value = time % 3600; const u = this.u, d = cam.distanceTo(this.centre), C = this.charge, s = this.shot, ease = (a: number, b: number, k: number) => a + (b - a) * (dt ? 1 - Math.exp(-dt * k) : 1);
     u.uCharge.value = ease(u.uCharge.value, Math.max(C, s?.power ?? 0), 5); u.uAlarm.value = ease(u.uAlarm.value, this.alarm, 2); u.uPower.value = ease(u.uPower.value, this.power, 0.8); u.uFlag.value = this.flag; u.uPale.value = this.pale; u.uTilt.value = this.tilt; u.uBreak.value = this.broken;
     this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat); this.fine.visible = d < 420e3 && this.broken < 0.5; if (this.lining) this.lining.visible = this.broken < 0.02 && Math.abs(this.tilt - SLANT.rest) < 0.03;
@@ -239,6 +240,5 @@ export class Moon {
     if (s && s.power > 0) this.beams.add(F.clone(), this.local(s.to), 420 * (0.4 + 0.6 * s.power), s.power, s.reach, 9.1);
     this.beams.flush(); this.lights.flush();
   }
-  show(on: boolean) { this.group.visible = this.fx.visible = on; }
   dispose() { this.world.scene.remove(this.group); this.world.fx.remove(this.fx); for (const b of this.bin) b.dispose(); }
 }

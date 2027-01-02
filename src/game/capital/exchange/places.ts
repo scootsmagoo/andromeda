@@ -29,7 +29,7 @@ const words = (t: string, ink = '#f0d9a8', back = '#0c0b0d') => (g: G2, W: numbe
 /** What the five of them share: the tape, the account, and ways of saying and moving. */
 abstract class Plot extends PlotPlace {
   protected A: Account; protected tape: Tape = takeTape(); private flying = true;
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c); this.A = accountOf(c); this.most = c.world.lean ? 10 : 22; }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c); this.A = accountOf(c); this.most = c.world.thrifty ? 10 : 22; }
   protected bands(fn: (g: Bands) => void) { this.later(() => { const g = new Bands(); fn(g); const m = new THREE.Mesh(g.build(), this.tape.mat); this.group.add(m); this.bin.push(m.geometry); }); }
   protected hang(w: number, h: number, px: number, x: number, y: number, z: number, a: number, paint: (g: G2, W: number, H: number) => void, k = 1.1) { const p = poster(w, h, px, paint, this.tape.u.uDim, k); p.mesh.position.set(x, y, z); p.mesh.rotation.y = a; this.group.add(p.mesh); this.bin.push(p); return p; }
   protected tell(name: string, title: string, line: string, options: Opt[] = [], bye = 'I should go') { this.say({ name, title, css: CSS }, line, options, bye); }

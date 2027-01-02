@@ -27,7 +27,7 @@ const GIFTS: readonly (readonly [number, string, number, string])[] = [[25, 'bla
 class Village extends VillageGround implements Host {
   folk!: Folk; cast!: Cast; quick = 0; private was = V(); private mind: Mind; private job: Errand | null = null; private offers: { job: Job; who: Person }[] = []; private offered = -1; private hailed = false; private friend: Person | null = null; private glow: At[] = []; private chat = new Map<number, number>(); private hurtful = 0; private sound = 3; private beat = 0; private note = 0; private feast!: Feast; private rang = -1; private petted = 0;
   protected settle() {
-    const L = this.plan, lean = this.c.world.lean, many = lean ? 17 : this.rng.int(21, 27); this.most = lean ? 12 : this.c.world.quality === 'high' ? 24 : 18; this.folk = new Folk(this, this.stead.seed, { at: L.nodes, to: L.to }); this.cast = new Cast(this.folk, this.stead.seed, this.culture, this.herd, { people: this.stead.people, slots: (n) => this.slots(n), houses: L.houses, mid: { ...L.mid, r: 0 }, midR: L.midR, ground: this.ground, many });
+    const L = this.plan, lean = this.c.world.thrifty, many = lean ? 17 : this.rng.int(21, 27); this.most = lean ? 12 : this.c.world.quality === 'high' ? 24 : 18; this.folk = new Folk(this, this.stead.seed, { at: L.nodes, to: L.to }); this.cast = new Cast(this.folk, this.stead.seed, this.culture, this.herd, { people: this.stead.people, slots: (n) => this.slots(n), houses: L.houses, mid: { ...L.mid, r: 0 }, midR: L.midR, ground: this.ground, many });
     for (const p of this.cast.all) { p.soul.onHurt = (b) => this.harmed(p, b); if (this.has(`lost${p.i}`)) { p.soul.gone = true; p.soul.hp = 0; } } this.feast = new Feast(this); this.was.copy(this.me);
   }
   // ---- What it knows

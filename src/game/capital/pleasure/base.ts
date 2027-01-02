@@ -76,7 +76,7 @@ export class FrameRide implements Mount {
 /** What the six plots have in common: one book, one friend along, one organ, police in pairs, and grass. */
 export abstract class GardenPlace extends StripPlace {
   on: FrameRide | null = null; readonly music: Music; protected kit = new Kit(); protected lettering: Signs; private pal: Soul | null = null; private palId = ''; private saidAt = 0; private chats: { soul: Soul; lines: readonly string[]; name: string }[] = []; private bark = 8; protected police: Soul[] = []; private was = true;
-  constructor(s: PlotStead, body: PlanetBody, c: Ctx) { super(s, body, c); this.most = c.world.lean ? 20 : 34; this.cover.k = 0.02; this.recover(); this.music = new Music(c); this.lettering = new Signs(1024, 512); this.u.uSign!.value = this.lettering.tex; this.bin.push(this.music, this.lettering); }
+  constructor(s: PlotStead, body: PlanetBody, c: Ctx) { super(s, body, c); this.most = c.world.thrifty ? 20 : 34; this.cover.k = 0.02; this.recover(); this.music = new Music(c); this.lettering = new Signs(1024, 512); this.u.uSign!.value = this.lettering.tex; this.bin.push(this.music, this.lettering); }
   /** Feet stand on the sand, which lies a little over the block. */ override Y(y = 0) { return this.lift + FLOOR + y; }
   get g() { return gardenOf(this.c); } get purse() { return this.c.deals.p.credits; } get day() { return this.night < 0.45; }
   /** Whether fun may be had just now: between nine and five, or if the clock is stuck, or if nobody is in charge. */ get merry() { return !this.his || this.g.clock || (this.hour >= 9 && this.hour < 17); }

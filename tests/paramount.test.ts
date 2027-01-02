@@ -10,7 +10,7 @@ const findHome = () => capitalStars()[0]!.star;
 const make = (credits: number, parade: string[] = []) => {
   const p = { credits, clock: 1000 }, fans = freshFans(), said: string[] = [], war = { w: {} as { fell?: number } }, sent: unknown[] = [];
   const deals = { p, earn: (n: number) => { p.credits += n; }, regard: () => {} }, traffic = { raise: (o: unknown) => { sent.push(o); return [{ name: 'Tidy' }]; } };
-  const on: EmpireHooks = { fans: () => fans, parade: () => parade, whose: () => -1, quiet: () => true, shousted: () => {}, say: (t) => { said.push(t); }, store: () => {}, loose: () => ({ pos: { clone: () => ({ addScaledVector: () => ({}) }) }, traffic }) as never };
+  const on: EmpireHooks = { fans: () => fans, parade: () => parade, whose: () => -1, quiet: () => true, shout: () => {}, say: (t) => { said.push(t); }, store: () => {}, loose: () => ({ pos: { clone: () => ({ addScaledVector: () => ({}) }) }, traffic }) as never };
   return { E: new Empire(deals as never, war as never, on), p, fans, said, war, sent, parade };
 };
 

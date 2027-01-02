@@ -27,7 +27,7 @@ export class Yard extends SteadPlace {
   constructor(readonly plot: PlotStead, b: PlanetBody, c: Ctx, private inner: Place | null, wish: YardWish) {
     super(plot, b, c); this.hush = !!wish.quiet; this.set = YARDS[wish.as ?? plot.plot.ward]; const rich = this.rich; this.most = rich > 1 ? 12 : rich ? 9 : 3; this.cover.k = 0.02; this.recover(); this.bin.push(this.signs); this.u.uSign!.value = this.signs.tex;
     const on = (g: Generator<void, void>) => { const go = () => { if (!g.next().done) this.soon(go); }; this.later(go); };
-    on(this.survey(wish)); on(this.plan(wish)); this.later(() => { for (const q of this.spaces) this.later(() => this.room(q)); this.finish(this.k, 0.16); this.later(() => { /* The street beside it is lit from end to end, and so is this. */ const F = this.flat, lit = this.lamps.map((l) => ({ ...l, p: l.p * 2.6, r: l.r * 1.4 })); let at = 0; const some = () => { const to = Math.min(F.nv, at + Math.max(600, Math.floor(300_000 / (1 + this.lamps.length)))); lampLight(F, lit, 0.6, at, to); if ((at = to) < F.nv) return this.soon(some); if (!F.nv) return; const m = this.mesh(F); m.castShadow = false; }; some(); }); this.later(() => { this.laid = true; this.lend(); }); });
+    on(this.survey(wish)); on(this.plan(wish)); this.later(() => { for (const q of this.spaces) this.later(() => this.room(q)); this.finish(this.k, 0.16); this.later(() => { /* The street beside it is lit from end to end, and so is this. */ const F = this.flat, lit = this.lamps.map((l) => ({ ...l, p: l.p * 2.6, r: l.r * 1.4 })); let at = 0; const some = () => { const to = Math.min(F.nv, at + Math.max(600, Math.floor(300_000 / (1 + this.lamps.length)))); lampLight(F, lit, 1.3, at, to); if ((at = to) < F.nv) return this.soon(some); if (!F.nv) return; const m = this.mesh(F); m.castShadow = false; }; some(); }); this.later(() => { this.laid = true; this.lend(); }); });
   }
   private get rich() { const w = this.c.world; return w.least ? 0 : w.quality === 'low' ? 0 : w.quality === 'medium' ? 1 : 2; }
   /** What there is already, from everything anybody has put on it. */
@@ -53,7 +53,7 @@ export class Yard extends SteadPlace {
       yield;
     }
   }
-  private *plan(wish: YardWish): Generator<void, void> { const g = layout(this.field, this.plot.plot.ward, hash32(this.stead.seed, 0x9a2d), [8, 20, 28][this.rich]!, wish); let q = g.next(); while (!q.done) { yield; q = g.next(); } this.spaces.push(...q.value); }
+  private *plan(wish: YardWish): Generator<void, void> { const g = layout(this.field, this.plot.plot.ward, hash32(this.stead.seed, 0x9a2d), [9, 26, 34][this.rich]!, wish); let q = g.next(); while (!q.done) { yield; q = g.next(); } this.spaces.push(...q.value); }
   /** One of them: drawn flat, then let down onto the ground. */
   private room(q: Room) {
     const k = this.k, from = k.nv, r = new Rng(q.seed), g = this.ground, L0 = this.lamps.length, to = (x: number, z: number) => outOf({ x: q.x, z: q.z, r: q.a }, x, z);

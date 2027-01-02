@@ -41,7 +41,7 @@ export class Field {
     const h = new Int16Array(N + 1), st: number[] = []; let best = 0, out: { i: number; j: number; w: number; d: number } | null = null;
     for (let j = 0; j < N; j++) {
       for (let i = i0; i < N; i++) h[i] = this.g[j * N + i] ? 0 : h[i]! + 1; h[N] = 0; st.length = 0;
-      for (let i = i0; i <= N; i++) { while (st.length && h[st[st.length - 1]!]! >= h[i]!) { const t = h[st.pop()!]!, l = st.length ? st[st.length - 1]! + 1 : i0, w = i - l, q = Math.min(w, t) < 7 ? 0 : w * t * (1 + 0.9 * Math.max(-0.5, (j - t / 2 - HALF) / 80)); if (q > best) { best = q; out = { i: l, j: j - t + 1, w, d: t }; } } st.push(i); }
+      for (let i = i0; i <= N; i++) { while (st.length && h[st[st.length - 1]!]! >= h[i]!) { const t = h[st.pop()!]!, l = st.length ? st[st.length - 1]! + 1 : i0, w = i - l, q = Math.min(w, t) < 7 ? 0 : w * t * (1 + 2.4 * Math.max(-0.3, (j - t / 2 - HALF) / 80)); if (q > best) { best = q; out = { i: l, j: j - t + 1, w, d: t }; } } st.push(i); }
     }
     return out;
   }

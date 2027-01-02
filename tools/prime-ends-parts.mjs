@@ -33,6 +33,15 @@ export default ({ page, go, look, ok, E }) => { void page; const sun = +(E.SUN ?
     await go('away', async () => { await prime('curtains', { sun: 0.3 }); await run(6); return [N.finaleNow()?.stage ?? 'none', N.awaited(), Rg().end, LOG.slice(-8), hud(), G.mode]; }); await look(`a-away-${stage}`);
     await go('back', async () => { await there('throne', { sun: 0.3, back: 200 }); await put(0, 6, 140, 0, 8, 60); const t = await until(() => N.finaleNow(), 60); await run(3); return [t, N.finaleNow()?.stage, P.him.root.visible, LOG.slice(-5), hud()]; }); await look(`a-back-${stage}`);
   },
+  /** At his table: the rule put down, and out of the place before anything has been decided. */
+  async down() {
+    await go('the rule down', async (u) => { const { UP } = await import(u), t = UP.table; await put(t.x + 3, t.y + 0.1, t.z + 4, t.x, t.y + 1, t.z); await run(1); const o = [await e('right hand'), await pick('Put it down')]; await run(2); return [o, P.finale?.stage, Rg().side, hud()]; }, '/src/universe/capital/launch/timetable.ts
+src/game/capital/palace/throne.ts
+src/game/strange/house/ground.ts
+src/universe/capital/heights/forms.ts'); await look('d-face');
+    await go('away', async () => { if (G.talk.isOpen) G.talk.close(); await prime('curtains', { sun: 0.3 }); await run(6); return [N.finaleNow()?.stage ?? 'none', N.awaited(), Rg().end, LOG.slice(-6), hud()]; });
+    await go('back', async () => { await there('throne', { sun: 0.3, back: 200 }); await put(0, 6, 140, 0, 8, 60); const t = await until(() => N.finaleNow(), 60); await run(3); return [t, N.finaleNow()?.stage, N.finaleNow()?.kind, hud()]; }); await look('d-back');
+  },
   /** Notices, a festival, the phone: nobody speaks while it is on. */
   async quiet() {
     await go('nobody speaks', async () => { LOG.length = 0; const c = C(); let seen = []; const H = G.hud, f = H.toasts; c.say('A parcel', 'is waiting'); c.announce('The festival of lamps', 'has begun'); c.shout('A passer-by', 'Nice weather!'); seen.push(f.childElementCount, H.banner.classList.contains('on'), H.bark.classList.contains('on')); await run(120, 1 / 20); return [seen, LOG, P.finale?.stage]; });

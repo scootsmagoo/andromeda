@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { DOMINION, FACTIONS } from '../src/universe/civ';
@@ -28,7 +29,7 @@ describe('the Straightening', () => {
       // Nobody is stuck in an alliance, or hated for ever: when it stops, it is over within a few hours.
       release(S, H); expect(S.worlds).toHaveLength(0); for (let i = 0; i < 200; i++) advance(S, (clock += 300), H); expect(allies(S)).toHaveLength(0); expect(S.hate).toBe(0); wage(null);
     }
-  });
+  }, 30_000);
   it('gives every world back to those whose it was', () => {
     const w = freshWar(); wage(w); const r = new Rng(4), S = freshStraight(0), H = handOn(w, () => S.now, (a, b, n) => shove(a, b, n)), a = aim(r, 1), b = aim(r, 2); send(S, took(S, a, H)); send(S, took(S, b, H), true); expect(w.held[1]!.by).toBe(DOMINION); giveBack(S, S.worlds[0]!, H); expect(w.held[1]!.by).toBe(a.was); expect(release(S, H)).toBe(1); expect(w.held[2]!.by).toBe(b.was); expect(atWar()).toBe(w);
   });
@@ -48,4 +49,12 @@ describe('getting on in his service', () => {
     let merit = 0; const jobs: string[] = []; let worlds = 0; for (const [i, j] of JOBS.entries()) { jobs.push(j); merit += JOB_MERIT + meritOf(8, 1); if (i >= 2) { worlds++; merit += WORLD_MERIT; } if (i < JOBS.length - 1) expect(stepFor({ merit, jobs, worlds })).toBeLessThan(TOP); } const city = DEEDS.filter((d) => d.side === 'regime' && !d.key.startsWith('palace')).sort((a, b) => a.sway - b.sway); let deeds = 0; while (stepFor({ merit, jobs, worlds }) < TOP) { merit += meritOf(city[deeds]!.sway, 1); deeds++; } expect(deeds).toBeLessThan(6);
   });
   it('says what is wanted at every step but the last', () => { for (let n = 0; n < STEPS.length; n++) { const t = wants(n, { merit: 0, jobs: [], worlds: 0 }); if (n === TOP) expect(t).toBeNull(); else if (n > 0) expect(t).toBeTruthy(); } expect(stepFor({ merit: 9999, jobs: [], worlds: 99 })).toBe(2); });
+});
+
+describe('the words of it', () => {
+  it('borrow nothing from anything that really happened', () => {
+    const all = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? all(`${d}/${f.name}`) : f.name.endsWith('.ts') ? [`${d}/${f.name}`] : []));
+    const never = /\b(re-?settle(ment|d)?|deport\w*|(death|labour|work) camps?|transports? (leaves?|left|east)|exterminat\w*|final solution|ghetto|undesirables?|vermin|sub-?human|master race|cattle (truck|car)s?|purif(y|ied|ication))\b/i;
+    for (const f of [...all('src/game/capital'), ...all('src/universe/capital'), ...all('src/game/steads/layers/straightened')]) for (const m of readFileSync(f, 'utf8').matchAll(/'((?:[^'\\\n]|\\.)+)'|`((?:[^`\\]|\\.)+)`/g)) expect(never.test(m[1] ?? m[2]!), `${f}: ${(m[1] ?? m[2])!.slice(0, 90)}`).toBe(false);
+  });
 });

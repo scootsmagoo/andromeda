@@ -298,7 +298,7 @@ export class Game {
       star: () => world.sys.star, sys: () => world.sys, say, announce: (t, s = '', secs) => this.hud.announce(t, s, secs), store: () => storeSave(this.save), changed: () => this.owned(), cheer: (won) => (won ? this.audio.discover() : this.audio.alarm()),
     });
     this.empire = new Empire(this.deals, this.war, {
-      fans: () => this.save.fans, parade: () => this.save.strange.parade, out: () => !!this.outdoors && !reignOf(this.outdoors).his, whose: () => (this.mode === 'warp' || this.mode === 'title' ? -1 : world.sys.civ.faction?.id ?? -1), store: () => storeSave(this.save), say,
+      fans: () => this.save.fans, parade: () => this.save.strange.parade, ousted: () => { const e = (this.save.life.reign as { end?: string } | undefined)?.end; return e === 'free' || e === 'usurped'; }, whose: () => (this.mode === 'warp' || this.mode === 'title' ? -1 : world.sys.civ.faction?.id ?? -1), store: () => storeSave(this.save), say,
       quiet: () => !this.talk.isOpen && !this.strange.inside && !this.saga.vault?.inside && !this.combat.foe?.hostile && !this.armed.fight?.alarmed && !this.law.martial && this.fade > 0.9 && !this.slate && !this.wild.bare,
       shout: (n, l) => this.hud.shout(n, l), loose: () => { const t = this.locals.traffic, f = this.flight; return t && this.mode === 'ship' && f.mode === 'fly' && f.clear > 6000 && f.stationGap() > 8000 ? { pos: f.pos, traffic: t } : null; },
     });

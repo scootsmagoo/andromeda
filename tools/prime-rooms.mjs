@@ -1,5 +1,5 @@
 // Every room on Venar Prime that can be walked into from the street: triangles and calls of the dearest view, the processor's time, the longest steps on the way in.
-// SKY=small Q=medium node tools/shot.mjs tools/prime-rooms.mjs rooms|leaks [plots...]   DEEP=1 also rooms behind rooms, BY=n how many kinds to name of the dearest view. Rooms it finds by doing whatever a plot offers whose words sound like a way in (WORD=regex).
+// SKY=small Q=medium node tools/shot.mjs tools/prime-rooms.mjs rooms|leaks [plots...]   Rooms behind rooms are not walked. BY=n how many kinds to name of the dearest view. Rooms it finds by doing whatever a plot offers whose words sound like a way in (WORD=regex).
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, [what = 'rooms', ...ids]) => {
   await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });

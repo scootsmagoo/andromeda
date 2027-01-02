@@ -24,8 +24,6 @@ export const MAST = { x: 0, z: -12, deck: 212, r: 21, core: 5.2, top: 338, /** L
 const mast: PlotForm = (o, rng) => {
   const p = new Pen(o, rng), { x, z, deck, r, core, top, ring } = MAST; p.hue = BONE; p.drum(x, z, 40, 0, 0.5, S.Stone); p.drum(x, z, 34, 0.5, 1, S.Stone);
   p.next(); p.hue = [0.2, 0.22, 0.25]; p.drum(x, z, 20, 1, 15, S.Ribbon, 0.86); p.hue = BRASS; p.drum(x, z, 18.4, 15, 16.4, S.Metal); p.hue = STEEL; p.drum(x, z, 13, 16.4, 40, S.Metal, 0.56, 12); p.drum(x, z, core + 2, 40, deck - 9, S.Metal, 0.76, 12);
-  // Six legs come in to it, in steps.
-  for (let i = 0; i < 6; i++) { const a = i * 1.0472 + 0.5236, n = 15; p.next(); for (let k = 0; k < n; k++) { const f = k / (n - 1), R = 31 * (1 - f) ** 1.7 + 7.4, b = f * 148; p.hue = k % 5 === 4 ? RED : STEEL; p.add(x + Math.cos(a) * R, z + Math.sin(a) * R, 1.7 - f * 0.8, 1.7 - f * 0.8, b, b + 148 / (n - 1) + 1.6, 6, 0.94, S.Metal); } }
   for (const y of MAST.rungs) { p.next(); p.hue = [0.16, 0.17, 0.19]; p.drum(x, z, ring, y - 1, y, S.Solid, 1, 12); p.hue = RED; p.drum(x, z, ring - 3, y - 2.6, y - 1, S.Metal, 1.2, 12); }
   for (const [i, y] of [72, 88, 126, 142, 178, 190].entries()) { p.hue = i % 2 ? BRASS : STEEL; p.drum(x, z, 10.5 - i * 0.5, y, y + 1.3, S.Metal, 1, 12); }
   p.next(); p.hue = STEEL; p.drum(x, z, 7, deck - 15, deck - 5, S.Metal, 2.6); p.hue = [0.09, 0.1, 0.12]; p.drum(x, z, r - 1, deck - 5, deck - 1.2, S.Ribbon); p.hue = BRASS; p.drum(x, z, r, deck - 1.2, deck - 0.3, S.Metal); p.hue = [0.15, 0.14, 0.13]; p.drum(x, z, r - 0.1, deck - 0.3, deck, S.Solid);
@@ -39,7 +37,7 @@ const fans: PlotForm = (o, rng) => {
   const p = new Pen(o, rng), { y: Y, r, z, deep, hub, foot, t } = FAN; p.hue = BONE; p.drum(0, 0, foot + 7, 0, 0.5, S.Stone); p.hue = [0.58, 0.1, 0.12]; p.drum(0, 0, foot, 0.5, t - 2, S.Ribbon, 0.94); p.hue = BRASS; p.drum(0, 0, foot - 1, t - 2, t - 0.6, S.Metal); p.hue = [0.5, 0.06, 0.08]; p.drum(0, 0, foot - 2, t - 0.6, t + 8, S.Curtain, 0.5); p.hue = BRASS; p.drum(0, 0, 15, t + 8, t + 10, S.Metal);
   p.next(); p.hue = [0.62, 0.58, 0.5]; p.box(0, -4, 9, 7, t + 10, Y - hub - 2, S.Curtain, 0.8); p.hue = BRASS; p.box(0, -4, 9, 8, Y - hub - 2, Y - hub, S.Metal); p.hue = [0.5, 0.06, 0.08]; p.box(0, -11, 11, 12, Y - hub, Y + hub, S.Ribbon); p.hue = BRASS; p.box(0, -11, 9, 10.5, Y + hub, Y + hub + 2, S.Metal); p.hue = [0.12, 0.12, 0.13]; p.box(0, -24.5, 7, 1.5, Y - 6, Y + 6, S.Solid);
   // The guard: a hoop on its edge, in short pieces, as nothing here may lean.
-  const n = 40; p.next(); for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * 6.2832, c = Math.cos(a), q = Math.sin(a), half = (Math.PI * r) / n; p.hue = i % 10 === 4 || i % 10 === 5 ? [0.5, 0.06, 0.08] : BRASS; p.box(c * r, z, Math.abs(q) * half + 1.5, deep, Y + q * r - Math.abs(c) * half - 1.5, Y + q * r + Math.abs(c) * half + 1.5, S.Metal); }
+  const n = 72; p.next(); for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * 6.2832, c = Math.cos(a), q = Math.sin(a), half = (Math.PI * r) / n; p.hue = BRASS; p.box(c * r, z, Math.abs(q) * half + 1.5, deep, Y + q * r - Math.abs(c) * half - 1.5, Y + q * r + Math.abs(c) * half + 1.5, S.Metal); }
   p.hue = STEEL; for (const s of [-1, 1]) { p.box(s * (r + hub) * 0.5, z - deep + 0.5, (r - hub) * 0.5, 0.5, Y - 0.5, Y + 0.5, S.Metal); p.box(0, z - deep + 0.5, 0.5, 0.5, Y + (s > 0 ? hub : -r), Y + (s > 0 ? r : -hub), S.Metal); }
   p.hue = [0.5, 0.06, 0.08]; p.box(0, 3, 6, 4, Y - 6, Y + 6, S.Metal);
 };
@@ -59,7 +57,7 @@ export const LOT = { half: 13, z0: -30, z1: 58, /** House fronts: side, middle, 
 const PAINT: readonly Rgb[] = [[0.5, 0.3, 0.12], [0.2, 0.34, 0.36], [0.52, 0.45, 0.3], [0.36, 0.12, 0.08], [0.22, 0.3, 0.16], [0.45, 0.36, 0.4], [0.5, 0.42, 0.2]];
 const lot: PlotForm = (o, rng) => {
   const p = new Pen(o, rng), { half, fronts, sky, shed } = LOT;
-  for (const [i, [s, z, w, h]] of fronts.entries()) { p.next(); p.hue = PAINT[i]!; p.box(s * (half + 0.3), z, 0.3, w, 0, h, S.Solid); p.hue = [0.3, 0.19, 0.1]; for (const q of [-0.7, 0, 0.7]) { for (let k = 0; k < 4; k++) p.box(s * (half + 1 + k * 1.1), z + q * w, 0.55, 0.14, h * 0.72 * (1 - k / 4) - 0.9, h * 0.72 * (1 - k / 4), S.Wood); } }
+  for (const [i, [s, z, w, h]] of fronts.entries()) { p.next(); p.hue = PAINT[i]!; p.box(s * (half + 0.3), z, 0.3, w, 0, h, S.Solid); }
   p.next(); p.hue = [0.2, 0.42, 0.62]; p.box(0, sky.z, sky.hx, 0.8, 1, sky.t, S.Solid); p.hue = [0.3, 0.19, 0.1]; for (let i = 0; i < 9; i++) p.box(-sky.hx + 4 + i * ((sky.hx * 2 - 8) / 8), sky.z - 2.4, 0.4, 1.2, 0, sky.t - 3, S.Wood); for (const y of [12, 24, 36]) p.box(0, sky.z - 2.6, sky.hx, 0.3, y, y + 0.6, S.Wood);
   // Where the wet days are filmed.
   p.next(); p.hue = [0.34, 0.33, 0.3]; p.box(shed.x, shed.z, shed.hx, shed.hz, 0, shed.t, S.Industrial); for (let k = 0; k < 4; k++) p.box(shed.x, shed.z, shed.hx * Math.cos((k + 0.5) * 0.36), shed.hz, shed.t + k * 2, shed.t + k * 2 + 2, S.Metal);

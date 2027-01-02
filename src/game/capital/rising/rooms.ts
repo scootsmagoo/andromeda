@@ -24,7 +24,7 @@ import { LOOKS } from './scene';
 import * as P from './people';
 import { chat, cityOf, did, has, taleOf } from './save';
 
-const WOOD: Rgb = [0.2, 0.105, 0.05], BRASS: Rgb = [0.5, 0.33, 0.11], DARK: Rgb = [0.05, 0.045, 0.045], LAMP: Rgb = [1, 0.66, 0.32], PLUM: Rgb = [0.22, 0.03, 0.09], CREAM: Rgb = [0.62, 0.54, 0.4];
+const WOOD: Rgb = [0.2, 0.105, 0.05], BRASS: Rgb = [0.5, 0.33, 0.11], DARK: Rgb = [0.05, 0.045, 0.045], LAMP: Rgb = [1, 0.76, 0.5], PLUM: Rgb = [0.22, 0.03, 0.09], CREAM: Rgb = [0.62, 0.54, 0.4];
 type Make = (d: HallDeck, h: Live) => Generator<void, void>;
 function enter(c: Ctx, body: PlanetBody, key: string, name: string, at: THREE.Vector3, make: Make) {
   if (c.room) return; const dir = at.clone().normalize(), seed = hash32(0x71e, key.length, key.charCodeAt(0)), room = raise(c, { what: 'great', purpose: 'pleasure', name, town: 'Venar Prime', style: 'brass', seed, scheme: { key: `rise${key}` } as never, block: null as never }, (d, h) => { h.each(() => { if ((h as Live).busy && c.armed.drawn && c.walker) c.armed.draw(false, c.walker); }); return make(d, h as Live); });

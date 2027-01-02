@@ -35,7 +35,7 @@ void drape() {
   float hem = smoothstep(0.955 - px * 0.02, 0.96, vQ.y); c = mix(c, uHem, hem);
   float fold = 0.52 + 0.48 * vFold; rAlb = c * (0.84 + 0.3 * d.r) * mix(0.62, 1.12, fold);
   vec3 up = normalize(-vViewPosition - uPC); float night = 1.0 - smoothstep(-0.05, 0.12, dot(up, uSunV)), foot = vQ.y * vQ.y;
-  rEmit = rAlb * uSunE * max(dot(up, uSunV), 0.0) * 0.02 + rAlb * vec3(1.0, 0.72, 0.42) * night * (0.35 + 1.7 * foot) * uGlow;
+  rEmit = rAlb * uSunE * max(dot(up, uSunV), 0.0) * 0.02 + rAlb * vec3(1.0, 0.72, 0.42) * night * (0.16 + 0.95 * foot) * uGlow;
 }`;
 export interface DrapeOpts { w: number; h: number; folds: number; quilt?: boolean; cloth: readonly Rgb[]; given?: readonly boolean[]; hem?: Rgb; /** Metres the foot of it blows. */ wild?: number; lean?: boolean }
 export class Drape {

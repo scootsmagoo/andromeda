@@ -1,3 +1,4 @@
+import { inDoorway } from '../universe/capital/guide/doorway';
 import * as THREE from 'three';
 import { THREAD, CRIMSON, bills, drape, himself, screen } from './regalia';
 import { isPrime } from '../universe/capital';
@@ -94,7 +95,7 @@ export class CityStreet {
         const p = (f - 0.5) * len;
         if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) { last = null; continue; }
         const px = along ? off : p, pz = along ? p : off;
-        if (inClear(o.clear, px, pz, 0.6)) { last = null; continue; }
+        if (inClear(o.clear, px, pz, 0.6) || inDoorway(o, px, pz, 0.3)) { last = null; continue; }
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);

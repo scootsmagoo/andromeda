@@ -225,7 +225,7 @@ export class Hud {
   /** Seconds left in which whoever has just arrived is let look about: what nobody asked for waits its turn, and comes one at a time. */
   private still = 0; private turn = 0; private waits: { bark: boolean; what: () => void }[] = [];
   /** The name of where one is, and nothing else for a while. */
-  calm(secs: number, title = '', sub = '') { this.toasts.replaceChildren(); this.quiet(); this.waits.length = 0; if (title) { this.still = 0; this.announce(title, sub, secs); } this.still = secs; this.turn = 0; }
+  calm(secs: number, title = '', sub = '') { this.toasts.replaceChildren(); this.quiet(); this.waits.length = 0; if (title) { this.still = 0; this.announce(title, sub, secs); } this.still = secs; this.turn = 1.2; }
   /** The player has pressed something: whatever comes of that is said at once. */
   stir() { this.still = 0; }
   get calming() { return this.still > 0 || this.waits.length > 0; }

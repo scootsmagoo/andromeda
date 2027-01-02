@@ -3455,7 +3455,7 @@ export class Game {
     if (D.here?.body !== b) return;
     for (const s of D.sights(at)) marks.push({ key: s.key, pos: out(s.pos), label: s.label, sub: s.sub, kind: s.goal ? 'job' : 'poi', edge: s.goal });
     const d = D.here.origin.distanceTo(at);
-    if (!D.inside(at, 25) && d < 2600) marks.push({ key: 'quarter', pos: out(D.here.origin.clone().setLength(D.here.origin.length() + 9)), label: D.name, sub: `Shops, ${fmtDist(d)}`, kind: 'poi', edge: d < 700 });
+    if (!D.inside(at, 25) && d < (this.walker && this.near?.body.def.prime ? 260 : 2600)) marks.push({ key: 'quarter', pos: out(D.here.origin.clone().setLength(D.here.origin.length() + 9)), label: D.name, sub: `Shops, ${fmtDist(d)}`, kind: 'poi', edge: d < 700 });
   }
   private showMates(marks: Marker[], feet: THREE.Vector3) {
     for (const m of this.cabin.mates?.heads() ?? []) {

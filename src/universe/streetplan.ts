@@ -8,6 +8,7 @@ import { gathering } from './enclave/home-life';
 import { inClear } from './transit';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
 import { folkOf } from './zoning';
+import { inDoorway } from './capital/guide/doorway';
 import type { Vol } from './cityvol';
 
 /**
@@ -386,8 +387,9 @@ type Room = 'market' | 'night' | 'cafe' | 'garden' | 'pool' | 'sculpture' | 'amp
 /** Everything that stands about in a block outside its buildings. The same every time it is asked. */
 export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const all = planned(o, look, style);
-  // Nobody leaves a bench on the steps of the railway.
-  return o.clear ? all.filter((f) => !inClear(o.clear, f.x, f.z, 0.5)) : all;
+  // Nobody leaves a bench on the steps of the railway, or a tree where people stand to look at something.
+  const shut = o.plot ? (f: Fit) => f.t > 0.5 && inDoorway(o, f.x, f.z, 0.4) || f.k === 'tree' && inDoorway(o, f.x, f.z, 1.2) : null;
+  return o.clear || shut ? all.filter((f) => !inClear(o.clear, f.x, f.z, 0.5) && !shut?.(f)) : all;
 }
 function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const p = new Plan(o, look, style, new Rng(hash32(o.key, 0x57ee)));

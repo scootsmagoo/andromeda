@@ -10,6 +10,7 @@ import type { CityLook } from '../../../universe/citylook';
 import { whose } from '../../../universe/passers';
 import type { PeopleId } from '../../../universe/peoples';
 import { streetPlan, type Fit } from '../../../universe/streetplan';
+import { inDoorway } from '../../../universe/capital/guide/doorway';
 import { inClear } from '../../../universe/transit';
 
 /**
@@ -37,7 +38,7 @@ export function* pave(L: CityLayout, o: Block, height: (x: number, y: number, z:
   const sideXZ = (s: number, p: number, q: number): [number, number] => (s === 0 ? [x0 - q, p] : s === 1 ? [x1 + q, p] : s === 2 ? [p, z0 - q] : [p, z1 + q]);
   P.full = (s, p, q) => hits(...sideXZ(s, p, q), 0.25);
   // ---- People who are not going anywhere. First, so that those who are can go round them.
-  const add = (x: number, z: number, dx: number, dz: number, clip: ClipId, o2: Partial<Stand> = {}) => { const l = Math.hypot(dx, dz) || 1; P.stands.push({ x, z, dx: dx / l, dz: dz / l, clip, seed: r.seed(), who: -1, at: rel(x, z), face: new THREE.Vector3(), ...o2 }); };
+  const add = (x: number, z: number, dx: number, dz: number, clip: ClipId, o2: Partial<Stand> = {}) => { if (inDoorway(o, x, z, 0.5)) return; const l = Math.hypot(dx, dz) || 1; P.stands.push({ x, z, dx: dx / l, dz: dz / l, clip, seed: r.seed(), who: -1, at: rel(x, z), face: new THREE.Vector3(), ...o2 }); };
   const taken: { x: number; z: number; r: number }[] = [], free = (x: number, z: number, rr: number) => !hits(x, z, 0.3) && taken.every((t) => (t.x - x) ** 2 + (t.z - z) ** 2 > (t.r + rr) ** 2);
   for (const f of fits) { const dx = -Math.sin(f.a), dz = Math.cos(f.a); if (f.k === 'bench') { const n = r.weighted([[0, 1], [1, 2], [2, 4]] as const); for (let j = 0; j < n; j++) { const u = n === 1 ? r.range(-0.4, 0.4) : j ? 0.42 : -0.42; add(f.x + dz * u + dx * 0.12, f.z - dx * u + dz * 0.12, dx + (n > 1 ? (j ? -dz : dz) * 0.25 : 0), dz + (n > 1 ? (j ? dx : -dx) * 0.25 : 0), n > 1 && j === 0 ? 'chairtalk' : 'chair', { dry: true, with: j > 0 }); } } else if ((f.k === 'stall' || f.k === 'cart' || f.k === 'kiosk') && r.chance(0.85)) { const n = r.int(2, 6); for (let j = 0; j < n; j++) add(f.x + dx * (1.6 + j * 0.8) + dz * r.range(-0.2, 0.2), f.z + dz * (1.6 + j * 0.8) - dx * r.range(-0.2, 0.2), -dx, -dz, r.pick(['stand', 'folded', 'read', 'stand2', 'behind'] as ClipId[]), { has2: j % 3 === 1 ? 'shopping' : undefined }); } }
   for (let s = 0; s < 4; s++) {

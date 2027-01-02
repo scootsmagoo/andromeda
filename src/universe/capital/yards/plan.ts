@@ -67,7 +67,7 @@ export function* layout(f: Field, ward: WardId, seed: number, most: number, wish
     for (const i of all) {
       if (left <= 0) break; const a = i % nx, b = Math.floor(i / nx), x = q.i - HALF + a * (w + LANE) + w / 2, z = q.j - HALF + b * (d + LANE) + d / 2, low = z > 0 && Math.abs(x) - w / 2 < view * z + 9 && view > 0;
       // In a formal place the two ends of a row match, whatever they are.
-      const k = formal || Y.pairs ? `${Math.abs(a - (nx - 1) / 2)},${b},${low}` : `${i}`, had = kinds.get(k), kind = had?.[0] ?? pick(w, d, low), s = had?.[1] ?? r.seed(); kinds.set(k, [kind, s]);
+      const k = formal || Y.pairs ? `${Math.abs(a - (nx - 1) / 2)},${b},${low}` : `${i}`, was = kinds.get(k), had = was?.[0] === 'centre' ? undefined : was, kind = had?.[0] ?? pick(w, d, low), s = had?.[1] ?? r.seed(); kinds.set(k, [kind, s]);
       // It faces the nearest street, or the way in.
       const [x0, x1, z0, z1] = f.lot, e: [number, number][] = [[z1 - z - 12, 0], [x1 - x, Math.PI / 2], [z - z0, Math.PI], [x - x0, -Math.PI / 2]], face = e.reduce((p, c) => (c[0] < p[0] ? c : p))[1], turned = Math.abs(Math.sin(face)) > 0.5, room: Room = { x, z, hx: (turned ? d : w) / 2, hz: (turned ? w : d) / 2, a: face, kind, seed: s, low };
       out.push(room); left--; if (formal && left > 0) { out.push({ ...room, x: -x, a: -face, flip: true }); left--; }

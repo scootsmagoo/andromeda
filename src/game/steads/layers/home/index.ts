@@ -191,5 +191,5 @@ const cropsFor = (b: PlanetBody) => cropsOf(b.def.seed);
 /** Whichever page there is for a world, for the list of places. */
 export const pages = new WeakMap<PlanetBody, HomeLayer>();
 
-const layer: WorldLayer = { suits: (d) => peopled(d), make: (b, c) => new HomeLayer(b, c) };
+const layer: WorldLayer = { suits: (d) => peopled(d) || !!d.prime, make: (b, c) => new HomeLayer(b, c) };
 export default layer;

@@ -9,7 +9,8 @@ import { fools } from '../disguise';
 import { DARK, MotorPlace, OCHRE, PALE, RED, STEEL, V, WARM, WHITE, WOOD, type Act, type Ctx, type Opt, type Person, type PlanetBody, type PlotStead, type Rgb, type V3 } from '../motor/base';
 import type { Fire, Soul } from '../../places/open';
 import { had, mark } from './hook';
-import { Port } from './port';
+import { Seat } from '../../../render/seat';
+import { padBase, Port } from './port';
 import { kiosk, planter, railing } from './bits';
 
 const GATE = { x: -20, hx: 2.6, z: PAD.fence }, LIFT = { x: -37, z: -10.4 }, BRASS: Rgb = [0.5, 0.33, 0.11], STAFF: Rgb = [0.3, 0.16, 0.03], PIVOT = { x: -29.4, z: PAD.z }, LONG = 8.2;
@@ -22,9 +23,10 @@ const CLAMPS = [[-44, -30], [-30.6, -30], [-44, -13.6], [-31, -13.6]] as const;
 export class Gantry extends MotorPlace {
   private lift = { at: 0, go: null as number | null, mesh: null as THREE.Mesh | null, slab: null as { y: number } | null, y0: 0 }; private arm = { g: null as THREE.Group | null, slab: null as { x: number; z: number; r: number; y: number } | null, k: 0 }; private deck = 0; private crown = 0; private lookers: Public; private led: Led | null = null; private job: { left: Set<number>; end: number } | null = null; private wren: Person | null = null; private pim: Person | null = null; private full = ''; private cheer = 0; private burnt = 0; private warned = 0; private wash: Fire[] = []; private crew: Soul[] = []; private swept = false; /** Waiting on the bench, and where it was sat down on. */ private sat: V3 | null = null; private guards: Soul[] = [];
   constructor(s: PlotStead, b: PlanetBody, c: Ctx) {
-    super(s, b, c); this.moving = true; this.most = c.world.lean ? 9 : 16; this.lookers = new Public(b.lit, c.world.tex.detail, 420, c.world.pipe.depthUniforms); this.group.add(this.lookers.mesh); this.bin.push(this.lookers);
+    super(s, b, c); this.base = padBase(new Seat(b, s.dir, s.h, s.turn)); this.moving = true; this.most = c.world.lean ? 9 : 16; this.lookers = new Public(b.lit, c.world.tex.detail, 420, c.world.pipe.depthUniforms); this.group.add(this.lookers.mesh); this.bin.push(this.lookers);
     this.doors.push({ x: GATE.x, y: 5, z: GATE.z, label: 'Passengers’ gate', far: 80 }, { x: LIFT.x, y: 5, z: LIFT.z, label: 'Lift', sub: 'To the door of the ship', far: 60 }, { x: PAD.gallery.x, y: 6, z: -84, label: 'Blast gallery', far: 70 }); this.later(() => this.front()); this.later(() => this.tower()); this.finish(this.kit); this.later(() => this.moves()); this.later(() => this.folk());
   }
+  /** Never the port’s own number: it is nought until the port has settled, and then the arm hangs four metres under the door. */ private readonly base: number;
   private get port() { return Port.here; } private get s() { return this.port?.clock ?? -200; } private get home() { return !!this.port?.next.home; }
   /** The fence, the gate, the steps and what there is to buy on them. */
   private front() {
@@ -40,12 +42,12 @@ export class Gantry extends MotorPlace {
     for (const [x0, z0, x1, z1] of [[-22.4, 30, -33.4, 2], [-17.6, 30, -27.6, 0]] as const) for (let i = 0; i <= 7; i++) { const x = x0 + ((x1 - x0) * i) / 7, z = z0 + ((z1 - z0) * i) / 7, y = g(x, z); k.mat(BRASS); k.rod([x, y, z], [x, y + 1, z], 0.04, 6); k.ball(x, y + 1.02, z, 0.07, 6); if (i) { const q = x - (x1 - x0) / 7, w = z - (z1 - z0) / 7; k.mat(RED, K.leaf).bar([q, g(q, w) + 0.9, w], [x, y + 0.9, z], 0.05); } }
     for (const z of [-60, -70, -79]) { const x = PAD.gallery.x + 2.7; k.glow([1, 0.7, 0.4], 3).box(x, 4.4, z, 0.15, 0.2, 1.2); this.lamp(x - 0.5, 4.2, z, WARM, 1.6, 7); } { const y = g(15.4, -85); k.mat(DARK).box(PAD.gallery.x, y + 4.5, -84.4, 5, 0.7, 0.2, 0.02); k.text(this.signs, 'Gallery. Stay until it is quiet', PAD.gallery.x, y + 4.85, -84.2, 0.3, [1, 0.72, 0.36], 2, 4.7); }
     // Hoses and pipes to the pad, and the iris it comes up through.
-    const b = this.port?.base ?? PAD.top; k.mat(OCHRE, K.hazard); for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832, c = Math.cos(a), s = Math.sin(a); k.at(PAD.x + c * 27.4, b - 0.14, PAD.z + s * 27.4, () => k.box(0, 0, 0, 1.1, 0.16, 6, 0.02), -a); } k.mat([0.025, 0.024, 0.026], K.metal).lathe([[0, 0]], 6); k.at(PAD.x, b - 0.1, PAD.z, () => { k.mat([0.03, 0.028, 0.03], K.metal).lathe([[25.6, 0.06], [0, 0.06]], 40); k.glow([1, 0.34, 0.12], 2.2).lathe([[26.3, 0.04], [26.3, 0.14], [25.9, 0.14]], 48); });
+    const b = this.base; k.mat(OCHRE, K.hazard); for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832, c = Math.cos(a), s = Math.sin(a); k.at(PAD.x + c * 27.4, b - 0.14, PAD.z + s * 27.4, () => k.box(0, 0, 0, 1.1, 0.16, 6, 0.02), -a); } k.mat([0.025, 0.024, 0.026], K.metal).lathe([[0, 0]], 6); k.at(PAD.x, b - 0.1, PAD.z, () => { k.mat([0.03, 0.028, 0.03], K.metal).lathe([[25.6, 0.06], [0, 0.06]], 40); k.glow([1, 0.34, 0.12], 2.2).lathe([[26.3, 0.04], [26.3, 0.14], [25.9, 0.14]], 48); });
     for (const [x0, z0, x1, z1] of [[50, -37, 28, -28], [50, -16, 28, -20]] as const) { k.mat(STEEL); k.rod([x0, 2.8, z0], [x1, b + 0.5, z1], 0.5, 10); k.mat(OCHRE); k.rod([x0, 3.9, z0], [x1, b + 1.4, z1], 0.18, 8); }
   }
   /** Two decks: one where the door of the ship will be, and one at the top, for the view. */
   private tower() {
-    const k = this.kit, base = this.port?.base ?? 4, t = PAD.tower; this.deck = base + SHIP.door - 0.1; this.crown = base + PAD.crown - 1; for (const y of [this.deck, this.crown]) {
+    const k = this.kit, base = this.base, t = PAD.tower; this.deck = base + SHIP.door - 0.1; this.crown = base + PAD.crown - 1; for (const y of [this.deck, this.crown]) {
       const top = y === this.crown, x0 = -46, x1 = top ? -24 : -29.4, z0 = -32, z1 = -12.2; k.mat([0.16, 0.17, 0.18], K.deck).box((x0 + x1) / 2, y - 0.3, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, 0.03); this.S.slab({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: 0, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, y }); const r = (a: number, b: number, c: number, d: number) => railing(this, k, a, b, c, d, 1.15, y);
       r(x0, z0, x1, z0); r(x0, z0, x0, z1); if (top) r(x1, z0, x1, z1); else { r(x1, z0, x1, PAD.z - 1.9); r(x1, PAD.z + 1.9, x1, z1); } r(x0, z1, LIFT.x - 1.9, z1); r(LIFT.x + 1.9, z1, x1, z1); for (const [x, z] of [[x0 + 2, z0 + 2], [x1 - 2, z0 + 2], [x0 + 2, z1 - 2]] as const) { k.mat(STEEL).rod([x, y, z], [x, y + 3.2, z], 0.07, 6); k.glow(WARM, 4).ball(x, y + 3.3, z, 0.2, 8); this.lamp(x, y + 3, z, WARM, 2.6, 12); } this.S.box({ x: t.x - 2, z: t.z, r: 0, hx: 2.5, hz: 3.1, y0: y - 1, y1: y + 4 });
       k.mat(DARK).box(-34, y, z0 + 1.6, 3, 0.9, 0.9, 0.05); this.S.box({ x: -34, z: z0 + 1.6, r: 0, hx: 1.5, hz: 0.45, y0: y, y1: y + 0.9 });

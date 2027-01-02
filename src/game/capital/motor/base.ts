@@ -36,7 +36,7 @@ export abstract class MotorPlace extends PlotPlace {
   }
   /** Something to bump into as well as to see. */
   protected block(x: number, y: number, z: number, sx: number, sy: number, sz: number, bevel = 0.03, top = false, r = 0) { this.kit.at(x, y, z, () => this.kit.box(0, 0, 0, sx, sy, sz, bevel), r); this.S.box({ x, z, r, hx: sx / 2, hz: sz / 2, y0: y, y1: y + sy, top }); }
-  protected lamp(x: number, y: number, z: number, c: Rgb, p: number, r: number, far = false) { /* Big halls, and floors a long way down. */ this.lamps.push({ x, y, z, c, p: p * 2.4, r: r * 1.4, far }); }
+  protected lamp(x: number, y: number, z: number, c: Rgb, p: number, r: number, far = false) { /* Big halls, and floors a long way down. */ this.lamps.push({ x, y, z, c, p: p * 3.4, r: r * 1.5, far }); }
   protected stand(s: Stood) { this.stood.push(s); this.stale = 0; return s; }
   protected van(v: Van, k: number, a: number, b: number): Pick<Stood, 'seed' | 'coat'> { return { seed: vanSeed(v, k), coat: coatOf(a, b) }; }
   protected fresh() { this.stale = 0; }

@@ -205,7 +205,7 @@ export class Moon {
     });
     this.group = new Floating(world, this.centre); this.fx = new Floating(world, this.centre);
     const add = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; this.group.add(m); this.bin.push(g); return m; };
-    if (which === 0) { add(fitting()); add(frame()); } else if (which === 1) { const o = parts(); turned(o, BOB, 1, 160); add(made(o)); } else { add(square()); this.plane = add(planer()); this.plane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0))); }
+    if (which === 0) { add(fitting()); add(frame()); const g = new THREE.SphereGeometry(this.def.r - DEEP - DRUM - 260, 64, 40), dark = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.006, 0.0055, 0.007) }); this.lining = new THREE.Mesh(g, dark); this.lining.frustumCulled = false; this.group.add(this.lining); this.bin.push(g, dark); } else if (which === 1) { const o = parts(); turned(o, BOB, 1, 160); add(made(o)); } else { add(square()); this.plane = add(planer()); this.plane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0))); }
     const list = boxes(which), box = new THREE.BoxGeometry(1, 1, 1), n = box.getAttribute('position').count; box.setAttribute('aK', new THREE.Float32BufferAttribute(new Float32Array(n).fill(3), 1)); box.setAttribute('aL', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); box.setAttribute('aS', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 4)); box.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(list.map((b) => b.tone)), 1));
     this.fine = new THREE.InstancedMesh(box, mat, list.length); list.forEach((b, i) => this.fine.setMatrixAt(i, b.m)); this.fine.frustumCulled = false; this.group.add(this.fine);
     const deep = world.pipe.depthUniforms, em = { value: this.u.uGlow.value }; this.beams = new Beams(8, deep, this.time, em); this.lights = new Glints(96, deep, this.time); this.ember = emberMesh(900, { uTime: this.time, uEmber: em, uHeat: this.heat }); this.ember.visible = false; this.group.add(this.ember); this.beams.mesh.renderOrder = 3; this.fx.add(this.beams.mesh, this.lights.mesh);
@@ -218,12 +218,13 @@ export class Moon {
   gap(p: V3) { const l = p.distanceTo(this.centre); if (l > this.def.r * 3.2) return l - this.def.r * 2.4; const q = this.local(p, t0); if (this.broken > 0.5) return Math.max(-50, q.length() - this.def.r * CORE); return gapMoon(this.which, q.x, q.y, q.z, this.tilt); }
   /** Where the gun gathers, own axes. */
   muzzle(out = V()) { const r = this.def.r; return this.which === 0 ? out.set(0, -0.42, 0.907).multiplyScalar(r * 1.16) : this.which === 1 ? out.set(0, -r * 2.42, 0) : out.set(0, 0, FLAT + 2600); }
+  /** Behind the slats while they are shut: nobody sees stars through a moon. Gone as soon as one can go in. */ private lining: THREE.Mesh | null = null;
   private ways: V3[] = [];
   /** How much the city and its haze light up the side it sees. For those down there: from close by it is as dark as it is. */ pale = 0;
   update(dt: number, time: number, cam: V3) {
     this.time.value = time % 3600; const u = this.u, d = cam.distanceTo(this.centre), C = this.charge, s = this.shot, ease = (a: number, b: number, k: number) => a + (b - a) * (dt ? 1 - Math.exp(-dt * k) : 1);
     u.uCharge.value = ease(u.uCharge.value, Math.max(C, s?.power ?? 0), 5); u.uAlarm.value = ease(u.uAlarm.value, this.alarm, 2); u.uPower.value = ease(u.uPower.value, this.power, 0.8); u.uFlag.value = this.flag; u.uPale.value = this.pale; u.uTilt.value = this.tilt; u.uBreak.value = this.broken;
-    this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat); this.fine.visible = d < 420e3 && this.broken < 0.5;
+    this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat); this.fine.visible = d < 420e3 && this.broken < 0.5; if (this.lining) this.lining.visible = this.broken < 0.02 && Math.abs(this.tilt - SLANT.rest) < 0.03;
     const R = this.def.r, P = u.uPower.value, G = u.uGlow.value, T = this.time.value; this.beams.reset(); this.lights.reset();
     if (this.plane) { const at = -3000 + (this.power > 0.5 ? 5200 * Math.sin(time * 0.02) : -4000); this.plane.position.set(-FLAT - 20, 0, at); u.uWay.value.set(at, 0, 0); }
     // Riding lights: round the waist, and at the ends.

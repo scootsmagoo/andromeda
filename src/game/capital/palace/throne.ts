@@ -69,7 +69,7 @@ export class Throne extends PlotPlace {
   }
   /** The hall on top: glass all round, one chair, one table, and a great deal of floor to walk across while somebody watches. */
   private hall(k: Kit, lamp: (x: number, y: number, z: number, p?: number, r?: number, c?: Rgb) => void) {
-    const S = this.S, hx = TOWER.HX + 2, hz = TOWER.HZ + 1, H = TOWER.ROOF - F; k.mat([0.07, 0.066, 0.07], K.tile).sheet([-hx, F + 0.02, hz], [hx * 2, 0, 0], [0, 0, -hz * 2], 2); S.slab({ x: 0, z: 0, r: 0, hx: hx + 3, hz: hz + 4, y: F + 0.02 }); S.lid({ x: 0, z: 0, r: 0, hx: 60, hz: 30, y: TOWER.ROOF });
+    const S = this.S, hx = TOWER.HX + 2, hz = TOWER.HZ + 1, H = TOWER.ROOF - F; /* Honed, not polished: under a whole sky a shine comes out in patches. */ k.mat([0.062, 0.058, 0.062], K.leaf).sheet([-hx, F + 0.02, hz], [hx * 2, 0, 0], [0, 0, -hz * 2], 2); k.mat([0.3, 0.2, 0.07], K.leaf); for (let x = 6; x < hx; x += 4.5) for (const q of [-1, 1]) k.quad([q * x - 0.04, F + 0.028, hz], [q * x + 0.04, F + 0.028, hz], [q * x + 0.04, F + 0.028, -hz], [q * x - 0.04, F + 0.028, -hz]); S.slab({ x: 0, z: 0, r: 0, hx: hx + 3, hz: hz + 4, y: F + 0.02 }); S.lid({ x: 0, z: 0, r: 0, hx: 60, hz: 30, y: TOWER.ROOF });
     // Pale strips to the chair, and across the room to the window.
     k.mat([0.42, 0.39, 0.34], K.tile); k.sheet([-1.5, F + 0.035, hz - 1], [3, 0, 0], [0, 0, -2 * hz + 11], 2); k.mat(GILT, K.metal); for (const q of [-1, 1]) k.box(q * 1.62, F + 0.02, 5, 0.08, 0.02, 2 * hz - 12);
     for (const q of [-1, 1]) { // Mullions and a low sill, north and south; the walls of the two arms, east and west.

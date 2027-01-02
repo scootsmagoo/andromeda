@@ -97,7 +97,7 @@ export class Plan {
       const inward = along ? toward(-s, 0) : toward(0, -s), room = w - w * 0.42 - 1;
       const mix = all.filter(([k]) => size(k)[4] <= w);
       // Between lamps, in threes; the middle one is a tree wherever the street has trees.
-      const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port';
+      const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port' && !o.plot; /* A plot is there to be seen, and its yard has trees of its own. */
       let was: FitKind | null = null;
       for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
         const f = LAMPS[i]! + (j + 1) * 0.03, p = (f - 0.5) * L;

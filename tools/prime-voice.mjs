@@ -4,8 +4,10 @@
 //   mast [lift|ladder]  seize     up the Mast, and the transmitter        fans [button|comments]     press     lot
 //   grip=<n> among the words sets who holds the ward; end=free, straight or usurped; perf says what it costs
 import { play } from './lib/play.mjs';
+import { count, strict } from './strict.mjs';
 export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base), jobs = args.join(' ').split(/\s*\+\s*/).map((q) => q.split(' '));
+  if (process.env.NAN) await strict(page);
+  const { go, look: see, ok, done } = await play(page, shot, base), look = async (...a) => { const r = await see(...a); if (process.env.NAN) ok(`numbers in ${a[0]}`, (await page.evaluate(count)) === 'none'); return r; }, jobs = args.join(' ').split(/\s*\+\s*/).map((q) => q.split(' '));
   let sun = +(process.env.SUN ?? 0.55), grip = null, end = null, tag = '', at0 = '';
   const bare = (on = true) => page.evaluate((on) => { document.querySelectorAll('[class^=hud],.minimap,canvas.map').forEach((e) => (e.style.visibility = on ? 'hidden' : '')); G.save.third = false; if (G.walker) G.walker.third = false; }, on);
   const air = (name, from, to) => go(name, async ([from, to]) => { const p = await at(...from), q = await at(...to); if (G.walker) { G.board?.(); await run(0.3); } const b = G.world.nearest, f = G.flight, W = (v) => v.clone().applyQuaternion(b.quat).add(b.pos); f.take?.(); f.place(W(p), W(q)); f.vel.set(0, 0, 0); await run(2); f.place(W(p), W(q)); f.vel.set(0, 0, 0); G.ship.group && (G.ship.group.visible = false); return f.mode; }, [from, to]);

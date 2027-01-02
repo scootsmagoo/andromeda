@@ -5,7 +5,7 @@ import { DEEDS, WARDS, WARD_IDS, type Deed, type WardId } from '..';
  * test can play it from ten thousand states of the city and never be stuck. Nothing here minds in which order anything was done, or when:
  * deeds from before the player had ever heard of the Rising count as much as any.
  */
-export type Job = /** Seen what a bent line does. */ 'chalk' | /** Put words in his mouth. */ 'air' | /** Came back and found it raided. */ 'raid' | /** Pip, out of the van. */ 'van' | /** Found the room behind the screen. */ 'desk' | /** Settlers, home again. */ 'train' | /** The Mile, with the curtains drawn. */ 'curtain' | /** Everybody knows where they stand. */ 'eve' | /** Paid what it costs to come over. */ 'over';
+export type Job = /** Seen what a bent line does. */ 'chalk' | /** Put words in his mouth. */ 'air' | /** Came back and found it raided. */ 'raid' | /** Pip, out of the van. */ 'van' | /** Found the room behind the screen. */ 'desk' | /** Settlers, home again, by tram. */ 'train' | /** The Mile, with the curtains drawn. */ 'curtain' | /** Everybody knows where they stand. */ 'eve' | /** Paid what it costs to come over. */ 'over';
 export interface Tale {
   /** 0 never heard of them, 1 was given a reel of thread, 2 gave it back. */ seen: 0 | 1 | 2; /** Furthest chapter. */ ch: number; did: Job[]; /** Whom they have sat down with. */ met: string[];
   /** Lines bent, by ward. */ chalk: Partial<Record<WardId, number>>; /** What he was made to read out, a number to each gap. */ air: number[];
@@ -124,5 +124,5 @@ export function poll(vow: readonly number[], mine: string, seed = 7): { id: stri
 }
 /** Which of them goes first on the day, and what that is good for. */
 export const FIRST: readonly { id: string; label: string; note: string }[] = [
-  { id: 'plank', label: 'Hester Plank goes first', note: 'She has walked that step, and they know her' }, { id: 'tam', label: 'Tam Wend’s trains go first', note: 'More people, and sooner' }, { id: 'juno', label: 'Juno Tack goes first', note: 'So that the whole planet can see it' },
+  { id: 'plank', label: 'Hester Plank goes first', note: 'She has walked that step, and they know her' }, { id: 'tam', label: 'Tam Wend’s trams go first', note: 'More people, and sooner' }, { id: 'juno', label: 'Juno Tack goes first', note: 'So that the whole planet can see it' },
 ];

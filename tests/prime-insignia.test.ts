@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WARD_IDS, corner, metropole } from '../src/universe/capital';
-import { WAYS, fate, regalia, walls, worth, type Fitting, type Kind } from '../src/universe/capital/insignia/plan';
+import { WAYS, fate, masts, regalia, walls, worth, type Fitting, type Kind } from '../src/universe/capital/insignia/plan';
 import { CityLayout, type Block } from '../src/universe/citylayout';
 import { DOMINION, capitalStars } from '../src/universe/civ';
 import { generateSystem } from '../src/universe/system';
@@ -16,6 +16,10 @@ describe('the Paramount’s hand', () => {
   it('lies heaviest on the Straight Mile and hardly at all in the old streets', () => { const big: Kind[] = ['silk', 'screen', 'relief', 'seal', 'colossus']; for (const w of WARD_IDS) if (w !== 'palace') expect(count('palace', ...big)).toBeGreaterThan(count(w, ...big)); for (const w of WARD_IDS) { expect(count(w)).toBeGreaterThan(0); if (w !== 'oldtown' && w !== 'lowlights') for (const q of ['oldtown', 'lowlights'] as const) expect(count(w)).toBeGreaterThan(count(q)); } });
   it('shows pictures in the ward of the Voice, and leaves plots to their owners', () => { expect(count('voice', 'screen')).toBeGreaterThan(5); for (const w of WARD_IDS) for (const b of all.get(w)!) if (b.o.plot) expect(b.l.length).toBe(0); });
   it('is made of numbers, hangs clear of the street and no lower', () => { for (const w of WARD_IDS) for (const b of all.get(w)!) for (const f of b.l) { for (const n of [f.x, f.y, f.z, f.a, f.w, f.h, f.base]) expect(Number.isFinite(n)).toBe(true); expect(f.rank).toBeGreaterThanOrEqual(0); expect(f.rank).toBeLessThan(1); if (f.k === 'silk') expect(f.y - f.h - f.base).toBeGreaterThan(3); if (f.k === 'screen') expect(f.y - f.h / 2).toBeGreaterThan(f.free ? 4 : 6); } });
+  it('puts masts at the kerbs of every famous place once he is in for good, and nowhere else', () => {
+    for (const w of WARD_IDS) { const plots = all.get(w)!.filter((b) => b.o.plot), m = plots.flatMap((b) => masts(b.o, flat, clear)); expect(plots.length).toBeGreaterThan(0); expect(m.length).toBe(plots.length * 24); expect(new Set(m.map((f) => f.id)).size).toBe(m.length); for (const f of m) { expect(f.more && f.free).toBe(true); expect(f.y - f.h - f.base).toBeGreaterThan(3); } for (const b of plots) for (const f of masts(b.o, flat, clear)) { const [x0, x1, z0, z1] = b.o.lot; expect(f.x > x0 - 9 && f.x < x1 + 9 && f.z > z0 - 9 && f.z < z1 + 9).toBe(true); } }
+    const other = all.get('stacks')!.find((b) => !b.o.plot)!; expect(masts(other.o, flat, clear)).toEqual([]);
+  });
 });
 describe('what becomes of it', () => {
   const kinds: Kind[] = ['silk', 'seal', 'inlay', 'lid', 'screen', 'relief', 'horn', 'colossus', 'finial', 'holo'], r = Array.from({ length: 20 }, (_, i) => i / 20);

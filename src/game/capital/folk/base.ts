@@ -1,3 +1,4 @@
+import { cold } from './cold';
 import * as THREE from 'three';
 import { clamp, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
@@ -100,9 +101,12 @@ export abstract class FolkPlace extends PlotPlace {
   /** People with somewhere to be, and then somewhere else. */
   protected strollers(n: number, who: readonly (PeopleId | number)[], pts: readonly (readonly [number, number])[], o: { child?: boolean; pace?: number; act?: Soul['act'] } = {}) { for (let i = 0; i < n; i++) { const p = this.r.pick(pts), s = this.person({ id: `st${this.souls.length}`, who: this.r.pick(who), x: p[0] + this.r.range(-2, 2), z: p[1] + this.r.range(-2, 2), child: o.child, scale: this.r.range(0.94, 1.06) }); s.pace = o.pace ?? this.r.range(1, 1.5); if (o.act) s.act = o.act; this.wander.push({ s, pts, wait: this.r.range(0, 9) }); } }
   /** A talk with somebody, with the way out of it always last. */
-  ask(name: string, title: string, line: string, o: { label: string; note?: string; off?: string; pick(): void }[], c: Rgb = lightOf(this.who), at: V3L | null = null, bye = 'I should go') { this.c.audio.blip(); this.say({ name, title, css: css(c), at: at as never }, line, o, bye); }
+  ask(name: string, title: string, line: string, o: { label: string; note?: string; off?: string; pick(): void }[], c: Rgb = lightOf(this.who), at: V3L | null = null, bye = 'I should go') {
+    /* Somebody in his service hears what they think of it, once from each of them, before anything else is said. */ const first = this.frost.has(name) || (this.frost.size && this.reign.end) ? null : cold(this.reign, this.c, this.who); if (first) { this.frost.add(name); this.c.audio.blip(); return this.say({ name, title, css: css(c), at: at as never }, this.frost.size > 1 ? 'They have told me who you are.' : first, [{ label: this.reign.end ? 'Ask about something else' : 'Say nothing to that', pick: () => this.ask(name, title, line, o, c, at, bye) }], 'I should go'); }
+    this.c.audio.blip(); this.say({ name, title, css: css(c), at: at as never }, line, o, bye); }
   /** One more line from the same person, and then whatever they were being asked about. */
   tell(name: string, title: string, line: string, back: (() => void) | null, c?: Rgb) { this.ask(name, title, line, back ? [{ label: 'Something else', pick: back }] : [], c, null, 'Thank you'); }
+  private frost = new Set<string>();
   protected shutUp() { this.c.talk.close(); }
 
   // ---- Things to press E at
@@ -140,7 +144,7 @@ export abstract class FolkPlace extends PlotPlace {
   tick(dt: number) {
     if (!this.settled || this.far > 330) return; const t = this.t; this.feel(); this.cook(dt); for (const a of this.anims) a(dt, t);
     for (const w of this.wander) if (!w.s.goal && !w.s.march && (w.wait -= dt) < 0) { const p = w.pts[Math.floor(Math.random() * w.pts.length)]!; w.s.goal = V(p[0] + (Math.random() - 0.5) * 3, 0, p[1] + (Math.random() - 0.5) * 3); w.wait = 3 + Math.random() * 12; }
-    if (!this.greeted && this.far < 74 && this.c.feet && !this.c.talk.isOpen) { this.greeted = true; if (this.hail()) this.greet(); } if (this.quiet !== true) this.tune.play(this.who, clamp(1.25 - this.far / 95, 0, 1) * (this.c.room ? 0 : 1)); this.live(dt, t);
+    if (!this.greeted && this.far < 74 && this.c.feet && !this.c.talk.isOpen) { this.greeted = true; const say = cold(this.reign, this.c, this.who, true); if (say) this.c.shout('Somebody by the gate', say); else if (this.hail()) this.greet(); } if (this.quiet !== true) this.tune.play(this.who, clamp(1.25 - this.far / 95, 0, 1) * (this.c.room ? 0 : 1)); this.live(dt, t);
   }
   /** True while something else is the music. */ protected quiet = false;
   /** Whether a key has just gone down, for games of one's own. */ protected key(code: string) { return this.c.input.pressed(code as never); }

@@ -39,6 +39,7 @@ export const THRALE = {
   offer: 'He has got out. He is in a small chair with a parachute, in space, and the view is extraordinary. Everybody else is off. Do what you like to it. He is tired of the noise it makes.',
   flee: 'Ah. That is the big one. Group Captain Thrale would leave, if he were you. He very nearly wishes that he were.',
   out: 'There it goes. Look at it. It has never looked so much like him.',
+  mine: ['Group Captain Thrale has been lent to you. So has the moon. He would like to know which of the two you are going to take better care of.', 'Your moon is very well, thank you. Group Captain Thrale has had it dusted. He has told everybody that it was his idea to lend it.'],
   after: 'Two hundred and twelve, if you count the moon. He has decided to count the moon.',
   gone: 'Gone. He frightened them. He does that.',
   down: ['Group Captain Thrale waited while you were put back together. He is a gentleman. Again!', 'That was nearly very good. He clapped, but you would not have heard it.'],

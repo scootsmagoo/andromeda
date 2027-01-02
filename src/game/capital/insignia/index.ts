@@ -1,7 +1,8 @@
+import { HUSH } from '../../hush';
 import * as THREE from 'three';
 import { clamp, type Rgb } from '../../../core/math';
 import { hash32 } from '../../../core/rng';
-import { boots, casing, himselfIn, mule, plinth, pole, post, surround } from '../../../render/capital/insignia-hard';
+import { boots, casing, himselfIn, mast, mule, plinth, pole, post, surround } from '../../../render/capital/insignia-hard';
 import { MADE, Marks, type Mark } from '../../../render/capital/insignia-marks';
 import { PIC, Pics, SHOW, type Pic } from '../../../render/capital/insignia-pics';
 import { HUNG, Silk, WEAVE, type Cloth } from '../../../render/capital/insignia-silk';
@@ -10,7 +11,7 @@ import { SlowWork, tangents } from '../../../render/life-mesh';
 import type { PlanetBody } from '../../../render/planet';
 import { Soup, streetMaterial } from '../../../render/streetkit';
 import { WARDS, flavourOf, metropole, wardAt, type WardId } from '../../../universe/capital';
-import { WAYS, fate, regalia, worth, type Fate, type Fitting } from '../../../universe/capital/insignia/plan';
+import { WAYS, fate, masts, regalia, worth, type Fate, type Fitting } from '../../../universe/capital/insignia/plan';
 import type { Block, CityLayout } from '../../../universe/citylayout';
 import type { CityLook } from '../../../universe/citylook';
 import { streetPlan } from '../../../universe/streetplan';
@@ -56,7 +57,7 @@ export class Insignia implements Layer {
   private root = new THREE.Group(); private silk: Silk | null = null; private air: Silk | null = null; private tail: Silk | null = null; private marks: Marks | null = null; private pics: Pics | null = null; private ghost: Ghost | null = null; private beams: Beams | null = null; private mat: THREE.MeshStandardMaterial | null = null; private him = new Map<string, THREE.BufferGeometry>();
   private reach = 620; private dark = 0; private moving = new Set<Item>(); private seenDeeds = -1; private hour = -1; private told = 0; private lines: { t: number; f(): void }[] = []; private hushed = 0; private tunes: { I: Item; t: number } | null = null; private dial: Dial | null = null; private pin: { I: Item; t: number; hits: number; was: number } | null = null; private wing: Wing | null = null; private mule: { m: THREE.Mesh; t: number; from: V3; dir: V3; len: number; w: WardId | null; own: boolean } | null = null; private muleWait = 9; private gaze: Item | null = null;
   /** For scripts and the curious. */ cost = 0; worst = 0;
-  constructor(readonly body: PlanetBody, private c: Ctx) { this.R = reignOf(c); this.voice = new Voice(c.audio); this.stop = onReign((w) => this.turned(w)); this.root.matrixAutoUpdate = true; }
+  constructor(readonly body: PlanetBody, private c: Ctx) { this.R = reignOf(c); this.ends = this.R.end; this.voice = new Voice(c.audio); this.stop = onReign((w) => this.turned(w)); this.root.matrixAutoUpdate = true; }
   get bag(): Bag { const x = this.c.bag<Bag>('prime-insignia', freshBag); if (!mended.has(x)) { mendBag(x); mended.add(x); } return x; }
   /** Everything there is of his about here, nearest block first. */ get items() { return this.near.flatMap((p) => p.items); }
 
@@ -82,7 +83,7 @@ export class Insignia implements Layer {
     const w = wardAt(L, face, cx, cy), look = L.look(o), T = L.terrain!, g = [0, 0, 0, 0], d: [number, number, number] = [0, 0, 0]; for (let i = 0; i < 4; i++) { L.at(o, (i & 1 ? 0.5 : -0.5) * o.lu, (i & 2 ? 0.5 : -0.5) * o.lv, d); g[i] = T.height(d[0], d[1], d[2]) - o.ground; }
     const ground = (x: number, z: number) => { const s = x / o.lu + 0.5, t = z / o.lv + 0.5; return (g[0]! * (1 - s) + g[1]! * s) * (1 - t) + (g[2]! * (1 - s) + g[3]! * s) * t; }; yield;
     let sol: { x: number; z: number; r: number }[] | null = null; const solid = (x: number, z: number, r: number) => inClear(o.clear, x, z, r) || (sol ??= streetPlan(o, look, L.style).filter((f) => f.k !== 'sign' && f.t > 0.3 || f.k === 'tree').map((f) => ({ x: f.x, z: f.z, r: f.k === 'tree' ? 1.9 : Math.max(0.2, Math.max(f.hx, f.hz)) }))).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + r);
-    const list = regalia(o, WAYS[w ?? flavourOf(L, face, cx, cy) ?? 'else'], ground, solid); yield; if (this.L !== L) return;
+    const way = WAYS[w ?? flavourOf(L, face, cx, cy) ?? 'else'], list = [...regalia(o, way, ground, solid), ...masts(o, ground, solid)]; yield; if (this.L !== L) return;
     const eu = V(...o.eu), ev = V(...o.ev), dir = V(...o.dir), P: Patch = { key, o, w, p: dir.clone().multiplyScalar(L.R + o.ground), items: [], hard: null, worn: '-', look };
     /* Nobody who has just got rid of red and black puts up red and black. */ const gay = [...look.cloth.filter((c) => !(c[0] > 2.5 * c[1] && c[0] > 2.5 * c[2]) && Math.max(...c) > 0.08), ...GAY.slice(hash32(w ? w.length * 7 + w.charCodeAt(0) : 1, 3) % 3)].slice(0, 5) as Rgb[]; for (const f of list) {
       const s = Math.sin(f.a), k = Math.cos(f.a), ex = eu.clone().multiplyScalar(k).addScaledVector(ev, s), ez = ev.clone().multiplyScalar(k).addScaledVector(eu, -s), p = P.p.clone().addScaledVector(eu, f.x).addScaledVector(ev, f.z).addScaledVector(dir, f.y), on = (x: number, z: number) => p.clone().addScaledVector(ex, x).addScaledVector(ez, z).addScaledVector(dir, f.base - f.y);
@@ -95,11 +96,11 @@ export class Insignia implements Layer {
   /** Posts, poles and frames of one block in one piece, as they are now. */
   private harden(P: Patch) {
     const worn = P.items.map((i) => (i.f.k === 'horn' ? (i.cur === 'tipped' ? 't' : 'u') : i.f.k === 'screen' ? (i.cur === 'up' ? 's' : 'o') : this.there(i) ? '1' : '0')).join(''); if (worn === P.worn || !this.mat) return; P.worn = worn; P.hard?.geometry.dispose(); P.hard?.removeFromParent(); P.hard = null; const { o } = P, g = new Soup(); g.block(0, 0, 0, o.eu, o.ev, o.dir);
-    for (const i of P.items) { const f = i.f; if (!this.there(i)) continue; g.at(f.x, f.z, f.a, f.y); if (f.k === 'silk') pole(g, f.w, f.base - f.y, f.hand === 'gilt' || f.hand === 'state'); else if (f.k === 'screen') casing(g, f.w, f.h, f.base - f.y, -1.05, i.cur !== 'up', f.free); else if (f.k === 'relief') surround(g, f.w, f.h); else if (f.k === 'horn') post(g, f.h, i.cur === 'tipped', f.hand === 'stencil' || f.hand === 'scrawl'); else if (f.k === 'colossus') plinth(g, 4); }
+    for (const i of P.items) { const f = i.f; if (!this.there(i)) continue; g.at(f.x, f.z, f.a, f.y); if (f.k === 'silk') { pole(g, f.w, f.base - f.y, f.hand === 'gilt' || f.hand === 'state'); if (f.free) mast(g, f.base - f.y); } else if (f.k === 'screen') casing(g, f.w, f.h, f.base - f.y, -1.05, i.cur !== 'up', f.free); else if (f.k === 'relief') surround(g, f.w, f.h); else if (f.k === 'horn') post(g, f.h, i.cur === 'tipped', f.hand === 'stencil' || f.hand === 'scrawl'); else if (f.k === 'colossus') plinth(g, 4); }
     const G = g.build(130); if (!G) return; const M = new THREE.Mesh(G, this.mat); M.position.copy(P.p); M.castShadow = M.receiveShadow = true; this.body.group.add(M); P.hard = M;
   }
   /** Some of it is only put up once he is in for good. */
-  private there(i: Item) { return !i.f.more || this.R.end === 'straight'; }
+  private there(i: Item) { return !i.f.more || this.R.end === 'straight' || (!!i.f.free && this.R.end === 'usurped'); }
   private place(i: Item) {
     const { f, m } = i, p = a.copy(i.p).sub(this.anchor), X = b.copy(i.ex).negate(); up.set(...i.B.o.dir);
     if (f.k === 'inlay' || f.k === 'lid') m.makeBasis(X, i.ez, up).setPosition(p.addScaledVector(up, 0.035)); else m.makeBasis(X, up, i.ez).setPosition(p); i.draws = undefined;
@@ -118,7 +119,8 @@ export class Insignia implements Layer {
   /** Straight to it, when nobody is looking. */
   private snap(i: Item, w: Fate) { i.want = i.cur = w; i.wait = 0; i.face = faceOf(w); i.drop = i.v = i.rest = 0; i.slack = w === 'slack' ? 1 : 0; i.harm = w === 'chalk' ? 0.55 + 0.4 * i.f.seed : w === 'flicker' ? 0.7 : 0; i.on = w === 'down' ? 0 : 1; i.tip = w === 'fallen' ? 1 : 0; this.moving.delete(i); this.stir = true; }
   /** Something has happened in a ward, or to the whole planet. */
-  private turned(w: WardId | null) { this.news(); for (const P of this.patches.values()) if (P && (!w || P.w === w)) for (const i of P.items) this.ask(i); this.wait = Math.min(this.wait, 0.1); }
+  private ends: string | null = null;
+  private turned(w: WardId | null) { this.news(); const over = this.ends !== this.R.end; this.ends = this.R.end; /* What is only there under one end of it goes up, or away, all at once. */ if (over) { for (const P of this.patches.values()) if (P?.items.some((i) => i.f.more)) { for (const i of P.items) if (i.f.more) this.snap(i, this.due(i)); this.harden(P); } this.stir = true; } for (const P of this.patches.values()) if (P && (!w || P.w === w)) for (const i of P.items) this.ask(i); this.wait = Math.min(this.wait, 0.1); }
   private ask(i: Item, now = false) {
     const w = this.due(i); if (w === i.want && !now) return; const d = i.p.distanceTo(this.c.near); i.want = w; if (d > 260 || !this.L) { this.snap(i, w); this.harden(i.B); return; } i.wait = now ? 0 : 0.4 + Math.random() * 8 + (i.face && i.f.k === 'silk' ? 0 : 2); this.moving.add(i);
   }
@@ -217,7 +219,7 @@ export class Insignia implements Layer {
   private horns(c: Ctx, far: number) { let best: Item | null = null, d = far; for (const P of this.near) for (const i of P.items) if (i.f.k === 'horn' && this.there(i)) { const e = i.hand!.distanceTo(c.near); if (e < d) { d = e; best = i; } } return best; }
   private post(c: Ctx, dt: number) {
     const h = Math.floor(hourAt(this.body, a.copy(c.near).normalize()) / 3); if (this.hour < 0) this.hour = h;
-    if (h !== this.hour) { this.hour = h; const i = this.told <= 0 && !c.talk.isOpen && !this.pin ? this.horns(c, 75) : null; if (i) { this.told = 80; const k = this.loud(i, 130); if (i.cur === 'tipped') { const own = this.grip(i.B) < 25; if (own) { c.shout('Loudspeaker', some(THEIRS)); } this.tunes = { I: i, t: 45 }; } else if (this.R.his) { this.voice.hour(k, 26); const line = some(this.R.end === 'straight' ? [...WORSE, ...HORN] : HORN); this.lines.push({ t: 1.8, f: () => this.c.shout('Loudspeaker', line) }); } } }
+    if (h !== this.hour) { this.hour = h; /* Not while he is standing beside one. */ const i = this.told <= 0 && !HUSH.on() && !c.talk.isOpen && !this.pin ? this.horns(c, 75) : null; if (i) { this.told = 80; const k = this.loud(i, 130); if (i.cur === 'tipped') { const own = this.grip(i.B) < 25; if (own) { c.shout('Loudspeaker', some(THEIRS)); } this.tunes = { I: i, t: 45 }; } else if (this.R.his) { this.voice.hour(k, 26); const line = some(this.R.end === 'straight' ? [...WORSE, ...HORN] : HORN); this.lines.push({ t: 1.8, f: () => this.c.shout('Loudspeaker', line) }); } } }
     const T = this.tunes; if (T) { T.t -= dt; const k = this.loud(T.I, 95); this.voice.tune(k * Math.min(1, T.t) * 0.9, Math.floor(T.I.f.seed * 99)); if (T.t <= 0 || T.I.cur !== 'tipped') this.tunes = null; }
   }
 
@@ -277,7 +279,7 @@ export class Insignia implements Layer {
 
   collide(p: V3, r: number) {
     for (const P of this.near) { if (P.p.distanceToSquared(p) > 130 * 130) break; for (const i of P.items) {
-      const f = i.f; if (f.k === 'horn' && this.there(i)) { a.copy(p).sub(i.hand!); up.set(...P.o.dir); const h = a.dot(up); if (h > 5 || h < -2) continue; a.addScaledVector(up, -h); const d = a.length(), m = r + 0.27; if (d < m && d > 1e-4) p.addScaledVector(a, (m - d) / d); }
+      const f = i.f; if ((f.k === 'horn' || f.free && f.k === 'silk') && this.there(i)) { a.copy(p).sub(f.k === 'horn' ? i.hand! : i.p); up.set(...P.o.dir); const h = a.dot(up) + (f.k === 'horn' ? 0 : f.y - f.base); if (h > 5 || h < -2) continue; if (f.k !== 'horn') a.addScaledVector(up, f.y - f.base); a.addScaledVector(up, -h); const d = a.length(), m = r + 0.27; if (d < m && d > 1e-4) p.addScaledVector(a, (m - d) / d); }
       else if (f.k === 'screen' && f.free) { up.set(...P.o.dir); for (const e of [-1, 1]) { a.copy(p).sub(i.p).addScaledVector(i.ex, -e * f.w * 0.72).addScaledVector(i.ez, 0.45); const h = a.dot(up) + f.y - f.base; if (h > 6 || h < -2) continue; const x = a.dot(i.ex), z = a.dot(i.ez), dx = 0.8 + r - Math.abs(x), dz = 1 + r - Math.abs(z); if (dx > 0 && dz > 0) p.addScaledVector(dx < dz ? i.ex : i.ez, dx < dz ? (x < 0 ? -dx : dx) : z < 0 ? -dz : dz); } }
       else if (f.k === 'colossus' && i.tip >= 1) { const s = f.h / 2.24; a.copy(p).sub(i.hand!); up.set(...P.o.dir); if (a.dot(up) > 0.7 * s) continue; const z = a.dot(i.ez), x = a.dot(i.ex), z0 = -1, z1 = 1.66 * s, w = 0.4 * s + r; if (z > z0 - r && z < z1 + r && Math.abs(x) < w) { const dx = w - Math.abs(x), dz = z1 + r - z; if (dz < dx) p.addScaledVector(i.ez, dz); else p.addScaledVector(i.ex, x < 0 ? -dx : dx); } }
     } }

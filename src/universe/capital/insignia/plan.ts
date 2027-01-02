@@ -16,7 +16,7 @@ export type Hand = 'state' | 'gilt' | 'neon' | 'stencil' | 'scrawl';
 export interface Fitting {
   /** In saves and events: block and number. */ id: string; k: Kind; x: number; y: number; z: number; /** Turn, as the street's own things have it: the front looks along (-sin a, cos a). */ a: number;
   /** Half width; and height, or length of cloth. */ w: number; h: number; /** What is under it: the paving, or the roof it hangs over. */ base: number;
-  /** Who goes first, 0 to 1, when a ward wavers. */ rank: number; seed: number; hand: Hand; /** Only there once he is in for good. */ more?: boolean; /** A screen on legs of its own. */ free?: boolean; /** Hung on an upper storey that stands back: metres out to the pavement, where its rope comes down. */ out?: number;
+  /** Who goes first, 0 to 1, when a ward wavers. */ rank: number; seed: number; hand: Hand; /** Only there once he is in for good. */ more?: boolean; /** A screen on legs of its own, or cloth on a mast. */ free?: boolean; /** Hung on an upper storey that stands back: metres out to the pavement, where its rope comes down. */ out?: number;
 }
 interface Way { hand: Hand; /** Share of blocks with something on a front. */ many: number; /** What. */ mix: Partial<Record<Front, number>>; /** Posts to a block, on average. */ horns: number; lids: boolean }
 type Front = 'pair' | 'one' | 'row' | 'screen' | 'relief' | 'seal';
@@ -97,6 +97,20 @@ export function regalia(o: Block, way: Way, ground: Ground, stood: (x: number, z
       if (solid(x, z, 0.8) || out.some((f) => f.k === 'horn' && Math.hypot(f.x - x, f.z - z) < 50)) continue; add('horn', x, ground(x, z), z, along ? Math.atan2(e, 0) : Math.atan2(0, -e), 0.5, 5.4, 0); break;
     }
     if (way.lids) for (const side of [0, 1]) if (r.chance(0.6)) { const p = r.pick([-0.19, 0.06, 0.31]) * (side ? o.lu : o.lv), q = -(side ? o.lv : o.lu) / 2 + roadHalf(side ? o.cy : o.cx) * 0.45; const x = side ? p : q, z = side ? q : p; add('lid', x, ground(x, z), z, r.pick([0, Math.PI / 2]), 0.46, 0.46, 0); }
+  }
+  return out;
+}
+
+/** Masts with long cloth at the kerbs of a block with something famous on it: put up once he is in for good, and left up, without the mark, by whoever sits down in his chair. */
+export function masts(o: Block, ground: Ground, stood: (x: number, z: number, r: number) => boolean): Fitting[] {
+  const out: Fitting[] = []; if (!o.plot) return out; const r = new Rng(hash32(o.key, 0x3a57));
+  for (let side = 0; side < 4; side++) {
+    const along = side < 2, e = side & 1 ? 1 : -1, len = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rw = roadHalf((along ? o.cx : o.cy) + (e > 0 ? 1 : 0)), off = e * (W / 2 - rw - 1.3);
+    for (const q of [-0.34, -0.2, -0.09, 0.09, 0.2, 0.34]) {
+      const p = q * len, x = along ? off : p, z = along ? p : off; if (stood(x, z, 0.5)) continue;
+      // The two in the middle look across the road, and the others look along it.
+      const a = (along ? Math.atan2(-e, 0) : Math.atan2(0, e)) + (Math.abs(q) < 0.1 ? 0 : (Math.PI / 2) * Math.sign(q)), g = ground(x, z); out.push({ id: `${o.key}:m${side}${q}`, k: 'silk', x, y: g + 9.6, z, a, w: 0.85, h: 6.4, base: g, rank: r.next(), seed: r.next(), /* His own weave, in every ward: by now he need not ask. */ hand: 'state', more: true, free: true });
+    }
   }
   return out;
 }

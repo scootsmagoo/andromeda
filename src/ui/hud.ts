@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HUSH } from '../game/hush';
 import { mapBox } from './minimap';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
@@ -227,17 +228,20 @@ export class Hud {
   /** The name of where one is, and nothing else for a while. */
   calm(secs: number, title = '', sub = '') { this.toasts.replaceChildren(); this.quiet(); this.waits.length = 0; if (title) { this.still = 0; this.announce(title, sub, secs); } this.still = secs; this.turn = 1.2; }
   /** The player has pressed something: whatever comes of that is said at once. */
-  stir() { this.still = 0; }
+  stir() { this.still = 0; this.struck = 0; }
+  /** Seconds since then. While something is on that is to be left alone, only it speaks, and whatever a key has just been pressed for; notices are kept until afterwards, the last two of them, and the rest goes unsaid. */
+  private struck = 9; private get hushed() { return !this.now && HUSH.on() && !HUSH.mine && this.struck > 0.3; }
   /** Somebody’s words, a notice or the name of a place is up. */
   get speaking() { return this.bark.classList.contains('on') || this.banner.classList.contains('on') || this.toasts.childElementCount > 0; }
   get calming() { return this.still > 0 || this.waits.length > 0; }
   /** Every frame, in the game's own seconds. */
-  pace(dt: number) { if (this.still > 0) { this.still -= dt; return; } if (!this.waits.length || (this.turn -= dt) > 0) return; this.now = true; this.waits.shift()!.what(); this.now = false; this.turn = 5.5; }
+  pace(dt: number) { this.struck += dt; if (HUSH.on()) { this.turn = 4; return; } if (this.still > 0) { this.still -= dt; return; } if (!this.waits.length || (this.turn -= dt) > 0) return; this.now = true; this.waits.shift()!.what(); this.now = false; this.turn = 5.5; }
   private now = false;
   /** Whether it has to wait. No more than two things of a kind do: older news is no news. */
   private later(bark: boolean, what: () => void) { if (this.now || !this.calming || (this.still <= 0 && !bark)) return false; const same = this.waits.filter((w) => w.bark === bark); if (same.length > (bark ? 0 : 1)) this.waits.splice(this.waits.indexOf(same[0]!), 1); this.waits.push({ bark, what }); return true; }
   /** Shouted by somebody nearby. */
   shout(name: string, text: string) {
+    if (this.hushed) return;
     if (this.later(true, () => this.shout(name, text))) return;
     setText(this.barkN, name);
     setText(this.barkT, text);
@@ -289,6 +293,7 @@ export class Hud {
   /** Whoever was speaking is not here any more. */
   quiet() { clearTimeout(this.barkTimer); this.bark.classList.remove('on'); }
   toast(title: string, sub = '') {
+    if (this.hushed) { this.waits = this.waits.filter((w) => !w.bark).slice(-1); this.waits.push({ bark: false, what: () => this.toast(title, sub) }); return; }
     if (this.later(false, () => this.toast(title, sub))) return;
     for (const old of [...this.toasts.children]) if (old.firstChild?.textContent === title) old.remove();
     const t = el('div', 'hud-toast', el('b', '', title), sub && el('span', '', sub));
@@ -302,6 +307,7 @@ export class Hud {
   waiting(what: string) { if (this.waitBox.textContent !== what) { this.waitBox.textContent = what; this.root.classList.toggle('dark', !!what); } }
   private waitBox = el('div', 'hud-wait');
   announce(title: string, sub: string, secs = 5) {
+    if (this.hushed) return;
     if (this.still > 0) return;
     setText(this.bannerT, title);
     setText(this.bannerS, sub);

@@ -1,3 +1,4 @@
+import { HUSH } from '../../hush';
 import { Rng, hash32 } from '../../../core/rng';
 import type { PlanetBody } from '../../../render/planet';
 import { HOUR_EVERY, HOUR_LONG, happening, possible, type HapId, type Kind } from '../../../universe/capital/crowds/plan';
@@ -72,7 +73,7 @@ export class Street {
 
   // ---- The hour
 
-  private strike() { const F = this.flow, c = this.c, R = this.K.R; if (!R.his || F.grip < 12 || F.curfew) return; F.straight = HOUR_LONG; this.moved = 0; this.seenSlack = 20; const B = this.bag; if (!(B.told & 1)) { B.told |= 1; c.keep(); c.say('The loudspeakers are speaking', 'Everybody stands up straight until they stop. Nobody can make you'); } }
+  private strike() { const F = this.flow, c = this.c, R = this.K.R; if (!R.his || F.grip < 12 || F.curfew || HUSH.on()) return; F.straight = HOUR_LONG; this.moved = 0; this.seenSlack = 20; const B = this.bag; if (!(B.told & 1)) { B.told |= 1; c.keep(); c.say('The loudspeakers are speaking', 'Everybody stands up straight until they stop. Nobody can make you'); } }
   private stood(dt: number) {
     const F = this.flow, c = this.c, was = F.straight; if (was <= 0) return; const v = c.walker?.vel.length() ?? 0, feet = !!c.feet; if (feet && was < HOUR_LONG - 2.5) { if (v > 0.5) this.moved += dt; }
     if (was - dt <= 0 && feet && F.round(c.near, 30) > 8) { const P = F.here; if (this.moved < 0.3) { if (this.K.R.side === 'regime') this.K.R.do('crowds.straight'); if (P?.ward && this.K.R.side === 'regime') this.K.R.sway(P.ward, 0.3, 'Even the visitors are standing up straight.'); } else if (this.moved > 5) { const n = this.K.R.do('crowds.crooked'); this.K.regard(P).add(1 / (1 + 0.2 * n)); if (P?.ward) this.K.R.sway(P.ward, -0.6 / (1 + 0.2 * n), 'Somebody walked about while he was speaking.'); F.stare(c.near, 14, 2.5, 0.7); let w = false; for (const f of F.folk) if (f.p.distanceTo(c.near) < 16 && this.kindOf(f) === 'warden') w = true; if (w && !fools(c, 1)) { c.shout('Warden', 'You there. He was speaking. Your feet were answering.'); c.law.report('insult', c.near); } else if (this.hushed <= 0) { this.hushed = 12; if (n < 6 || n % 5 === 0) c.shout('Somebody going by', ['You walked. All the way through it. I did not know one could.', 'I saw that. I moved a toe. It was marvellous.', 'He said stand, and you went for a stroll. My mother would like you.', 'I nearly scratched my nose. Next time I will.', 'You have a very loud way of walking when nobody else is.'][(n - 1) % 5]!); } } }
@@ -82,7 +83,7 @@ export class Street {
   // ---- After hours
 
   private curfew(dt: number) {
-    const F = this.flow, c = this.c, on = F.curfew; if (on && !this.was && c.feet && !this.run) { const B = this.bag; if (!(B.told & 2)) { B.told |= 2; c.keep(); } c.say('Curfew', 'Nobody may be out until five. Somebody is holding a back door open: get there without the lanterns seeing you'); this.K.V.hour(0.5, 8); this.open(); } this.was = on;
+    const F = this.flow, c = this.c, on = F.curfew && !HUSH.on(); if (on && !this.was && c.feet && !this.run) { const B = this.bag; if (!(B.told & 2)) { B.told |= 2; c.keep(); } c.say('Curfew', 'Nobody may be out until five. Somebody is holding a back door open: get there without the lanterns seeing you'); this.K.V.hour(0.5, 8); this.open(); } this.was = on;
     const Q = this.run; if (!Q) return; Q.t += dt; if (!on || Q.over || !c.feet || Q.door.distanceTo(c.near) > 420) { if (c.feet || !on || Q.over) this.close(); return; }
     Q.near = 99; for (const w of Q.watch) {
       const A = w.A, S = w.P.sides[w.s]!; if (A.down) continue; if (!A.goal) { w.way = -w.way; A.goal = new Spot(w.P, S, w.way > 0 ? S.hi - 2 : S.lo + 2, this.body).pt(0, S.w * 0.6); A.clip = 'held'; A.pace = 1.35; }

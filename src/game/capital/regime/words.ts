@@ -33,7 +33,7 @@ export const SUSPECTS: readonly Suspect[] = [
 export const MOVED: readonly { who: string; from: string; was: string; now: string }[] = [
   { who: 'Wren Pell, and a dog', from: 'Eleven Plumb Street', was: 'She kept bees on the roof. He had the bees moved first', now: 'Her sister is told where she is' },
   { who: 'The Harkers, all seven', from: 'Number four, behind the tram sheds', was: 'They had one table, and it was round', now: 'They are sent the table' },
-  { who: 'Mrs Cordelia Amberley', from: 'Nine Oldtown Steps', was: 'Soup on Thursdays, for whoever came up. She has a son at the Bureau', now: 'Somebody at the front desk begins to cry' },
+  { who: 'Mrs Cordelia Amberley', from: 'Nine, Old Crook Street', was: 'Soup on Thursdays, for whoever came up. She has a son at the Bureau', now: 'Somebody at the front desk begins to cry' },
   { who: 'Odo Finch, piano tuner', from: 'The Songmakers’ yard', was: 'There was a piano on every floor, and he could hear which of them was sad', now: 'A piano is played, two streets away' },
   { who: 'Everybody at the corner table', from: 'The Crooked Mile', was: 'Nobody knows their names. They were always there. They had a joke about a goose', now: 'Somebody, somewhere, tells it' },
 ];

@@ -85,5 +85,5 @@ export class Life implements Layer {
   goal() { const r = ON.run; if (!r || this.c.room) return null; if (r.job === 'notices') return { title: 'Hand out three notices', step: `${r.doors.filter((q) => !q).length} doors left: ${DOORS.filter((_, i) => !r.doors[i]).map((d) => d.name).join(', ')}` }; if (r.job === 'parade') return { title: 'March at the head of a parade', step: this.march ? 'Walk down the line, towards the palace' : 'Go to the Long Gallery, on the Straight Mile' }; return { title: 'Escort a settler fleet', step: 'Go to your ship and fly up. They wait over the city' }; }
   dispose() { for (const f of this.off) f(); for (const q of this.all()) q.dispose(); this.doors.clear(); this.statues.clear(); this.officer = this.guards = this.march = null; this.beams?.dispose(); this.crowd?.dispose(); this.sweep(); this.hall.removeFromParent(); this.fleet = null; }
 }
-/** Whether a spot is inside a building of the street. */
-function blockedAt(c: Ctx, p: V3): boolean { const q = c as Ctx & { city: { inside?(p: V3): boolean } | null }; return !!q.city?.inside?.(p); }
+/** Whether a spot is inside a building of the street. Planet axes. */
+function blockedAt(c: Ctx, p: V3): boolean { return !!c.city?.layout.collide(p.clone(), 0.5, p.length()); }

@@ -324,9 +324,11 @@ export class World {
   /** Whether to do with fewer of everything: on low and on least. `lean` is a number and never nothing, so it is no good for asking. */
   get thrifty() { return this.quality === 'low'; }
   get tier(): Tier { return this.least ? 'least' : this.quality; }
+  /** In a room with no sun in it: nothing there casts a shadow that anybody could see, so none is drawn. */ shut = false;
   /** Shadows are a second drawing of everything near. Where time is short, somebody on foot gets a new one every other frame. */
   private spare = false; private cast = false; private castOn: PlanetBody | null = null; private castAt = new THREE.Vector3(); private shift = new THREE.Matrix4();
   private shade() {
+    if (this.shut && this.sealed && !this.sealedSun && this.sun.shadow.map) { this.cast = false; this.renderer.shadowMap.autoUpdate = false; return; }
     const n = this.nearest, here = n.toLocal(this.camPos, this.spot), step = here.distanceTo(this.castAt), old = this.cast && this.spare && this.onFoot && !this.sealed && this.castOn === n && step < 0.35 && this.sun.shadow.map;
     this.cast = !old; this.renderer.shadowMap.autoUpdate = !old;
     // The world is drawn as seen from the eye, so last frame's shadows are out by as far as the eye has gone since.

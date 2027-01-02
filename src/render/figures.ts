@@ -138,7 +138,7 @@ export interface Piece {
   a: THREE.Vector3; b: THREE.Vector3; pa: THREE.Vector3; pb: THREE.Vector3; turn: THREE.Quaternion; mid0: THREE.Vector3; place0: THREE.Matrix4;
   /** Hardest knock in the last update, metres a second. */ knock: number; rgb: Rgb;
 }
-interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Array; at: THREE.InstancedBufferAttribute; n: number }
+interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; /** Casts its shadow. */ cast?: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Array; at: THREE.InstancedBufferAttribute; n: number }
 /** Who somebody turned out to be. */
 interface Who { body: number; head: number; size: number; hair: Rgb; /** Which of the peoples, and what sort of one: see kin.ts. */ kin?: number; sort?: number; own?: number }
 /** Bodies of the peoples come after everybody else's, two each. */
@@ -220,9 +220,14 @@ export class Figures {
       const o = new THREE.InstancedBufferGeometry(), room = (l === 0 ? Math.min(this.fine, this.max) : this.max) + PIECES, rows = new Float32Array(room), at = new THREE.InstancedBufferAttribute(rows, 1).setUsage(THREE.DynamicDrawUsage);
       for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.getAttribute(k)); o.setIndex(g.index); o.setAttribute('aRow', at); o.instanceCount = 0;
       const m = new THREE.Mesh(o, mats[l]!);
-      m.frustumCulled = false; m.visible = false; m.receiveShadow = true; m.castShadow = l < 2; m.customDepthMaterial = D; m.name = `${what}-${b.name}`;
-      this.root.add(m);
-      return { mesh: m, rows, at, n: 0 };
+      m.frustumCulled = false; m.visible = false; m.receiveShadow = true; m.castShadow = false; m.name = `${what}-${b.name}`;
+      this.root.add(m); const lot: Lot = { mesh: m, rows, at, n: 0 };
+      // Nobody can tell from a shadow how well somebody is sewn: what casts it is the next size down. It is in the scene for that alone, and draws nobody in the picture itself.
+      const rough = b.lods[l + 1]; if (rough) {
+        const q = new THREE.InstancedBufferGeometry(); for (const k of Object.keys(rough.attributes)) q.setAttribute(k, rough.getAttribute(k)); q.setIndex(rough.index); q.setAttribute('aRow', at); q.instanceCount = 0;
+        const c = (lot.cast = new THREE.Mesh(q, mats[l]!)); c.frustumCulled = false; c.visible = false; c.castShadow = true; c.customDepthMaterial = D; c.name = m.name; c.onBeforeShadow = () => { q.instanceCount = lot.n; }; c.onBeforeRender = () => { q.instanceCount = 0; }; this.root.add(c);
+      }
+      return lot;
     });
   }
   /** The bodies of a people, once somebody has sewn them. Nothing until then. */
@@ -479,12 +484,12 @@ export class Figures {
     this.hats?.end();
     if (this.close > this.fine) this.near = Math.max(4, this.near * 0.9); else if (this.close < this.fine * 0.7) this.near = Math.min(NEAR, this.near * 1.05);
     let any = false;
-    for (const k of this.lots) for (const v of k) if (v) for (const l of v) { l.mesh.visible = l.n > 0; l.mesh.geometry.instanceCount = l.n; if (l.n) { l.at.needsUpdate = true; any = true; } }
+    for (const k of this.lots) for (const v of k) if (v) for (const l of v) { l.mesh.visible = l.n > 0; if (l.cast) l.cast.visible = l.n > 0; l.mesh.geometry.instanceCount = l.n; if (l.n) { l.at.needsUpdate = true; any = true; } }
     if (any) this.tex.needsUpdate = true;
   }
   dispose() {
     this.dead = true;
-    for (const k of this.lots) for (const v of k) if (v) for (const l of v) { this.root.remove(l.mesh); for (const n of Object.keys(l.mesh.geometry.attributes)) if (n !== 'aRow') l.mesh.geometry.deleteAttribute(n); l.mesh.geometry.index = null; l.mesh.geometry.dispose(); }
+    for (const k of this.lots) for (const v of k) if (v) for (const l of v) for (const m of l.cast ? [l.cast, l.mesh] : [l.mesh]) { this.root.remove(m); for (const n of Object.keys(m.geometry.attributes)) if (n !== 'aRow') m.geometry.deleteAttribute(n); m.geometry.index = null; m.geometry.dispose(); }
     if (this.caps) for (const x of [this.caps.flesh, this.caps.bone]) { this.root.remove(x); x.geometry.dispose(); x.dispose(); }
     this.hats?.dispose();
     for (const m of [...this.mats, ...this.depth]) m.dispose();

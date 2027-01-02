@@ -150,6 +150,20 @@ class Lights extends THREE.Object3D {
   }
 }
 
+/** Corners of triangles past which a hall is cut up, so that what is behind one is not drawn: a few calls for half of it. */
+const MUCH = 270e3;
+function* quarters(g: THREE.BufferGeometry): Generator<void, THREE.BufferGeometry[]> {
+  const I = g.index!.array, P = g.getAttribute('position').array, N = I.length; g.computeBoundingBox(); const B = g.boundingBox!, w = Math.max(14, (B.max.x - B.min.x) / 4), d = Math.max(14, (B.max.z - B.min.z) / 4), cells = new Map<number, { n: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; idx: Uint32Array }>(), of = new Uint8Array(N / 3); yield;
+  for (let i = 0; i < N; i += 3) {
+    const a = I[i]! * 3, b = I[i + 1]! * 3, c = I[i + 2]! * 3, k = Math.min(15, Math.floor(((P[a]! + P[b]! + P[c]!) / 3 - B.min.x) / w)) * 16 + Math.min(15, Math.floor(((P[a + 2]! + P[b + 2]! + P[c + 2]!) / 3 - B.min.z) / d)); of[i / 3] = k;
+    let q = cells.get(k); if (!q) cells.set(k, (q = { n: 0, x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9, idx: null! })); q.n += 3;
+    for (const v of [a, b, c]) { const x = P[v]!, y = P[v + 1]!, z = P[v + 2]!; if (x < q.x0) q.x0 = x; if (x > q.x1) q.x1 = x; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y; if (z < q.z0) q.z0 = z; if (z > q.z1) q.z1 = z; }
+    if (i % 90000 === 0) yield;
+  }
+  for (const q of cells.values()) { q.idx = new Uint32Array(q.n); q.n = 0; } for (let i = 0; i < N; i += 3) { const q = cells.get(of[i / 3]!)!; q.idx[q.n++] = I[i]!; q.idx[q.n++] = I[i + 1]!; q.idx[q.n++] = I[i + 2]!; } yield;
+  return [...cells.values()].map((q) => { const o = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.getAttribute(k)); o.setIndex(new THREE.BufferAttribute(q.idx, 1)); o.boundingSphere = new THREE.Box3(V(q.x0, q.y0, q.z0), V(q.x1, q.y1, q.z1)).getBoundingSphere(new THREE.Sphere()); return o; });
+}
+
 export class HallDeck extends RoomDeck {
   readonly plan = new Plan();
   readonly bulbs: Bulb[] = [];
@@ -186,7 +200,7 @@ export class HallDeck extends RoomDeck {
     yield* make(this);
     for (let i = 0; i < this.plan.areas.length; i++) { shell(this.k, this.plan, i); yield; }
     const k = this.k, n = k.nv; for (let i = 0; i < n; i += 1500) { k.bake((x, y, z, nx, ny, nz, o) => this.light(x, y, z, nx, ny, nz, o), i, Math.min(n, i + 1500)); yield; }
-    const m = new THREE.Mesh(this.own(k.build()), this.stat); m.frustumCulled = false; this.group.add(m); yield;
+    const g = this.own(k.build()); yield; for (const q of g.index!.count > MUCH ? yield* quarters(g) : [g]) { const m = new THREE.Mesh(q === g ? g : this.own(q), this.stat); m.frustumCulled = q !== g; this.group.add(m); } yield;
     k.pos = new Float32Array(0); k.idx = new Uint32Array(0); k.nor = new Int8Array(0); k.uv = new Float32Array(0); k.col = new Uint8Array(0); k.lit = new Uint8Array(0);
   }
   private light(x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Rgb) {

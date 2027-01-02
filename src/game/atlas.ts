@@ -10,6 +10,7 @@ import { countryOf } from './countryside';
 import { rollOf } from './steads/roll';
 import { BUILT } from './steads';
 import { landing, spotKey } from './field';
+import { flatSpot } from '../universe/capital/heights/addresses';
 import type { Mark } from './flight';
 
 const V = () => new THREE.Vector3();
@@ -113,7 +114,7 @@ export class Gazetteer {
   /** Turns a key back into a place, on any world of this system, and keeps it on the list. */
   want(key: string): Mark | null {
     const [, id, cell] = /^f(\d+):(.+)$/.exec(key) ?? [], b = id && this.world.planets.find((q) => q.def.id === Number(id));
-    if (!b || !b.terrain || !cell) return null;
+    if (!b || !b.terrain || !cell) return null; const flat = flatSpot(b.terrain, cell) as Spot | null; if (flat) { if (!this.picked.includes(key)) this.picked = [...this.picked, key].slice(-PICKED); return this.entry(b, flat).mark; }
     const home = isStead(cell) ? (rollOf(b).finish().find((q) => q.id === cell) as Spot | undefined) ?? null : null, lot = isLot(cell) ? countryOf(b).finish().byId(cell) : null, s = this.all.get(key)?.site ?? home ?? (isStead(cell) ? null : isGrot(cell) ? grotAt(countryOf(b).finish(), rollOf(b).finish(), cell) : isLot(cell) ? lot && spotOf(lot) : this.book(b).byId(cell));
     if (!s) return null;
     if (!this.picked.includes(key)) this.picked = [...this.picked, key].slice(-PICKED);

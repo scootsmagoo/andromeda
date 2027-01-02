@@ -25,14 +25,17 @@ export default async (page, shot, base, args) => {
     walkers: [['far', [-150, 60, 210], [0, 50, -30], 58], ['wide', [66, 5, 96], [-8, 42, -30], 78], ['sheds', [4, 4, 14], [-4, 10, -40], 70], ['yard', [-60, 6, 52], [20, 4, 0], 70]],
   };
   for (const [id, views] of Object.entries(VIEWS)) if (part(id)) { await go(id, async ([id, sun]) => { const r = await prime(id, { sun, back: 84 }); bare(); await run(2.5); return r; }, [id, sun]); const only = process.env.VIEW?.split(','); for (const [n, f, t, fov] of views) { if (only && !only.includes(n)) continue; await go(n, async ([f, t, fov]) => { stand(await at(Math.max(-82, Math.min(82, f[0])), 0, Math.min(90, f[2])), new V(1, 0, 0)); eye(await at(...f), await at(...t), fov); await run(1.2); }, [f, t, fov]); await look(`${id}-${n}${tail}`); } }
+  await page.evaluate(() => { window.P0 = () => window.P?.g ?? null; });
   const inRoom = async () => page.evaluate(() => {
     window.rm = () => G.field.inside;
     window.rp = (x, z) => new V(x, 0, z);
+    window.P0 = () => window.P?.g ?? null;
     /** Walks a room by W, by way of wherever its own warders would go. */
     window.goTo = async (x, z, near = 0.9) => { const r = rm(); for (const p of r.kit.route(G.walker.pos.clone().setY(0), rp(x, z))) { const g = await walk(p, near, 20); if (!g) return 'stuck at ' + G.walker.pos.toArray().map((n) => n.toFixed(1)); if (!rm()) return 'left'; } return prompts(); };
   });
   if (part('gaol')) {
-    const way = process.env.WAY ?? 'gate';
+    for (const way of (process.env.WAY ?? 'gate').split(',')) {
+    await page.evaluate(() => { const g = P0(); if (g) { Object.assign(g, { empty: 0, met: [], plan: [], freed: 0 }); } });
     await go('the prison', async (sun) => prime('prison', { sun, back: 84 }), sun); await inRoom();
     await go('Bea', async () => { const a = await talkTo('Bea Crumb'), b = await pick(/take in/); await pick(/Goodbye/); return [a, b]; });
     await go('in by the gate', async () => { await put(0, 54, 0, 40); await walk(pm(0, 0, 50), 1.2, 8); const a = prompts(); await tap('KeyE'); const t = await until(() => rm()?.kit, 30); await run(1.5); return [a, t, rm()?.kit?.state()]; }); await look('gaol-lobby');
@@ -50,15 +53,16 @@ export default async (page, shot, base, args) => {
       await run(1.5); return [log, rm() ? S() : 'outside', toasts(), G.save.third]; }, way); await look(`gaol-out-${way}`);
     await go('what it came to', async () => { await run(3); return [prompts(), P.g, P.grip, P.who.filter((w) => !w.soul.gone).map((w) => w.name)]; });
     if (way === 'roof') { await go('down the wire', async () => { const a = prompts(); await tap('KeyE'); await run(4); return [a, G.mode, P.me.toArray().map((v) => +v.toFixed(1))]; }); await look('gaol-wire'); await go('at the bottom', async () => { await run(9); return [P.me.toArray().map((v) => +v.toFixed(1)), prompts()]; }); }
+    }
   }
   if (part('corner')) {
     await go('the prison', async (sun) => prime('prison', { sun, back: 84 }), sun); await inRoom();
     const nick = () => go('arrested', async () => { const c = G.field.c, L = c.law; if (!c.armed.kit.has('pistol')) c.armed.kit.give(ARMS[0].id); const had = c.armed.kit.owned.slice(); for (let i = 0; i < 20 && !L.level; i++) { L.report('officer', c.feet ?? G.walker.pos, 3); await run(0.5); } const lev = L.level, t = L.taken(); await run(3.5); const u = await until(() => rm()?.kit?.state, 25); await run(1); return [lev, t, u, had, c.armed.kit.owned.slice(), L.level, rm()?.kit?.state(), prompts(), rm()?.goal?.()]; });
     await nick(); await look('gaol-cell');
-    await go('face the corner', async () => { await walk(rp(-11, 4.4), 0.4, 6); face(new V(-12, 1.7, 4)); await run(0.2); const a = prompts(); await tap('KeyE'); await run(4); const b = rm().kit.state().left; return [a, b]; }); await look('gaol-corner');
-    await go('look round once, then serve it', async () => { const k = rm().kit; face(rp(-7, 7)); await run(0.3); const a = k.state().left; face(new V(-12, 1.7, 4)); const t = await until(() => !rm(), 40); await run(1); return [a, t, toasts(), [P.me.x, P.me.z].map((v) => +v.toFixed(1)), G.field.c.armed.kit.owned.slice()]; });
-    await nick(); await go('the form', async () => { await walk(rp(-7.4, 6.9), 0.5, 6); face(new V(-6.9, 1.1, 7.2)); await run(0.2); const a = prompts(); await tap('KeyE'); await run(0.2); const o = [opts()]; for (const re of [/form/, /day clerk/, /where does/, /goes round/, /Good night/]) o.push((await pick(re))?.[0]); await until(() => !rm(), 5); return [a, o, !!rm()]; });
-    await nick(); await go('the door, and the chute', async () => { await walk(rp(-7.3, 5), 0.5, 6); face(new V(-6.4, 1, 5)); await run(0.2); const a = prompts(); await keep('KeyE', 1.8); const st = rm().kit.state(), b = await goTo(22.4, -25.4); const s2 = rm()?.kit?.state(); face(new V(23.4, 1, -25.5)); await run(0.1); const d = prompts(); await keep('KeyE', 1.3); await until(() => !rm(), 5); return [a, st.cuffed, b, s2?.why, d, !!rm(), [P.me.x, P.me.z].map((v) => +v.toFixed(1))]; });
+    await go('face the corner', async () => { await walk(rp(-11, -1.5), 0.4, 6); face(new V(-12, 1.7, -2)); await run(0.2); const a = prompts(); await tap('KeyE'); await run(4); const b = rm().kit.state().left; return [a, b]; }); await look('gaol-corner');
+    await go('look round once, then serve it', async () => { const k = rm().kit; face(rp(-7, 1)); await run(0.3); const a = k.state().left; face(new V(-12, 1.7, -2)); const t = await until(() => !rm(), 40); await run(1); return [a, t, toasts(), [P.me.x, P.me.z].map((v) => +v.toFixed(1)), G.field.c.armed.kit.owned.slice()]; });
+    await nick(); await go('the form', async () => { await walk(rp(-7.5, 0.9), 0.5, 6); face(new V(-6.9, 1.1, 1.2)); await run(0.2); const a = prompts(); await tap('KeyE'); await run(0.2); const o = [opts()]; for (const re of [/form/, /day clerk/, /where does/, /goes round/, /Good night/]) o.push((await pick(re))?.[0]); await until(() => !rm(), 5); return [a, o, !!rm()]; });
+    await nick(); await go('the door, and the chute', async () => { await walk(rp(-7.5, -0.9), 0.5, 6); face(new V(-6.1, 1, -1)); await run(0.2); const a = prompts(); await keep('KeyE', 1.8); const st = rm().kit.state(), b = await goTo(22.4, -25.4); const s2 = rm()?.kit?.state(); face(new V(23.4, 1, -25.5)); await run(0.1); const d = prompts(); await keep('KeyE', 1.3); await until(() => !rm(), 5); return [a, st.cuffed, b, s2?.why, d, !!rm(), [P.me.x, P.me.z].map((v) => +v.toFixed(1))]; });
   }
   const snap = async (name, f, t, fov = 62) => { await go(name, async ([f, t, fov]) => { eye(await at(...f), await at(...t), fov); await run(0.3); }, [f, t, fov]); await look(`play-${name}`); await page.evaluate(() => eye(null)); };
   if (part('march')) { // Letters, a game, the whistle and the row, at Barracks Nine
@@ -98,7 +102,7 @@ export default async (page, shot, base, args) => {
     await go('eight gates by keys', async (GT) => { let t = 0; const d = P.trial?.s; const F2 = (k, on) => G.input.held(k) !== on && G.input.fake(k, on); while (P.trial && t < 140) { const [x, z] = GT[P.trial.i], s = P.trial.s, w = Math.atan2(x - s.x, z - s.z), e = Math.atan2(Math.sin(w - s.yaw), Math.cos(w - s.yaw)); F2('KeyW', Math.abs(e) < 1.1); F2('ShiftLeft', Math.abs(e) < 0.25); F2('KeyA', e > 0.06); F2('KeyD', e < -0.06); await run(0.1); t += 0.1; if (Math.abs(t - 20) < 0.05) window.w20 = [P.goal(), G.mode]; } for (const k of ['KeyW', 'KeyA', 'KeyD', 'ShiftLeft']) F2(k, false); await run(0.5); return [t, window.w20, P.g.walk, P.flat, P.grip, toasts(), G.mode, [d.x, d.z]]; }, GT);
     await go('take one', async () => { await put(-18, -31.6, -18, -36); await run(0.3); const a = prompts(); await keep('KeyE', 1.3); await run(0.5); return [a, G.mode, toasts(), P.goal()]; });
     await go('SHORTCUT: put down in front of the prison, facing the wall', async () => { const { gaolSeat } = await import('/src/game/capital/garrison/gaol.ts'); const q = gaolSeat(G.field.c), s = P.all.find((w) => w.on); if (!s) return 'not in one'; const p = P.seat.local(q.S.global(40, 0, 62, new V()), new V()), w = P.seat.local(q.S.global(40, 0, 46, new V()), new V()); s.x = p.x; s.z = p.z; s.y = P.land(p.x, p.z); s.yaw = Math.atan2(w.x - p.x, w.z - p.z); s.feet.forEach((f) => { f.p.set(p.x, s.y, p.z); f.t = 1; }); await run(1.5); window.Q = q.S; return [p.x, p.z, s.y]; }); await look('play-lean');
-    await go('lean on it', async () => { await keep('KeyW', 9); return [toasts(), P.g.plan, P.grip, R.did('garrison.walk'), P.goal()]; }); await look('play-hole'); await go('the hole from the street', async () => { const g = (x, y, z) => Q.global(x, y, z, new V()); eye(g(22, 5, 74), g(46, 3, 46), 62); await run(0.5); }); await look('play-hole-out');
+    await go('lean on it', async () => { await keep('KeyW', 9); return [toasts(), P.g.plan, P.grip, R.did('garrison.walk'), P.goal()]; }); await look('play-hole'); await go('the hole from the street', async () => { await tap('KeyE'); await run(1); const g = (x, y, z) => Q.global(x, y, z, new V()); eye(g(22, 5, 74), g(46, 3, 46), 62); await run(0.5); }); await look('play-hole-out');
   }
   done();
 };

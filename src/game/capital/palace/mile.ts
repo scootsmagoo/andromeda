@@ -13,6 +13,7 @@ import { asSite } from '../../steads/kit';
 import { Sit } from '../../steads/layers/home/sit';
 import { applause, ping, thud } from '../../strange/office/sound';
 import { PlotPlace, type Ctx, type PlotStead } from '../kit';
+import { finaleNow } from './finale';
 import { away, palaceOf } from './cast';
 import { ministryRoom } from './ministry';
 
@@ -67,7 +68,7 @@ export class Court extends Stretch {
   tick(dt: number) {
     super.tick(dt); const R = this.reign, end = R.end, t = this.c.time, n = Math.floor(t / WATCH), q = t - n * WATCH, s = n % 2 ? 1 : -1, g = this.guard, on = R.his; const day = Math.max(0, this.body.sunDir.dot(b.copy(this.stead.dir).applyQuaternion(this.body.quat))), key = 0.12 + 0.95 * day; g.key(key, key * 0.97, key * 0.93); this.squad.key(key, key * 0.97, key * 0.93);
     if (this.far < 900) { const W = watchAt(t), old = n % 2; for (let k = 0; k < 2; k++) { const coming = k !== old, at = this.at; if (end === 'straight') { at.x = k ? 9 : -9; at.z = -38; at.ry = 0; at.go = false; } else if (coming) trek([[s * SIDE, WAIT], [0, WAIT], [0, POST.z]], q * SPD - 2, 0, at); else trek([[0, POST.z], [-s * SIDE, POST.z], [-s * SIDE, WAIT]], (q - 15.4) * SPD, s * Math.PI / 2, at); const sp = at.go ? SPD : 0; const fr = (this.faced_[k]! += Math.atan2(Math.sin(at.ry - this.faced_[k]!), Math.cos(at.ry - this.faced_[k]!)) * damp(5, dt)); this.rank(g, k * SQUAD, 6, 4, at.x, at.z, fr, sp, on ? 0 : -500); } for (let i = SQUAD * 2; i < g.list.length; i++) g.list[i]!.y = on ? 0 : -500; g.update(t, this.me);
-      if (this.far < 90 && W.change >= 0 && W.change < 40 && on && !this.c.room) { const st = Math.floor(t * 1.85); if (st !== this.was) { this.was = st; thud(this.c.audio.desk, 0.14 + 0.16 * clamp(1 - this.far / 90, 0, 1)); } if (q < dt * 1.5) this.c.shout('Sergeant Amity Groat', 'Guard! Change! And try to look as if you had not been waiting for it!'); } }
+      if (this.far < 90 && W.change >= 0 && W.change < 40 && on && !this.c.room) { const st = Math.floor(t * 1.85); if (st !== this.was) { this.was = st; thud(this.c.audio.desk, 0.14 + 0.16 * clamp(1 - this.far / 90, 0, 1)); } if (q < dt * 1.5 && !finaleNow()) this.c.shout('Sergeant Amity Groat', 'Guard! Change! And try to look as if you had not been waiting for it!'); } }
     this.march(dt);
   }
   private rank(L: Legion, from: number, files: number, ranks: number, x: number, z: number, ry: number, sp: number, y = 0) { const c = Math.cos(ry), s = Math.sin(ry); for (let i = 0; i < files; i++) for (let j = 0; j < ranks; j++) { const u = (i - (files - 1) / 2) * 1.45, v = (j - (ranks - 1) / 2) * 1.7, o = from + i * ranks + j, g: Stand = L.list[o]!; g.x = x + u * c + v * s; g.z = z - u * s + v * c; g.ry = ry; g.y = y; L.stroll![o] = sp; } }

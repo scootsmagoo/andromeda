@@ -77,6 +77,7 @@ import { Menus } from '../ui/menus';
 import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Sheet } from '../ui/sheet';
+import { knotOf } from '../universe/capital';
 import { doorOf } from './capital/guide/door';
 import { WAYS, openPrime } from './capital/guide/ways';
 import { openCity } from './steads/market';
@@ -1004,9 +1005,9 @@ export class Game {
     this.input.lock();
   }
 
-  /** The map of the town the player is in or over. */
   /** On Venar Prime, or low over it. */
   private onPrime() { return !!this.near?.body.def.prime && (this.mode === 'foot' || this.flight.mode === 'landed' || this.flight.clear < 9000); }
+  /** The map of the town the player is in or over. */
   private openTown() {
     const why = this.way.open();
     if (why) return this.tell(why);
@@ -1251,7 +1252,8 @@ export class Game {
       if (now) this.greet(m);
     } else {
       // Straight over the pad itself, when it can be known from here.
-      const at = m.city ?? this.ashore(b), pad = b.terrain && m.key[0] !== 'y' && (!isSpot(m) || b.def.prime) ? new CityLayout(b.terrain, 'clean').pad(at.x, at.y, at.z, 14_000) : null;
+      // Nobody asks for Venar Prime to be put down on the far side of it: the port beside the palace, by day or by night.
+      const at = m.city ?? (b.def.prime && b.terrain && !isSpot(m) ? V().set(...knotOf(new CityLayout(b.terrain, 'iron')).dir) : this.ashore(b)), pad = b.terrain && m.key[0] !== 'y' && (!isSpot(m) || b.def.prime) ? new CityLayout(b.terrain, 'clean').pad(at.x, at.y, at.z, 14_000) : null;
       const down = f.drop(b, pad ? V().set(...pad.dir) : at, now ? 90 : 380, now, !!m.city || !!b.terrain?.cityWorld);
       if (!down) this.hud.toast(this.ship.radius && f.perf.big ? 'This ship is too big to land' : 'No flat ground to land on here', 'You are in the air above it.');
       this.greeting = now && down ? m : null;

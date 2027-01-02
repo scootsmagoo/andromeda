@@ -84,7 +84,7 @@ export function stands(R: Reign): string {
 export const ABOUT = 'A planet that is one city, run by one man: Paramount Cassius Strutt. You can help the people who want him out, work for him, or leave all that alone and enjoy the town.';
 export const MOON_STATE = ['His', 'Out of action', 'Gone', 'Yours'] as const;
 /** Prizes for getting about: how many places, and what one is given. Handed over by whoever is at the ports. */
-export const PRIZES: readonly { at: number; what: string; money?: number; good?: string }[] = [{ at: 5, what: 'Free taxis from any port, for good', money: 0 }, { at: 15, what: '2,500 credits', money: 2500 }, { at: 30, what: '8,000 credits', money: 8000 }, { at: 45, what: '25,000 credits, and the key to the city', money: 25_000 }];
+export const PRIZES: readonly { at: number; what: string; money?: number; good?: string }[] = [{ at: 5, what: '500 credits', money: 500 }, { at: 15, what: '2,500 credits', money: 2500 }, { at: 30, what: '8,000 credits', money: 8000 }, { at: 45, what: '25,000 credits, and the key to the city', money: 25_000 }];
 /** Everything done of a side, out of all there is. */
 export const deedsDone = (R: Reign, side: Deed['side']) => { const l = DEEDS.filter((d) => d.side === side); return { n: l.filter((d) => R.did(d.key)).length, of: l.length }; };
 export { AVENUE, DISTRICT, MOONS, WARDS, WARD_IDS, gripWord };

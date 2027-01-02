@@ -485,7 +485,7 @@ export class StreetLife {
   }
 
   /** Ground somebody else has a use for: whoever stood there finds another place, and nobody new comes. Planet axes, metres. */
-  private claims: readonly { p: THREE.Vector3; r: number }[] = [];
+  /** Ground somebody else wants kept clear. */ claims: readonly { p: THREE.Vector3; r: number }[] = [];
   private off(c: Scene) { return this.claims.some((q) => q.p.distanceTo(c.at) < q.r + (c.ring ? 1.5 : 0)); }
   private claimed = new Map<unknown, readonly { p: THREE.Vector3; r: number }[]>();
   /** Everybody who has ground of their own says so for themselves. */ keepOff(claims: readonly { p: THREE.Vector3; r: number }[], who: unknown = 0) { if (claims.length) this.claimed.set(who, claims); else this.claimed.delete(who); this.claims = [...this.claimed.values()].flat(); for (const s of this.near) for (const c of s.scenes) if (c.who && this.off(c)) { c.who.forEach((p) => this.leave(p)); c.who = null; } }

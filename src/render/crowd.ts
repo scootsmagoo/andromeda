@@ -506,7 +506,7 @@ const FRAG_EMIT = /* glsl */ `
   }`;
 
 /** A soft patch of shade under each pair of feet, laid on whatever the depth buffer shows there. */
-const SHADE_VERT = /* glsl */ `
+export const SHADE_VERT = /* glsl */ `
 attribute vec3 aAt, aUp; attribute float aSize;
 varying vec3 vC, vU, vW; varying float vS;
 void main() {
@@ -516,7 +516,7 @@ void main() {
   vec4 v = vec4((viewMatrix * vec4(c + (a * position.x + b * position.z) * aSize + u * position.y * 0.3, 1.0)).xyz, 1.0);
   vW = v.xyz; gl_Position = projectionMatrix * v;
 }`;
-const SHADE_FRAG = /* glsl */ `
+export const SHADE_FRAG = /* glsl */ `
 varying vec3 vC, vU, vW; varying float vS;
 uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
 void main() {

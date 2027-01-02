@@ -34,11 +34,6 @@ abstract class Plot extends PlotPlace {
   protected hang(w: number, h: number, px: number, x: number, y: number, z: number, a: number, paint: (g: G2, W: number, H: number) => void, k = 1.1) { const p = poster(w, h, px, paint, this.tape.u.uDim, k); p.mesh.position.set(x, y, z); p.mesh.rotation.y = a; this.group.add(p.mesh); this.bin.push(p); return p; }
   protected tell(name: string, title: string, line: string, options: Opt[] = [], bye = 'I should go') { this.say({ name, title, css: CSS }, line, options, bye); }
   /** Somewhere else at once, feet and eyes: lifts and ladders. */ protected put(x: number, y: number, z: number, fx: number, fz: number) { const w = this.c.walker; if (!w) return; this.c.talk.close(); w.pos.copy(this.seat.global(x, y + 0.06, z, V())); w.vel.set(0, 0, 0); w.turnTo(this.seat.dirGlobal(V(fx, 0, fz).normalize(), V()), 0); this.c.audio.whoosh(0.5); }
-  /** Steps down from `top` to the street, towards +z, from the edge at `z`. */
-  protected flight(k: Kit, x: number, z: number, hx: number, top: number) {
-    let g = top; for (let i = -4; i <= 4; i++) for (const q of [0.5, 2, 3.5]) g = Math.min(g, this.ground(x + (i / 4) * hx, z + q)); const n = Math.ceil((top - g) / 0.3), rise = (top - g) / Math.max(1, n);
-    for (let i = 1; i < n; i++) { const y = top - i * rise, d = 0.46; k.mat([0.5, 0.48, 0.44]).box(x, g - 0.6, z + (i - 0.5) * d, hx * 2, y - g + 0.6, d + 0.02, 0.02); this.S.slab({ x, z: z + (i - 0.5) * d, r: 0, hx, hz: d / 2 + 0.04, y }); }
-  }
   protected door(room: Room, name: string, way = 'front') { indoors(this, room, name, way); }
   protected sign(key: string, x: number, y: number, z: number, label: string, sub?: string, far = 130): Sight | null { const d = Math.hypot(this.me.x - x, this.me.z - z, (this.me.y - y) * 0.5); return d > 7 && d < far ? { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), label, sub } : null; }
   protected person(x: number, y: number, z: number, fx: number, fz: number, seed: number, cloth: Rgb, o: Partial<Soul> = {}) { return this.add({ pos: V(x, y, z), face: V(fx, 0, fz).normalize(), seed, cloth, trim: BRASS, ...o }); }

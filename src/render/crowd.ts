@@ -8,6 +8,7 @@ import { kinOf, PEOPLE_IDS } from '../universe/peoples';
 import { kinDress, kinTall } from './kin';
 import { Figures, type Ground, type Piece } from './figures';
 import type { Doing } from './figure-pose';
+import { first } from './hats';
 import type { World } from './world';
 
 /** Everybody on foot, owned and moved by the caller. Slot order must stay put for strides to stay smooth. */
@@ -813,12 +814,13 @@ export class Crowd {
       if (!s) continue;
       s.mesh.count = s.n;
       s.mesh.visible = s.n > 0;
-      if (s.n && w.act) for (const x of s.act) x.needsUpdate = true;
-      if (s.n) s.mesh.instanceMatrix.needsUpdate = s.anim.needsUpdate = s.dye[0]!.needsUpdate = s.dye[1]!.needsUpdate = s.dye[2]!.needsUpdate = true;
+      if (!s.n) continue;
+      if (w.act) for (const x of s.act) first(x, s.n);
+      first(s.mesh.instanceMatrix, s.n); first(s.anim, s.n); for (const x of s.dye) first(x, s.n);
     }
     this.shadeGeo.instanceCount = shades;
     this.shade.visible = shades > 0 && this.parent.visible;
-    for (const k of ['aAt', 'aUp', 'aSize'] as const) this.shadeGeo.attributes[k]!.needsUpdate = true;
+    for (const k of ['aAt', 'aUp', 'aSize'] as const) if (shades) first(this.shadeGeo.attributes[k] as THREE.BufferAttribute, shades);
   }
 
   dispose(): void {

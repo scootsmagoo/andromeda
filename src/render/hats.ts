@@ -67,6 +67,8 @@ const crest = () => new Hat()
   .shell(1, [[0.056, 0.0965, 0.117, -0.003], [0.092, 0.099, 0.1195, -0.003]])
   .shell(0, [[0.09, 0.0965, 0.1165, -0.003], [0.14, 0.087, 0.106, 0], [0.166, 0.06, 0.078, 0.002], [0.174, 0.001, 0.001, 0.004]])
   .slab(4, 0, 0.074, -0.12, 0.11, 0.008, 0.008).slab(2, 0, 0.19, 0.0, 0.01, 0.085, 0.17, 0.12).slab(4, 0, 0.225, 0.012, 0.012, 0.012, 0.17, 0.12).slab(2, 0.098, 0.08, 0, 0.012, 0.05, 0.05).slab(2, -0.098, 0.08, 0, 0.012, 0.05, 0.05).done();
+/** Only the first `n` of them have changed: the rest need not go to the card, sixty times a second. */
+export function first(a: THREE.BufferAttribute, n: number) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
 /** Wide in the brim and pinched in the crown, for people who stand out in all weathers. */
 const brim = () => new Hat()
   .shell(0, [[0.066, 0.205, 0.222, -0.002, 0.012], [0.071, 0.2, 0.218, -0.002, 0.012], [0.082, 0.102, 0.122, -0.002], [0.135, 0.094, 0.112, 0], [0.18, 0.074, 0.098, 0.002], [0.188, 0.05, 0.08, 0.002], [0.176, 0.012, 0.05, 0.002], [0.176, 0.001, 0.001, 0.002]])
@@ -98,6 +100,6 @@ export class Hats {
     const k = this.kinds[kind]!; if (k.n >= k.mesh.instanceMatrix.count) return;
     m.toArray(k.mesh.instanceMatrix.array as Float32Array, k.n * 16); k.cloth.setXYZ(k.n, cloth[c]!, cloth[c + 1]!, cloth[c + 2]!); k.trim.setXYZ(k.n, trim[t]!, trim[t + 1]!, trim[t + 2]!); k.n++;
   }
-  end() { for (const k of this.kinds) { k.mesh.count = k.n; k.mesh.visible = k.n > 0; if (k.n) k.mesh.instanceMatrix.needsUpdate = k.cloth.needsUpdate = k.trim.needsUpdate = true; } }
+  end() { for (const k of this.kinds) { k.mesh.count = k.n; k.mesh.visible = k.n > 0; if (k.n) { first(k.mesh.instanceMatrix, k.n); first(k.cloth, k.n); first(k.trim, k.n); } } }
   dispose() { for (const k of this.kinds) { this.root.remove(k.mesh); k.mesh.geometry.dispose(); k.mesh.dispose(); } this.mat.dispose(); }
 }

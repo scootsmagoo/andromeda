@@ -40,7 +40,7 @@ export const gantry: PlotForm = turned((o, rng) => {
   for (let i = 0; i < 3; i++) { p.next(); p.hue = i === 1 ? PALE : [0.56, 0.55, 0.52]; const z = -58 + i * 21; p.drum(58, z, 7.4, 2, 15, S.Metal, 1, 18); p.dome(58, z, 7.4, 15, S.Metal, 0.55, 3, 18); p.hue = RED; p.drum(58, z, 7.6, 8, 9.2, S.Metal, 1, 18); p.hue = STEEL; p.drum(58, z, 6, 0, 2, S.Metal, 1, 8); } p.hue = STEEL; p.box(44, -37, 14, 0.5, 2.4, 3.2, S.Metal); p.box(50, -37, 0.5, 21, 2.4, 3.2, S.Metal);
   p.next(); p.hue = BRICK; p.box(P.hut.x, P.hut.z, 9, 6, 0, 4.4, S.Brick); p.hue = undefined; p.box(P.hut.x, P.hut.z, 7, 5, 4.4, 8.4, S.Curtain); p.hue = DARK; p.box(P.hut.x, P.hut.z, 8.4, 6.4, 8.4, 9, S.Metal);
   // Steps to stand on, for whoever came to look.
-  p.hue = [0.3, 0.29, 0.28]; for (let i = 0; i < 4; i++) p.box(-16, 62 + i * 2.6, 36, 1.3, 0, 0.5 + i * 0.55, S.Stone);
+  p.hue = [0.3, 0.29, 0.28]; for (let i = 0; i < 4; i++) p.box(-16, 62 + i * 2.6, 36, 1.3, 0, 0.5 + i * 0.55, S.Stone); for (let i = 0; i < 4; i++) p.box(-16, 71.7 + i * 0.9, 36, 0.45, 0, 1.76 - i * 0.42, S.Stone);
 });
 
 /** The harbour: a pool, five berths on stalks over it, and a glass house for those who do not queue. */
@@ -55,11 +55,11 @@ export const harbour: PlotForm = turned((o, rng) => {
 });
 
 /** The cargo yard: rows of boxes with lanes between, two cranes over them, and a shed for what nobody came back for. */
-export const YARD = { rows: [[-58, -40], [-20, -40], [18, -40], [56, -40], [-58, 4], [-20, 4], [18, 4], [56, 4]], hx: 13, hz: 12, cranes: [-40, 2], rail: 78, shed: { x: -44, z: 54, hx: 24, hz: 10, t: 9 }, loop: [[-77, -62], [77, -62], [77, 27], [37, 27], [37, -18], [-1, -18], [-1, 27], [-77, 27]], start: { x: 30, z: 42 } } as const;
+export const YARD = { rows: [[-58, -40], [-20, -40], [18, -40], [56, -40], [-58, 4], [-20, 4], [18, 4], [56, 4]], hx: 13, hz: 12, cranes: [-40, 2], rail: 81.2, shed: { x: -44, z: 54, hx: 24, hz: 10, t: 9 }, loop: [[-75.5, 27], [-75.5, -62], [75, -62], [75, 27], [37, 27], [37, -18], [-1, -18], [-1, 27]], start: { x: -22, z: 27 } } as const;
 export const CANS: readonly Rgb[] = [[0.3, 0.07, 0.04], [0.07, 0.16, 0.2], [0.45, 0.27, 0.06], [0.2, 0.22, 0.2], [0.1, 0.18, 0.1], [0.42, 0.4, 0.36]];
 export const yard: PlotForm = turned((o, rng) => {
   const p = new Pen(o, rng), Y = YARD; for (const [x, z] of Y.rows) { p.next(); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const n = rng.int(2, 5); for (let k = 0; k < n; k++) { p.hue = CANS[rng.int(0, CANS.length - 1)]!; p.box(x + (j ? 6.6 : -6.6) + rng.range(-0.2, 0.2), z - 8 + i * 8 + rng.range(-0.25, 0.25), 6.1, 2.7, k * 3, k * 3 + 2.86, S.Metal); } } }
-  for (const z of Y.cranes) { p.next(); p.hue = OCHRE; for (const s of [-1, 1]) { for (const e of [-1, 1]) p.box(s * Y.rail, z + e * 7, 0.7, 0.7, 0, 30, S.Metal); p.box(s * Y.rail, z, 0.9, 8, 1, 2.4, S.Metal); } p.box(0, z - 2.2, Y.rail + 3, 0.7, 30, 33, S.Metal); p.box(0, z + 2.2, Y.rail + 3, 0.7, 30, 33, S.Metal); p.hue = HOT; for (const s of [-1, 1]) p.drum(s * (Y.rail + 2), z, 0.5, 33, 34.2, S.Lamp, 1, 8); p.hue = [1.6, 1.5, 1.25]; for (let i = -3; i <= 3; i++) p.box(i * 22, z, 1.4, 1.2, 29.5, 29.9, S.Lamp); }
+  for (const z of Y.cranes) { p.next(); p.hue = OCHRE; for (const s of [-1, 1]) { for (const e of [-1, 1]) p.box(s * Y.rail, z + e * 7, 0.7, 0.7, 0, 30, S.Metal); p.box(s * Y.rail, z, 0.9, 8, 1, 2.4, S.Metal); } p.box(0, z - 2.2, Y.rail + 1.6, 0.7, 30, 33, S.Metal); p.box(0, z + 2.2, Y.rail + 1.6, 0.7, 30, 33, S.Metal); p.hue = HOT; for (const s of [-1, 1]) p.drum(s * (Y.rail + 1), z, 0.5, 33, 34.2, S.Lamp, 1, 8); p.hue = [1.6, 1.5, 1.25]; for (let i = -3; i <= 3; i++) p.box(i * 22, z, 1.4, 1.2, 29.5, 29.9, S.Lamp); }
   const s = Y.shed; p.next(); p.hue = BRICK; p.box(s.x, s.z - s.hz + 0.5, s.hx, 0.5, 0, s.t, S.Brick); for (const e of [-1, 1]) p.box(s.x + e * (s.hx - 0.5), s.z, 0.5, s.hz, 0, s.t, S.Brick); p.hue = STEEL; p.ridge(s.x, s.z, s.hx + 1.4, s.hz + 1.4, s.t, s.t + 5, S.Metal, 0.3); p.hue = WARM; p.box(s.x, s.z - 2, s.hx - 3, 0.25, s.t - 0.5, s.t - 0.2, S.Lamp);
   p.next(); p.hue = STEEL; p.box(70, 62, 8, 8, 0, 11, S.Industrial); p.hue = undefined; p.box(70, 62, 6, 6, 11, 17, S.Curtain); p.hue = DARK; p.box(70, 62, 7, 7, 17, 17.8, S.Metal);
 });

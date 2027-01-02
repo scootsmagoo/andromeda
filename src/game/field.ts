@@ -140,7 +140,7 @@ export interface Ctx {
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** A page of one's own over the whole screen, the game stopped behind it. */ readonly sheet: Sheet; /** Off to a place by its key, as from the Places list: there at once, or by warp; in another system if a star is given. */ travel(key: string, how: 'appear' | 'warp', star?: StarRef): void; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Every village, harbour, moon base and so on of this world, nearest first, or none while that is still being worked out. */ steads(): readonly Stead[];
-  /** What the player has found and been through, to look at and not to change. */ readonly past: Readonly<Pick<SaveData, 'log' | 'strange' | 'wild' | 'saga'>>;
+  /** What the player has found and been through, to look at and not to change. */ readonly past: Readonly<Pick<SaveData, 'log' | 'strange' | 'wild' | 'saga' | 'pins'>>;
   /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void; /** Whether the player is within four walls out there: a hut, a dome, a house. */ readonly snug: boolean;
   /** Puts the player's house among the places they kept, so that it can be found from any star. One to a world. */ housed(b: PlanetBody, s: Spot, name: string): void;
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */

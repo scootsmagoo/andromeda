@@ -5,6 +5,7 @@ import { K, Kit } from '../../../render/stationkit';
 import { FEASTS, feastOn, feasting, type Feast } from '../../../universe/capital/folk/feasts';
 import { PEOPLES, PEOPLE_IDS, type PeopleId } from '../../../universe/peoples';
 import type { Ctx } from '../../field';
+import { TASK } from '../guide/ways';
 import type { PlotStead } from '../kit';
 import { FolkPlace, POSE, V, deed, type Soul } from '../folk/base';
 import { Parade, Route, rounded } from '../folk/parade';
@@ -102,6 +103,7 @@ export class Festival extends FolkPlace {
   private write(key: string, what: string) { this.report!.push(key); this.c.audio.rap('soft', 0.5, 0.4); this.c.say('Written down', `${what[0]!.toUpperCase()}${what.slice(1)}. ${3 - this.report!.length || 'None'} to go`); if (this.report!.length === 3) this.c.say('That is three', 'Take the list to Officer Plenn at the south gate'); }
 
   protected live(dt: number, t: number) {
+    if (this.raid) TASK.at = this.c.time;
     const P = this.parade, f = this.feast, c = this.c, day = this.on, R = this.raid; this.lull = Math.max(0, this.lull - dt); if (this.day !== this.dayWas && this.dayWas >= 0 && !R) { /* Tomorrow's feast is put up when somebody next comes. */ } this.dayWas = this.day; const queue = R?.part === 'queue'; if (P.on !== day && !queue) P.show(day); this.quiet = day; for (const s of this.ring) if (!queue) s.gone = !day;
     const me = this.me, w = c.walker, near = Math.max(0, 1 - Math.hypot(me.x, me.z) / 120), step = day && !queue ? this.tune.feast(f, c.time, near) : -1; void step; if (day && !queue) this.tune.play(f.who, near * 0.8);
     let carry = null; if (this.mode === 'lamp' && w && c.feet) { const l = this.seat.dirLocal(w.look, V()), m = Math.hypot(l.x, l.z) || 1; carry = { x: me.x + (l.x / m) * 0.75 - (l.z / m) * -0.35, y: me.y + 1.22, z: me.z + (l.z / m) * 0.75 + (l.x / m) * -0.35 + 0, a: Math.atan2(l.x, l.z) }; const q = P.headAt({ x: 0, z: 0, dx: 0, dz: 0 }), d = Math.hypot(q.x - me.x, q.z - me.z); if (d < 20 && day) { this.walked += dt; const n = Math.floor(this.walked / 22); if (n > this.said) { this.said = n; c.shout(['A child', 'Somebody behind you', 'One of the drummers'][n % 3]!, n % 2 ? `${f.call[0]} ...Go on. You say: ${f.call[1]}` : ['Hold it higher, we can see your feet.', 'You are walking like a policeman. Bend your knees.', 'My mother carried that one. Mind the corner, it drips.'][n % 3]!); } } if (!day) { this.mode = null; this.said = 0; } } else this.said = 0;

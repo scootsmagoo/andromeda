@@ -15,6 +15,8 @@ export interface Ways {
 export const WAYS: { at: Ways | null } = { at: null };
 /** How far off somebody at a port stands who would tell a stranger where they are, so that nobody else in the street does: kept by whoever puts them there. */
 export const HOSTED = { far: 1e9 };
+/** When the player last had something in hand that a stranger who stops them in the street would spoil, in the game's seconds: kept up by whatever it is. */
+export const TASK = { at: -1e9 }; export const handsFull = (c: { time: number }) => c.time >= TASK.at && c.time - TASK.at < 15;
 /** What to have open on the map: a plot, a ward, a moon by number, or the list of what has been seen. */
 export type Open = { plot: string } | { ward: string } | { moon: number } | 'seen' | null;
 /** Opens the map of the Metropole over the game. From any star, and from indoors. */

@@ -6,6 +6,7 @@ import { CAME } from '../../../universe/capital/rising/words';
 import { GATES, SOAP } from '../../../universe/capital/rising/tale';
 import type { SceneId } from '../../../universe/capital/rising/spots';
 import { fools } from '../disguise';
+import { handsFull } from '../guide/ways';
 import { reignOf } from '../reign';
 import { palaceOf } from '../palace/cast';
 import type { Act, Ctx } from '../../field';
@@ -29,7 +30,7 @@ export class Hello extends Scene {
   override get busy() { return !this.over && this.far < 90; }
   tick(dt: number) {
     const p = this.pip, c = this.c, d = this.off(p.pos); this.wait -= dt; if (this.far > 120) this.over = true;
-    if (this.st === 'run') { this.tag(p, 6.2, 1.8); if (d < 2.6 && c.free && !this.asked) { this.asked = true; this.give(); } }
+    if (this.st === 'run') { this.tag(p, 6.2, 1.8); if (d < 2.6 && c.free && !handsFull(c) && !this.asked) { this.asked = true; this.give(); } }
     else if (this.st === 'hold') { p.goal = null; if (!c.talk.isOpen && this.wait < 0) { this.st = 'cops'; this.wait = 9; for (const q of this.cops) q.gone = false; c.shout('Pip Lorry', 'Here they come. You have never seen me. I am a lamp.'); } }
     else if (this.st === 'cops') { const q = this.cops; for (const s of q) { const e = this.off(s.pos); if (e > 2.6) { s.pace = 3.4; s.goal = V(this.me.x, 0, this.me.z); } else s.goal = null; } if ((this.off(q[0]!.pos) < 3.4 || this.wait < 0) && c.free) this.quiz(); }
     else if (this.st === 'after') { if (d > 3) this.tag(p, 3, 2); else p.goal = null; if (!c.talk.isOpen && this.wait < 0 && c.free && d < 5) this.ask(); }

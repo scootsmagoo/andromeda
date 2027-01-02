@@ -1,6 +1,7 @@
 import { Rng, hash32 } from '../../core/rng';
 import type { Rgb } from '../../core/math';
 import { cellHash, type CityLayout } from '../citylayout';
+import type { HullStyle } from '../civ';
 import { flavourOf } from './index';
 import { FLAVOURS, type Flavour } from './skyline/shape';
 
@@ -52,9 +53,10 @@ export function sortAt(L: CityLayout, face: number, cx: number, cy: number): Fla
   return h < 16 ? FLAVOURS[h & 7]! : t === 'market' ? 'market' : t === 'garden' ? 'green' : t === 'works' ? 'works' : t === 'neon' ? 'lights' : t === 'grand' ? 'grand' : 'homes';
 }
 export interface PortPlan { key: number; seed: number; sort: Flavour; game: GameId; who: Who; cast: number; says: string }
+const STYLES: readonly HullStyle[] = ['brass', 'clean', 'patched', 'crystal', 'organic', 'iron'];
 /** What is at the port of an eight by eight. */
 export function portPlan(L: CityLayout, face: number, cx: number, cy: number): PortPlan {
-  const sort = sortAt(L, face, cx, cy), key = (face * 1024 + (cx >> 3)) * 1024 + (cy >> 3), r = new Rng(hash32(key, 0xab0ad)), who = r.pick(WHO[sort]);
+  const sort = sortAt(L, face, cx, cy), /* Another faction's world with a street plan of the same size still has people of its own. */ key = ((face * 1024 + (cx >> 3)) * 1024 + (cy >> 3)) * 8 + (flavourOf(L, face, cx, cy) ? 0 : 1 + STYLES.indexOf(L.style)), r = new Rng(hash32(key, 0xab0ad)), who = r.pick(WHO[sort]);
   return { key, seed: r.seed(), sort, game: r.weighted(OF[sort]), who, cast: r.int(0, 4), says: r.pick(SAYS[sort]) };
 }
 

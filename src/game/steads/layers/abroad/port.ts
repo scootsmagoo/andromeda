@@ -9,7 +9,7 @@ import { isPrime } from '../../../../universe/capital';
 import { CARD, GAME, SORT, bitOf, freshCard, mendCard, portPlan, purse, sortsOf, type Card, type GameId, type PortPlan } from '../../../../universe/capital/abroad';
 import type { CityLayout } from '../../../../universe/citylayout';
 import type { Site } from '../../../../universe/sites';
-import { WAYS, openPrime } from '../../../capital/guide/ways';
+import { TASK, WAYS, openPrime } from '../../../capital/guide/ways';
 import type { Act, Ctx, Sight } from '../../../field';
 import { OpenPlace, V, type Soul, type V3 } from '../../../places/open';
 import { GAMES, type Game } from './games';
@@ -61,7 +61,7 @@ export class Port extends OpenPlace {
   tick(dt: number) {
     const c = this.c; this.hail -= dt; if (this.glad > 0 && (this.glad -= dt) <= 0) for (const s of this.souls) if (s.pose === 'wave') s.pose = 'stand';
     if (this.far < 90 && c.feet && c.free && !c.room && !called.has(this.spot.key) && !c.talk.isOpen) { called.add(this.spot.key); this.hail = 7; c.shout(this.spot.plan.who.name, cardOf(c).sorts ? `Another one off the pads! Over here, and I’ll tell you about ${this.spot.name}.` : 'You look new. Over here, under the stripes! I’ll tell you where you are.'); }
-    if (this.hail > -1) this.host.pose = this.hail > 0 ? 'wave' : 'stand'; if (this.far < 200 && !c.room) this.game.step(dt); else this.game.quit();
+    if (this.hail > -1) this.host.pose = this.hail > 0 ? 'wave' : 'stand'; if (this.off < 12 && c.feet) TASK.at = c.time; if (this.far < 200 && !c.room) this.game.step(dt); else this.game.quit();
   }
   goal() { return this.far < 120 && !this.c.room ? this.game.goal() : null; }
   acts(feet: THREE.Vector3): Act[] {

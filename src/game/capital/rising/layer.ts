@@ -10,6 +10,7 @@ import type { Act, Ctx, Layer, Sight } from '../../field';
 import { rollOf } from '../../steads/roll';
 import { roar } from '../../strange/office/sound';
 import { away } from '../palace/cast';
+import { handsFull } from '../guide/ways';
 import { EXTRA, awaited, beginCoup, finaleNow, onFinale } from '../palace/finale';
 import { onReign, reignOf } from '../reign';
 import { DECK } from '../../../universe/capital/palace/forms';
@@ -57,7 +58,7 @@ export class Rising implements Layer {
   }
   /** Somebody runs into the player: sooner if they have already done something that the Rising would have heard about. */
   private meet(dt: number) {
-    const c = this.c, R = reignOf(c), t = taleOf(c); if (R.side === 'rising' || R.end || t.seen === 1 || this.hello || !c.feet || c.room || c.snug || !this.ward) return; if (!c.free) return; this.walked += dt; const busy = Object.keys(R.s.deeds).some((k) => !k.startsWith('rising.') && R.did(k)), need = t.seen === 2 ? 1500 * (1 + this.tries) : R.side === 'regime' ? 900 : busy ? 45 : SOON; if (this.walked < need || c.law.hot) return; this.walked = 0; this.tries++;
+    const c = this.c, R = reignOf(c), t = taleOf(c); if (R.side === 'rising' || R.end || t.seen === 1 || this.hello || !c.feet || c.room || c.snug || !this.ward) return; if (!c.free || handsFull(c)) return; this.walked += dt; const busy = Object.keys(R.s.deeds).some((k) => !k.startsWith('rising.') && R.did(k)), need = t.seen === 2 ? 1500 * (1 + this.tries) : R.side === 'regime' ? 900 : busy ? 45 : SOON; if (this.walked < need || c.law.hot) return; this.walked = 0; this.tries++;
     const d = c.feet.clone().normalize(); this.hello = new Hello(this.body, c, { dir: d, turn: 0, h: c.feet.length() - this.body.def.radius });
   }
   /** What the loudspeakers say about it, and what people say when he is not listening. */

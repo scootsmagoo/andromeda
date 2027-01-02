@@ -8,6 +8,7 @@ import type { Site } from '../../../universe/sites';
 import type { Act, Ctx, Sight } from '../../field';
 import { OpenPlace, V, type Soul, type V3 } from '../../places/open';
 import { applause, thud } from '../../strange/office/sound';
+import { handsFull } from '../guide/ways';
 import { reignOf } from '../reign';
 import { CARD } from './words';
 import { ON, payFor } from './jobs';
@@ -33,7 +34,7 @@ export class Officer extends Paved {
   protected override most = 1; private man: Soul; private n = 0; private gone_ = false; done_ = false;
   constructor(site: Site, body: PlanetBody, c: Ctx) { super(site, body, c); const f = this.seat.dirLocal(c.walker!.look, V()), l = Math.hypot(f.x, f.z) || 1, x = (f.x / l) * 15 + (f.z / l) * 4, z = (f.z / l) * 15 - (f.x / l) * 4; this.man = this.add({ pos: V(x, this.ground(x, z), z), face: V(-x, 0, -z).normalize(), seed: 5151, cloth: INK, trim: RED, hat: 1, cast: 6, curious: false }); }
   tick() {
-    const m = this.man, d = Math.hypot(m.pos.x - this.me.x, m.pos.z - this.me.z); if (this.gone_) { if (d > 45) this.done_ = true; return; } if (d > 90) { this.done_ = true; return; } if (d > 2.6) { m.pace = d > 8 ? 2.6 : 1.5; m.goal = V(this.me.x, this.me.y, this.me.z); } else { m.goal = null; m.face.set(this.me.x - m.pos.x, 0, this.me.z - m.pos.z).normalize(); if (!this.n && !this.c.room && this.c.free) { this.n = 1; this.c.shout(CARD.name, CARD.lines[0]); } }
+    const m = this.man, d = Math.hypot(m.pos.x - this.me.x, m.pos.z - this.me.z); if (this.gone_) { if (d > 45) this.done_ = true; return; } if (d > 90) { this.done_ = true; return; } if (d > 2.6) { m.pace = d > 8 ? 2.6 : 1.5; m.goal = V(this.me.x, this.me.y, this.me.z); } else { m.goal = null; m.face.set(this.me.x - m.pos.x, 0, this.me.z - m.pos.z).normalize(); if (!this.n && !this.c.room && this.c.free && !handsFull(this.c)) { this.n = 1; this.c.shout(CARD.name, CARD.lines[0]); } }
   }
   private talk() { const s = regimeOf(this.c), who = { name: CARD.name, title: 'The Bureau of Room', at: this.man.pos }; this.c.audio.blip(); const off = () => { this.c.talk.close(); s.card = true; this.c.keep(); this.gone_ = true; const q = this.me; this.man.pace = 1.6; this.man.goal = V(this.man.pos.x * 2 - q.x * 1 + (this.man.pos.x - q.x) * 30, 0, this.man.pos.z + (this.man.pos.z - q.z) * 30); }; this.say(who, CARD.lines[1], [{ label: 'Take the card', pick: () => { off(); this.c.audio.confirm(); this.c.say('There Is Room For You', 'The Bureau of Room, on the Straight Mile. Ask for Captain Amberley'); } }, { label: 'No, thank you', pick: () => { off(); this.c.shout(CARD.name, CARD.lines[2]); this.c.say('He has put it in your pocket', 'The Bureau of Room, on the Straight Mile'); } }], ''); }
   acts(feet: V3): Act[] { this.seat.local(feet, a); const m = this.man.pos; return !this.gone_ && Math.hypot(m.x - a.x, m.z - a.z) < 3.2 ? [this.act('card', m.x, m.y, m.z, 3.2, `Talk to ${CARD.name}`, () => this.talk())] : []; }

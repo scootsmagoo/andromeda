@@ -26,7 +26,7 @@ export class Garage implements Layer {
   /** L went down on foot. */
   private instead = (r: Rover) => { this.rover = r; const x = this.save; if (!x.own.length) return false; this.down = 0; return true; };
   private rover: Rover | null = null;
-  private other = () => { const x = this.save; return this.c.city?.traffic ? x.own.find((q) => q.id === x.pick)?.name ?? null : null; };
+  private other = () => { const x = this.save; return this.c.city?.traffic ? x.own.find((q) => q.id === x.pick)?.name.replace(/^The /, '') ?? null : null; };
 
   update(dt: number, c: Ctx) {
     this.c = c; if (c.city !== this.was) { this.was = c.city; this.car = this.of = null; this.drop = null; }

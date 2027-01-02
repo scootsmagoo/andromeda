@@ -43,6 +43,8 @@ export class Stage {
   update(dt: number, t: number, cam: THREE.Vector3) {
     this.aim.lerp(this.spot, Math.min(1, dt * 5)); for (const m of [this.cone, this.pool]) m.uniforms.uOn!.value += (this.spotOn - (m.uniforms.uOn!.value as number)) * Math.min(1, dt * 4); this.bitT += dt; this.bits.visible = this.bitT < 7;
     if (this.bits.visible) { for (let i = 0; i < 160; i++) { const a = i * 2.4, w = Math.sqrt(i / 160) * 6, y = 8.6 - this.bitT * (1.2 + (i % 7) * 0.14) + Math.sin(i) * 0.6; this.e.set(this.bitT * 4 + i, i, this.bitT * 3); this.q.setFromEuler(this.e); this.s.setScalar(y > 0.05 ? 1 : 0); this.m.compose(this.v.set(Math.cos(a) * w + 0.3 * Math.sin(this.bitT * 2 + i), y, -1.5 + Math.sin(a) * w), this.q, this.s); this.bits.setMatrixAt(i, this.m); } this.bits.instanceMatrix.needsUpdate = true; }
+    // Whoever is up there is lit by the spot, and not by the table lamps.
+    const lit = this.cone.uniforms.uOn!.value as number; this.co.light = [0.5 + 0.75 * lit, 0.42 + 0.7 * lit, 0.4 + 0.66 * lit];
     void this.cardK; this.co.update(dt, t, cam);
   }
 }

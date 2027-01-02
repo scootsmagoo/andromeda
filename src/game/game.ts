@@ -3275,7 +3275,7 @@ export class Game {
       else if (this.field.act) prompts.push([this.field.act.hold ? 'Hold E' : 'E', this.field.act.off ? `${this.field.act.label} (${this.field.act.off})` : this.field.act.label]);
       else if (this.touch.act) prompts.push(['E', this.touch.act.label]);
       else if (stone && stone.dist < 32 && door > 8) prompts.push(['E', 'Read the monolith']);
-      else if (this.lift && (this.lift.moving || door < 5 || !passer || this.atWheel(this.walker, passer.pos))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name}`]);
+      else if (this.lift && (this.lift.moving || door < 5 || !passer || this.atWheel(this.walker, passer.pos))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name.replace(/^The /, '')}`]);
       else if (door > 5 && this.locals.people?.nearest(feet, 2.8)) prompts.push(['E', 'Talk']);
       else if (door < 9 && f.mode === 'landed') prompts.push(['E', B ? 'Back to your ship' : this.gate ? 'Take the shuttle back' : 'Board the ship'], ...(B || !this.cabin.has(this.save.purse.ship) ? [] : [['K', 'Go in through the airlock'] as [string, string]]));
       else if (toShip > 400 && !this.walker.on.station && !this.armed.drawn && !this.walker.under) prompts.push(['R', 'Call the ship']);

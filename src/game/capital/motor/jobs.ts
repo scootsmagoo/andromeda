@@ -96,7 +96,7 @@ export class Chase implements Run {
   update(dt: number) {
     const M = this.M, c = M.c, k = this.k; this.t += dt; if (this.stage === 'lay') { this.T.step(); if (!this.T.ready) return; this.k = M.cast(this.T.place(4, V()), this.T.dir(0, V()), vanSeed('dart', 0.77), 'The stolen Dart', coatOf(8, 14)); this.d = new Driver(M, this.k, this.T, 0, 3); this.d.s = 4; this.k.onHurt = (dv) => { if (dv < 1.5 || this.stage !== 'go' || this.t - this.bump < 1.2) return; this.bump = this.t; this.hold += 1.6; this.d!.v *= 0.7; if (this.hold < 6) c.shout('Somebody in a Dart', ['Mind the paint! It is ORIGINAL!', 'You drive like a wardrobe!', 'Stop that! I am upholstered!'][Math.floor(this.hold) % 3]!); }; this.stage = 'wait'; return; }
     if (!k || !this.d) return; if (k.hp <= 0 || k.blown || !c.cars.pile.cars.includes(k)) { if (this.stage !== 'back') c.say('The Dart is a wreck', 'Hob Tarry will not pay for it.', true); this.onEnd('gone'); this.over = true; return; }
-    const gap = M.at.distanceTo(k.pos);
+    const gap = M.at.distanceTo(k.pos); /* Nobody stops somebody who is chasing a stolen car for the way they corner. */ c.law.deaf = this.stage === 'go' ? 'reckless' : null;
     if (this.stage === 'wait') { this.d.hold(dt, this.t, 4, 0); if (M.car && gap < 45) { this.stage = 'go'; c.shout('Somebody in a Dart', 'Oh no you do not!'); c.audio.whoosh(1); } return; }
     if (this.stage === 'go') {
       const fast = gap < 60 ? 62 : gap < 160 ? 50 : gap < 320 ? 34 : 24; this.d.drive(dt, this.t, fast, 44, 1 - 0.06 * Math.min(5, this.hold), smoothstep(0, 60, this.d.s)); if (gap < 17) this.hold += dt; else this.hold = Math.max(0, this.hold - dt * 0.25); if (gap > 650) { if ((this.lost += dt) > 14) { c.say('You lost it', 'Ask Hob Tarry. It always comes back to the same street.', true); this.onEnd('gone'); this.over = true; return; } } else this.lost = 0;
@@ -115,7 +115,7 @@ export class Chase implements Run {
   }
   goal() { const t = 'The stolen Dart', s = this.stage; return s === 'lay' ? null : { title: t, step: s === 'wait' ? (this.M.car ? 'Drive up to the Dart in the street by the yard.' : 'Get into something fast. The Dart is in the street by the yard.') : s === 'go' ? `Stay close behind it or bump it. ${Math.min(99, Math.round((this.hold / 6) * 100))}% worn down.` : s === 'stop' ? 'Get out and talk to the driver.' : this.M.car === this.k ? 'Drive the Dart back to Grandfather’s, stop, and get out.' : 'Get into the Dart.' }; }
   sights() { const k = this.k; if (!k) return []; return this.stage === 'back' && this.M.car === k ? [mark('yard', this.yard, 'Grandfather’s', this.M.at)] : [mark('dart', k.pos, 'The stolen Dart', this.M.at, 3)]; }
-  dispose() { this.T.dispose(); const k = this.k; if (k) { if (this.M.car === k) k.label = undefined; else this.M.off(k); } }
+  dispose() { this.M.c.law.deaf = null; this.T.dispose(); const k = this.k; if (k) { if (this.M.car === k) k.label = undefined; else this.M.off(k); } }
 }
 const CHAT = ['I have been driving since I was nine! What is your excuse?', 'You do not even know whose this IS!', 'She is not going back to be a bench!', 'Are you still there? You are very persistent. Have you thought about post?'];
 
@@ -131,6 +131,7 @@ export class Pilot implements Run {
   update(dt: number) {
     const M = this.M, c = M.c, k = this.k; this.t += dt; if (!this.T.ready) { this.T.step(); return; } if (!this.lineT.ready) { this.lineT.step(); if (this.lineT.ready) this.lineT.trail!.group.visible = false; return; } if (this.stage === 'lay') this.stage = 'go';
     if (k.hp <= 0 || k.blown || !c.cars.pile.cars.includes(k)) { this.onEnd('wreck', { time: this.clock, off: this.off }); this.over = true; return; }
+    /* On Ministry business. */ c.law.deaf = M.car === k ? 'reckless' : null;
     if (M.car !== k) { if (this.in && M.at.distanceTo(k.pos) > 220) { this.onEnd('left', { time: this.clock, off: this.off }); this.over = true; } this.T.light(this.t, dt, 0, this.stage === 'go' ? this.next : -1, true); if (this.stage !== 'land') return; }
     if (!this.in && M.car === k) { this.in = true; this.say('Through the hoops, if you please. Each of them is exactly where it ought to be. Be likewise.'); }
     if (this.stage === 'go') { this.clock += dt; const g = this.T.gates[this.next]!; a.copy(k.pos).sub(g.pos); const al = a.dot(g.fwd), w = Math.sqrt(Math.max(0, a.lengthSq() - al * al)); this.s = this.next ? this.T.gates[this.next - 1]!.s : 0; if (al > -4 && al < 28 && w < g.r + 4) { c.audio.paint(Math.min(9, this.next)); if (++this.next >= this.T.gates.length) { this.stage = 'line'; this.T.trail!.group.visible = false; this.lineT.trail!.group.visible = true; this.say('Now the line. It is straight. Be ON it. We are measuring.'); } } this.T.light(this.t, dt, this.s, this.next < this.T.gates.length ? this.next : -1, true); return; }
@@ -142,7 +143,7 @@ export class Pilot implements Run {
   }
   goal() { const t = 'The Corrector'; if (this.stage === 'lay') return null; if (this.M.car !== this.k) return { title: t, step: 'Get into the speeder on the plate.' }; return { title: t, step: this.stage === 'go' ? `Fly through the hoops. ${this.next + 1} of ${this.T.gates.length}. ${clock(this.clock)}` : this.stage === 'line' ? `Follow the straight line to its end. Furthest off it: ${Math.round(this.off)} m.` : 'Land on the round plate at the Straightline Works.' }; }
   sights(): Sight[] { const at = this.M.at; if (this.M.car !== this.k) return [mark('corr', this.k.pos, 'The Corrector', at, 3)]; if (this.stage === 'go') { const g = this.T.gates[this.next]; return g ? [{ key: 'mile-gate', pos: g.pos, label: '', sub: metres(g.pos.distanceTo(at)), css: '#ff6a5c', job: true, edge: true }] : []; } if (this.stage === 'line') return [mark('line', this.on ? this.lineT.pts[this.lineT.pts.length - 1]! : this.lineT.pts[Math.min(14, this.lineT.pts.length - 1)]!, this.on ? 'End of the line' : 'Start of the line', at, 0)]; return [mark('pad', this.pad, 'Landing plate', at, 3)]; }
-  dispose() { this.T.dispose(); this.lineT.dispose(); if (this.M.car !== this.k) this.M.off(this.k); else this.k.label = undefined; }
+  dispose() { this.M.c.law.deaf = null; this.T.dispose(); this.lineT.dispose(); if (this.M.car !== this.k) this.M.off(this.k); else this.k.label = undefined; }
 }
 const metroX = (M: Mile) => Math.min(...M.plots.filter((p) => p.ward === 'motor').map((p) => p.cx));
 void b;

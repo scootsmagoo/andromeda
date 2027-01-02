@@ -63,7 +63,7 @@ export class Works extends MotorPlace {
     }));
   }
   protected override live(dt: number) {
-    if (this.far > 320 || !this.ready || !this.line.length) return; const y = this.y, L = B.x1 - B.x0, W = this.walk, t = this.t; this.run = (this.run + PACE * dt) % SLOT;
+    if (this.far > 320 || !this.ready || !this.line.length) return; const y = this.y, L = B.x1 - B.x0, W = this.walk, t = this.t; this.run += PACE * dt; if (this.run >= SLOT) { this.run -= SLOT; this.went++; }
     for (let i = 0; i < 8; i++) { const x = B.x0 + this.run + i * SLOT, n = x < 0; if (i < 4) { const m = this.bare[i]!; m.visible = n; m.position.set(x, y + 0.46, B.z); m.rotation.y = Math.PI / 2; } else { const s = this.line[i - 4]!; s.x = x; s.gone = n || x > B.x1 - 2; } } void L;
     for (const q of this.arms) q.m.rotation.y = (q.s > 0 ? Math.PI : 0) + Math.sin(t * 0.9 + q.x) * 0.55; if ((this.fxT -= dt) < 0 && this.puffs && this.far < 130) { this.fxT = 0.05; const q = this.arms[Math.floor(t / 1.3) % this.arms.length]!, a = q.m.rotation.y; if (t % 1.3 < 0.7) for (let i = 0; i < 2; i++) this.puffs.put(Puff.Spark, q.x + Math.sin(a) * 2.9, y + 2, B.z + q.s * 3.6 + Math.cos(a) * 2.9, (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, 1, 0.8); }
     const s = this.foreman?.soul; if (!s || s.hp <= 0) return; W.cool -= dt;
@@ -71,9 +71,9 @@ export class Works extends MotorPlace {
     if (this.bus || !this.c.feet || W.busy > 0) return; const dx = this.me.x - s.pos.x, dz = this.me.z - s.pos.z, d = Math.hypot(dx, dz), over = this.me.z < 0.2 && this.me.z > -22 && Math.abs(this.me.x) < 76 && this.me.y > y - 1, sees = d < 21 && (dx * s.face.x + dz * s.face.z) / Math.max(0.1, d) > 0.25; this.watched = sees; if (!over || !sees || W.cool > 0) return;
     W.cool = 7; W.warned++; this.c.audio.whistle(); if (W.warned % 3) this.c.shout('Foreman Ruddle', ['BEHIND the yellow line!', 'I have a book, and you are going in it!'][(W.warned - 1) % 2]!); else { this.c.shout('Foreman Ruddle', 'That is IT. Officer! OFFICER!'); this.c.law.report('trespass', this.c.feet, 2); }
   }
-  private watched = false;
+  private watched = false; /** How many have come off the end: the place on the belt is not the half-track. */ private went = 0;
   protected override more(out: Act[]) {
-    if (this.bus || !this.line.length || this.me.z > 2 || this.me.z < -20) return; const s = this.line.map((q, i) => ({ x: q.x, z: q.z, q, i })).filter((q) => !q.q.gone), g = this.faced(s, 4.6); if (!g) return; const id = Math.round((g.x - this.run) / SLOT), n = this.done4.size;
+    if (this.bus || !this.line.length || this.me.z > 2 || this.me.z < -20) return; const s = this.line.map((q, i) => ({ x: q.x, z: q.z, q, i })).filter((q) => !q.q.gone), g = this.faced(s, 4.6); if (!g) return; const id = Math.round((g.x - this.run - B.x0) / SLOT) - this.went, n = this.done4.size;
     if (this.done4.has(id)) { out.push(this.act('bolt', g.x, this.y, B.z + 2, 5, 'Loosen the steering box', () => {}, { off: 'This one is done' })); return; }
     out.push(this.act('bolt', g.x, this.y, B.z + (this.me.z > B.z ? 2 : -2), 5, `Loosen the steering box (${n} of 4 done)`, () => { if (this.watched && this.walk.busy <= 0) { this.c.say('The foreman is looking', 'Wait until he walks the other way, or give him something else to look at.', true); return; } this.done4.add(id); this.c.audio.rap('metal', 1, 0.6); const k = this.done4.size; if (k < 4) { this.c.say(`${k} of 4`, 'Two turns to the left, on every bolt but one.'); return; } const R = this.reign, was = R.do('motor.bolts'); R.sway('motor', was === 1 ? -16 : -4, 'Half the new half-tracks in the city only turn left.'); this.c.audio.discover(); this.c.announce('Four steering boxes', 'From now on they only turn left', 4); this.c.deals.earn(was === 1 ? 300 : 120); this.c.say(`${was === 1 ? 300 : 120} credits in your toolbox`, 'Nobody saw who put them there, either.'); this.done4.clear(); }, { hold: 2.4 }));
   }

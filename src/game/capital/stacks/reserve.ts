@@ -14,7 +14,7 @@ import { Skirmish } from '../../skirmish';
 import { PlotPlace, type Ctx, type PlotStead } from '../kit';
 import { flat, office } from './rooms';
 import { evidence, stacks } from './save';
-import { fools } from '../disguise';
+import { disguiseOf, fools } from '../disguise';
 import { onWay, wayOpen } from './ways';
 
 const a = V(), PASSING = ['There is a second room. I keep going back to check.', 'Listen. No, listen. Nothing! Listen to that!', 'I have shut a door. I shut it myself, and I was on the inside of it.', 'We are in tower nine. All of us. We could have a tower each, but who would do the soup?', 'Twelve towers. Twelve! And I was born in a drawer.', 'They had made the beds. Every day for twenty years they had made the beds.'];
@@ -52,6 +52,7 @@ export class Reserve extends PlotPlace {
   private guard() {
     const c = this.c, s = stacks(c), R = this.reign, close = () => c.talk.close(), inn = (line: string) => { this.pass = true; close(); c.say('You may go in', 'The guards will not trouble you unless you trouble them'); c.shout('Gate guard', line); c.audio.confirm(); };
     this.say({ name: 'Gate guard', title: 'Ministry of Settlement' }, 'Belvedere is reserved. I cannot say for whom. I am not being discreet, nobody has told me. Eleven years on this gate and I have let in one cat.', [
+      ...(disguiseOf(c) ? [{ label: 'Say nothing, and wait to be recognised', note: `You are got up as ${disguiseOf(c)!.name}`, pick: () => { if (fools(c, 1)) inn('I am so sorry. Nobody said. Nobody ever says. Go through, please, and I never asked.'); } }] : []),
       { label: 'I have come about the water', note: R.did('stacks.water') ? 'You do know a good deal about the water' : undefined, off: R.did('stacks.water') ? undefined : 'You do not know enough about the water here to keep this up', pick: () => inn('Water? It runs all day in there, for nobody. About time. Mind the lawn.') },
       ...(R.side === 'regime' ? [{ label: 'I serve the Paramount', pick: () => inn('Then you know more than I do. In you go. Straight path. They are all straight.') }] : []),
       { label: 'Here is 250 cr for the cat', off: c.deals.p.credits < 250 ? 'You need 250 cr' : undefined, pick: () => { c.deals.earn(-250); c.audio.coin(); inn('She will be very grateful. I am looking the other way. It is the same view.'); } },

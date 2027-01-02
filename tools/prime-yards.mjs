@@ -1,0 +1,19 @@
+// The yards round the plots of the Metropole, and what each plot costs. SHOTS=... node tools/shot.mjs tools/prime-yards.mjs [-map] [-cost] [-high] [-night] plot ...   -map prints the plan, -cost counts triangles and calls with and without the place, -high looks down on it.
+import { play } from './lib/play.mjs';
+export default async (page, shot, base, args) => {
+  const { go, look, ok, done } = await play(page, shot, base), has = (f) => args.includes(f), sun = +(process.env.SUN ?? 0.5), side = +(process.env.SIDE ?? 0), back = +(process.env.BACK ?? 85);
+  for (const id of args.filter((a) => a[0] !== '-')) {
+    await go(id, ([id, sun, side, back]) => prime(id, { sun, side, back }), [id, has('-night') ? -0.35 : sun, side, back]);
+    const r = await go('yard', async () => { const l = G.field.layers.find((l) => l.up instanceof Map && l.makers), q = l.up.get(S.id)?.p; window.Q = q; await until(() => q.yard && q.yard.ready, 30); await run(1.5); const y = q.yard; if (!y) return 'none'; const n = {}; for (const r of y.spaces) n[r.kind] = (n[r.kind] ?? 0) + 1; return { open: y.open, rooms: n, tris: y.k.ni / 3, lamps: y.lamps.length, cars: y.cars.length, trees: y.trees.length, souls: y.souls.length }; });
+    ok('a yard', typeof r === 'object'); await page.evaluate(() => { document.querySelectorAll('[class^=hud],.minimap,canvas.map').forEach((e) => (e.style.visibility = 'hidden')); G.save.third = G.walker.third = false; });
+    if (has('-map')) console.log(await page.evaluate(() => { const y = Q.yard; if (!y) return ''; const f = y.field, out = []; for (let j = 2; j < 192; j += 4) { let s = ''; for (let i = 2; i < 192; i += 2) { const x = i - 96, z = j - 96, R = y.spaces.find((r) => { const t = Math.abs(Math.sin(r.a)) > 0.5; return Math.abs(x - r.x) < (t ? r.hz : r.hx) && Math.abs(z - r.z) < (t ? r.hx : r.hz); }); s += R ? R.kind[R.kind === 'parked' || R.kind === 'play' ? 1 : 0].toUpperCase() : f.g[j * 192 + i] ? '.' : ' '; } out.push(s); } return out.join('\n'); }));
+    await look(`${id}-street`);
+    if (has('-cost')) await go('cost', async () => {
+      const I = G.world.renderer.info, count = async () => { I.autoReset = false; I.reset(); G.step(1e-5); I.autoReset = true; return [Math.round(I.render.triangles / 1000), I.render.calls]; }, out = {}; await see(); const P = Q.inner, all = await count(), hide = async (list) => { const was = list.map((g) => g.visible); const keep = G.step; list.forEach((g) => { Object.defineProperty(g, 'visible', { get: () => false, set: () => {}, configurable: true }); }); const n = await count(); list.forEach((g, i) => { delete g.visible; g.visible = was[i]; }); return [all[0] - n[0], all[1] - n[1]]; };
+      out.all = all; if (Q.yard) out.yard = await hide([Q.yard.group, Q.yard.floating]); if (P?.group) { out.place = await hide([P.group, P.floating].filter(Boolean)); out.parts = []; for (const g of P.group.children) { const [t, c] = await hide([g]); if (t > 4 || c > 2) out.parts.push(`${g.name || g.type}${g.count ? '*' + g.count : ''}:${g.geometry?.index ? Math.round(g.geometry.index.count / 3000) + 'k' : ''} ${t}k/${c}`); } }
+      const tm = (o) => { const a = []; for (let i = 0; i < 200; i++) { const t = performance.now(); o.update(1 / 60, G.field.c); a.push(performance.now() - t); } return F(a.reduce((x, y) => x + y) / 200); }; if (P) out.cpuPlace = tm(P); if (Q.yard) out.cpuYard = tm(Q.yard); return out;
+    });
+    if (has('-high')) { await go('above', async (h) => { const p = await at(0, h, h * 0.75), q = await at(0, 0, 8); G.board?.(); await run(0.3); const b = G.world.nearest, f = G.flight; f.take?.(); f.place(p.clone().applyQuaternion(b.quat).add(b.pos), q.clone().applyQuaternion(b.quat).add(b.pos)); f.vel.set(0, 0, 0); await run(0.5); return f.mode; }, +(process.env.HIGH ?? 110)); await look(`${id}-high`); }
+  }
+  done();
+};

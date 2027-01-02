@@ -458,6 +458,10 @@ export class City {
     this.trees?.clear(t.key);
   }
 
+  /** Trees of somebody else's, in with the town's own: `key` under 0, one lot each, in metres from `anchor`. */
+  plant(key: number, anchor: THREE.Vector3, spots: TreeSpot[], span: number) { this.trees?.clear(key); this.trees?.plant(key, anchor, spots, span); }
+  unplant(key: number) { this.trees?.clear(key); }
+
   dispose() {
     this.work.clear();
     if (this.body.lamps === this.lamps) this.body.lamps = [];

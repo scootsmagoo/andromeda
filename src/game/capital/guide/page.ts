@@ -10,7 +10,7 @@ import type { Ctx } from '../../field';
 import { fetchTellers } from '../next';
 import { reignOf, type Reign } from '../reign';
 import { plotIcon, primeIcon, wardIcon } from './icons';
-import { ABOUT, MOONS, MOON_STATE, PRIZES, WARDS, WARD_IDS, bodyHere, clock, facing, gripWord, holdOf, hourThere, keyOf, midOf, onMap, plotBy, plotPos, plots, programme, seenOf, stands, steps, tips, type On, type Step, type WardId, whole } from './model';
+import { ABOUT, MOONS, MOON_STATE, PRIZES, WARDS, WARD_IDS, bodyHere, clock, facing, gripWord, holdOf, hourThere, keyOf, midOf, onMap, plotBy, plotPos, plots, programme, seenOf, stands, steps, tips, type On, type Step, type WardId, whole, walk } from './model';
 import { HOLD, SIDE, beside, paint, portrait, primeOf, wardBox, type Hold, type View } from './relief';
 import { WAYS, type Open } from './ways';
 
@@ -165,7 +165,7 @@ export class Page {
   private travel(key: string, how: 'appear' | 'warp' = 'appear') { const W = WAYS.at; if (W) this.leave(() => W.go(key, how, this.P.star)); }
   private acts(key: string, at: PlotAt | null) {
     const W = WAYS.at; if (!W) return null; const off = W.stuck(), b = bodyHere(this.c), go = btn('primary', () => this.travel(key), 'Go there now'), fly = btn('', () => this.travel(key, 'warp'), 'Fly there'), d = at && b ? plotPos(at).distanceTo(this.c.near) : null, marked = at && this.c.bound?.name === at.def.name, M = this.P.M;
-    go.disabled = fly.disabled = !!off; return el('div', 'vp-go', d !== null && d < 75 ? el('p', '', 'You are here.') : el('div', 'vp-acts', go, fly, at && b && onMap(this.c.near).far < 20_000 ? btn('', () => { W.mark(marked ? null : plotPos(at), at.def.name); this.say(marked ? 'Marker cleared' : `${at.def.name} is marked. Follow the dots`); this.blip(); this.tell(); this.place(); }, marked ? 'Clear the marker' : 'Mark the way') : null), off ? el('p', 'bad', off) : el('p', 'dim', d !== null && d >= 75 ? `${fmtDist(d)} from you${d < 6000 ? `, ${Math.max(1, Math.round(d / 75))} minutes on foot` : ''}.` : M && !b ? 'You will be set down at the door.' : ''));
+    go.disabled = fly.disabled = !!off; return el('div', 'vp-go', d !== null && d < 75 ? el('p', '', 'You are here.') : el('div', 'vp-acts', go, fly, at && b && onMap(this.c.near).far < 20_000 ? btn('', () => { W.mark(marked ? null : plotPos(at), at.def.name); this.say(marked ? 'Marker cleared' : `${at.def.name} is marked. Follow the dots`); this.blip(); this.tell(); this.place(); }, marked ? 'Clear the marker' : 'Mark the way') : null), off ? el('p', 'bad', off) : el('p', 'dim', d !== null && d >= 75 ? `${fmtDist(d)} from you${d < 6000 ? `, ${walk(d)} on foot` : ''}.` : M && !b ? 'You will be set down at the door.' : ''));
   }
   private plotly(p: PlotAt): (HTMLElement | null)[] {
     const D = p.def, jobs = DEEDS.filter((d) => d.plot === D.id), on = this.on.filter((o) => o.s.plot === D.id), been = seenOf(this.c).been.includes(D.id), risk = D.risk ?? 0;

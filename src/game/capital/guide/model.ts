@@ -50,6 +50,8 @@ export const inHours = (id: string, h: number) => { const b = BEST[id]; if (!b) 
 export interface On { s: Showing; /** Hours from now: 0 is now. */ in: number }
 export const programme = (c: Ctx): On[] => { const h = hourThere(c); return h === null ? [] : showings(c).filter((s) => plotBy(s.plot)).map((s) => ({ s, in: onAt(s, h) })).sort((a, b) => a.in - b.in); };
 
+/** How long to walk it. */
+export const walk = (m: number) => ((n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`)(Math.max(1, Math.round(m / 75)));
 export interface Tip { plot: PlotAt; why: string }
 /** Three places for somebody with no plans: near, new to them, and right for the hour. Changes as the hours do. */
 export function tips(c: Ctx, n = 3): Tip[] {
@@ -57,7 +59,7 @@ export function tips(c: Ctx, n = 3): Tip[] {
   for (const p of plots()) {
     const id = p.def.id, new_ = !S.been.includes(id), good = h === null ? null : inHours(id, h), show = on.find((o) => o.s.plot === id && o.in === 0), m = midOf(p), far = me?.in ? Math.hypot(m[0] - me.x, m[1] - me.y) * 190 : Infinity, jobs = DEEDS.filter((d) => d.plot === id && !R.did(d.key) && (R.side === 'none' || d.side === R.side)).length;
     if (far < 90) continue; let k = (new_ ? 3 : 0) + (good ? 2.4 : good === false ? -4 : 0) + (show ? 3 : 0) + (jobs ? 0.8 : 0) + (far < 800 ? 2.2 : far < 1600 ? 1 : 0) + ((hash32(p.cx, p.cy, salt) & 255) / 255) * 2.2 - (p.def.risk ?? 0) * 0.5; if (id === 'throne') k -= 1;
-    pick.push({ k, t: { plot: p, why: [show ? `On now: ${show.s.name}` : good ? 'At its best at this hour' : new_ ? 'New to you' : jobs ? 'There is a job here' : 'Worth another look', far < 1600 ? (far < 220 ? 'just across the street' : `${Math.round(far / 75) || 1} minutes’ walk`) : ''].filter(Boolean).join(', ') } });
+    pick.push({ k, t: { plot: p, why: [show ? `On now: ${show.s.name}` : good ? 'At its best at this hour' : new_ ? 'New to you' : jobs ? 'There is a job here' : 'Worth another look', far < 1600 ? (far < 220 ? 'just across the street' : `${walk(far)} on foot`) : ''].filter(Boolean).join(', ') } });
   }
   pick.sort((a, z) => z.k - a.k); const out: Tip[] = []; for (const { t } of pick) { if (out.length >= n) break; if (out.some((o) => o.plot.ward === t.plot.ward)) continue; out.push(t); } return out;
 }

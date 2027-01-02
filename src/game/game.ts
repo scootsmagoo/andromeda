@@ -3201,7 +3201,7 @@ export class Game {
     const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
     this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
-    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || goal, !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
+    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || (this.mode === 'ship' && this.field.prime && this.field.goal()) || goal, !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
     if (this.walker && this.strange.inside) this.showStrange(marks);
     else if (this.walker && this.cabin.inside) this.showHome(marks);
     else if (this.walker && this.saga.vault?.inside) this.showVault(marks);

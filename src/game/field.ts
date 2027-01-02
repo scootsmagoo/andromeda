@@ -167,6 +167,7 @@ export class Field {
   /** The act E is about, for the prompt. */
   act: Act | null = null;
   /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
+  /** Over the city world, where what to do next is as good to know from the ship. */ get prime() { return !!this.body?.def.prime; }
   get only() { return this.c.feet && !this.inside ? this.layers.find((l) => l.only)?.only : undefined; }
   get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && (this.layers.some((l) => l.amid) || this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius) || this.c.steads().slice(0, 2).some((s) => s.dir.angleTo(p) * p.length() < s.radius)); }
   /** Whether the player is within four walls of something out here. */

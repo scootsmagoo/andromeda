@@ -45,7 +45,7 @@ export class Beams {
     this.mat = glow(this.u, 'attribute vec3 aQ; varying vec3 vQ; void main() { vQ = aQ; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}', /* glsl */ `varying vec3 vQ; uniform float uT, uK, uAway; ${LIT_PARS}\n${MARK}
       void main() {
       #include <logdepthbuf_fragment>
-        if (vQ.z > 1.0) { vec2 p = vQ.xy; float n = 0.75 + 0.25 * sin(p.x * 5.0 + uT * 0.05 + 2.0 * sin(p.y * 3.1 - uT * 0.03)) + 0.18 * sin(p.y * 13.0 + 3.0 * sin(p.x * 7.0 + uT * 0.07)); vec3 m = markAt(vec2(p.x, p.y), 0.035), h = markAt(p * 0.92, 0.3); gl_FragColor = vec4(vec3(1.0, 0.82, 0.62) * max(0.0, m.y * 0.9 + h.x * 0.07) * max(n, 0.0) * uK, 1.0); return; }
+        if (vQ.z > 1.0) { vec2 p = vQ.xy; float n = 0.75 + 0.25 * sin(p.x * 5.0 + uT * 0.05 + 2.0 * sin(p.y * 3.1 - uT * 0.03)) + 0.18 * sin(p.y * 13.0 + 3.0 * sin(p.x * 7.0 + uT * 0.07)); vec3 m = markAt(vec2(p.x, p.y), 0.035), h = markAt(p * 0.92, 0.3); gl_FragColor = vec4(vec3(1.0, 0.82, 0.62) * max(0.0, m.y * 1.5 + h.x * 0.1) * max(n, 0.0) * uK, 1.0); return; }
         float s = 1.0 - abs(vQ.x); gl_FragColor = vec4(vec3(1.0, 0.86, 0.7) * s * s * uK * mix(0.5, 0.035, sqrt(clamp(vQ.y, 0.0, 1.0))) * (1.0 - smoothstep(0.93, 1.0, vQ.y)), 1.0);
       }`);
     this.mesh = new THREE.Mesh(G, this.mat); this.mesh.visible = false; this.mesh.renderOrder = 3;

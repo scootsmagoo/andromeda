@@ -3,6 +3,7 @@ import type { PlanetBody } from '../../render/planet';
 import type { Ctx, Layer } from '../field';
 import { PURPOSES } from '../../universe/character';
 import { districtName } from '../../universe/citymap';
+import { WARDS, wardAt } from '../../universe/capital';
 import { CivicLives } from './civic-live/stand';
 import { CivicLayers } from './civic-live/layers';
 
@@ -17,7 +18,7 @@ export class Civics implements Layer {
     const L = c.city?.layout; if (!L?.world || c.time - this.last < 45 || c.room || c.near.length() - this.body.def.radius > 1500) return;
     const d = c.near.clone().normalize(); if (c.near.length() - this.body.heightAt(d) - this.body.def.radius > 260) return;
     const k = L.toCell(d.x, d.y, d.z), s = L.scheme({ ...k, site: null }); if (this.met.has(s.key)) return;
-    this.met.add(s.key); this.last = c.time; c.announce(districtName(L, k.face, k.cx, k.cy), PURPOSES[s.purpose].line);
+    this.met.add(s.key); this.last = c.time; const w = wardAt(L, k.face, k.cx, k.cy); c.announce(districtName(L, k.face, k.cx, k.cy), w ? WARDS[w].about : PURPOSES[s.purpose].line);
   }
   collide(p: THREE.Vector3, r: number) { this.lives.collide(p, r); this.works.collide(p, r); }
   floor(p: THREE.Vector3) { return Math.max(this.lives.floor(p), this.works.floor(p)); }

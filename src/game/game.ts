@@ -1,3 +1,4 @@
+import { HUSH } from './hush';
 import * as THREE from 'three';
 import { CLAIM, tierName, unfit } from '../universe/colony';
 import { Homestead } from './homestead';
@@ -3583,6 +3584,7 @@ const F = up ? A.fight : null;
   }
   /** One thing to press at a time, only until you have done it once. */
   private hint(): string {
+    if (HUSH.on()) return '';
     const had = (k: string) => this.save.hints.includes(k);
     // On Venar Prime one thing is said at a time, and there is nothing there to scan for.
     const prime = !!this.walker && !this.field.inside && !!this.near?.body.def.prime; if (prime && (this.hud.calming || this.hud.speaking)) return '';

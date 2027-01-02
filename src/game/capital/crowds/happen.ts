@@ -11,7 +11,7 @@ import { Hap, V, type Kit, type Spot, type V3 } from './kit';
  * What one runs into in the streets of Venar Prime. Each is a handful of people out of the crowd, a few things of their own, and something one
  * can do about it. Which of them, where and when: universe/capital/crowds/plan.ts. Whoever is in one goes back to being a passer-by after it.
  */
-const RED: Rgb = [0.24, 0.02, 0.025], BRASS: Rgb = [0.5, 0.32, 0.09], DARK: Rgb = [0.03, 0.03, 0.035], WOOD: Rgb = [0.22, 0.12, 0.05], PALE: Rgb = [0.5, 0.46, 0.38], STEEL: Rgb = [0.25, 0.26, 0.28];
+const RED: Rgb = [0.13, 0.014, 0.018], BRASS: Rgb = [0.5, 0.32, 0.09], DARK: Rgb = [0.03, 0.03, 0.035], WOOD: Rgb = [0.22, 0.12, 0.05], PALE: Rgb = [0.5, 0.46, 0.38], STEEL: Rgb = [0.25, 0.26, 0.28];
 const u0 = V(), WARDEN = 'Warden of the Straight';
 /** In step, one behind another and two or three across, at `s` metres along. */
 const rank = (S: Spot, s: number, q: number, out: V3) => S.pt(s, q, out);

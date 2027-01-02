@@ -16,7 +16,7 @@ const CLOTH: Rgb[] = [[0.075, 0.07, 0.062], [0.13, 0.115, 0.09], [0.19, 0.155, 0
 const GAY: Rgb[] = [[0.302, 0.072, 0.036], [0.036, 0.122, 0.202], [0.259, 0.158, 0.022], [0.043, 0.144, 0.072], [0.202, 0.043, 0.115], [0.245, 0.216, 0.158], [0.101, 0.058, 0.187], [0.029, 0.158, 0.158], [0.317, 0.173, 0.086]];
 const NIGHT: Rgb[] = [[0.02, 0.02, 0.028], [0.3, 0.02, 0.07], [0.12, 0.03, 0.2], [0.03, 0.14, 0.18], [0.36, 0.26, 0.1], [0.05, 0.05, 0.06]], SUIT: Rgb[] = [[0.045, 0.048, 0.058], [0.07, 0.07, 0.075], [0.035, 0.04, 0.06], [0.1, 0.095, 0.09], [0.06, 0.045, 0.04]];
 const LOW: Rgb[] = [[0.05, 0.048, 0.046], [0.08, 0.075, 0.068], [0.05, 0.06, 0.08], [0.11, 0.09, 0.07], [0.07, 0.075, 0.06]], LIGHT: Rgb[] = [[0.46, 0.31, 0.235], [0.34, 0.21, 0.145], [0.4, 0.27, 0.19], [0.25, 0.155, 0.1]], DEEP: Rgb[] = [[0.12, 0.07, 0.048], [0.075, 0.045, 0.032], [0.16, 0.095, 0.062]], HAIR: Rgb[] = [[0.012, 0.01, 0.009], [0.03, 0.019, 0.012], [0.07, 0.04, 0.02], [0.16, 0.09, 0.04], [0.3, 0.19, 0.09], [0.17, 0.05, 0.02]], GREY: Rgb[] = [[0.3, 0.3, 0.3], [0.5, 0.49, 0.47]];
-const HIS: Rgb = [0.2, 0.018, 0.022], BRASS: Rgb = [0.42, 0.27, 0.08], VIS: Rgb[] = [[0.42, 0.15, 0.04], [0.38, 0.3, 0.07]];
+const HIS: Rgb = [0.1, 0.011, 0.014], VIS: Rgb[] = [[0.42, 0.15, 0.04], [0.38, 0.3, 0.07]];
 const DEEPS = new Set(S('m-work', 'f-suit', 'm-vest', 'f-tee').map((n) => n));
 const T = (k: ThingId | null) => (k ? THING[k] : 0);
 
@@ -40,7 +40,7 @@ export function dressOf(kind: Kind, seed: number, air: Air, shapes: readonly ({ 
     case 'vendor': d.shape = r.pick(G.work); d.top = vary(r.pick(GAY)); d.has1 = some(['brim', 1], ['cap', 2], ['scarf', woman ? 2 : 0]); d.has2 = T('tray'); d.pace = 0.7; break;
     case 'sweeper': d.shape = r.pick(G.work); d.top = vary(VIS[0]!, 0.1); d.has1 = T('cap'); d.has2 = T('broom'); break;
     case 'student': d.shape = r.pick(G.any.slice(0, 4)); d.top = vary(r.pick(GAY)); d.has1 = some(['wool', 1.5], ['cap', 0.6], [null, 4]); d.has2 = some(['pack', 4], ['slate', 1], ['satchel', 1]); d.pace = r.range(1.15, 1.7); break;
-    case 'warden': d.shape = r.pick(woman ? S('f-suit') : S('m-jacket', 'm-suit')); d.top = vary(HIS, 0.06); d.low = [0.03, 0.028, 0.032]; d.trim = BRASS; d.uniform = 0.9; d.has1 = T('cap'); d.has2 = some(['sash', 0], ['wand', 0.4], [null, 3]); d.size = 1.02; d.pace = 1.25; break;
+    case 'warden': d.shape = r.pick(woman ? S('f-suit') : S('m-jacket', 'm-suit')); d.top = vary(HIS, 0.06); d.low = [0.03, 0.028, 0.032]; d.trim = [0.06, 0.045, 0.035]; d.uniform = 0.9; d.has1 = T('cap'); d.has2 = some(['sash', 0], ['wand', 0.4], [null, 3]); d.size = 1.02; d.pace = 1.25; break;
     case 'folk': case 'plain': d.shape = r.pick(G.any); d.has1 = some(['cap', 1], ['wool', 0.7], ['bowler', woman ? 0 : 0.4], ['scarf', woman ? 0.8 : 0], ['brim', 0.3], [null, 5]); d.has2 = some(['bag', 1.5], ['shopping', 1.3], ['satchel', 1], ['pack', 0.7], ['slate', 1], ['paper', 0.4], [null, 4]); break;
   }
   const sh = shapes[d.shape]; d.skin = vary(r.pick(sh?.dark || DEEPS.has(d.shape) && sh?.dark ? DEEP : LIGHT), 0.12); d.hair = vary(old ? r.pick(GREY) : r.pick(HAIR), 0.2); d.size *= sh?.size ?? 1;
@@ -53,4 +53,4 @@ export function dressOf(kind: Kind, seed: number, air: Air, shapes: readonly ({ 
 }
 /** Somebody for a part, with what the part asks for put over what they would have worn. */
 export const castOf = (kind: Kind, seed: number, air: Air, shapes: Parameters<typeof dressOf>[3], over: Partial<Omit<Dress, 'has1' | 'has2'>> & { has1?: ThingId | null; has2?: ThingId | null }): Dress => { const d = dressOf(kind, hash32(seed, 0xca57), { ...air, rain: 0, grip: 100 }, shapes), { has1, has2, ...o } = over; if (o.shape !== undefined && o.shape !== d.shape) d.size = (shapes[o.shape]?.size ?? 1) * (d.size / (shapes[d.shape]?.size ?? 1)); Object.assign(d, o); if (has1 !== undefined) d.has1 = T(has1); if (has2 !== undefined) d.has2 = T(has2); return d; };
-export { HIS, BRASS, GAY };
+

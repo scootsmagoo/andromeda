@@ -102,4 +102,4 @@ export class Glass extends Job {
   override sights() { return this.ride.on ? [] : [mark('board', this.board.at, 1.4, 'Cradle')]; }
   override end() { if (this.ride.on) { this.over = true; this.c.dismount(); } this.c.audio.rub(0, 0); super.end(); }
 }
-export const wallAt = (c: Ctx, S: Spot, x: number): number | null => { const L = c.city!.layout, R = L.R; let w: number | null = null; for (const dx of [-6, 0, 6]) { let hit: number | null = null; for (let k = 0.3; k > -4; k -= 0.15) { S.pt(x + dx, k, a); const h = a.length() - R; a.normalize(); if (L.roof(a.x, a.y, a.z) > h + 20) { hit = k; break; } } if (hit === null) return null; w = Math.max(w ?? -9, hit); } return w; };
+export const wallAt = (c: Ctx, S: Spot, x: number, tall = 20): number | null => { const L = c.city!.layout, R = L.R; let w: number | null = null; for (const dx of tall > 9 ? [-6, 0, 6] : [-1, 0, 1]) { let hit: number | null = null; for (let k = 0.3; k > -4; k -= 0.15) { S.pt(x + dx, k, a); const h = a.length() - R; a.normalize(); if (L.roof(a.x, a.y, a.z) > h + tall) { hit = k; break; } } if (hit === null) return null; w = Math.max(w ?? -9, hit); } return w; };

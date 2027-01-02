@@ -31,7 +31,9 @@ export class Street {
 
   /** Room for something along a pavement about here: so many metres of it, a wall behind it if it wants one. */
   private spot(P: Pave, r: Rng, room: number, wide: number, wall: boolean, lo: number, hi: number): Spot | null {
-    for (let k = 0; k < 10; k++) { const S = r.pick(P.sides); if (S.w < wide || S.hi - S.lo < room + 4) continue; const h = Math.min(room / 2 + 2, (S.hi - S.lo) / 2), p = r.range(S.lo + h, S.hi - h), at = new Spot(P, S, p, this.body), d = this.K.d(at.at); if (d < lo || d > hi) continue; if (this.haps.some((q) => q.at.distanceTo(at.at) < room / 2 + 32) || [...this.hirers.values()].some((q) => q.at.distanceTo(at.at) < room / 2 + 6)) continue; if (wall && wallAt(this.c, at, 0) === null) continue; return at; } return null;
+    for (let k = 0; k < 14; k++) { const S = r.pick(P.sides), side = P.sides.indexOf(S); if (S.w < wide || S.hi - S.lo < room + 4) continue; const h = Math.min(room / 2 + 2, (S.hi - S.lo) / 2), p = r.range(S.lo + h, S.hi - h), at = new Spot(P, S, p, this.body), d = this.K.d(at.at); if (d < lo || d > hi) continue; if (this.haps.some((q) => q.at.distanceTo(at.at) < room / 2 + 32) || [...this.hirers.values()].some((q) => q.at.distanceTo(at.at) < room / 2 + 6)) continue; if (wall && wallAt(this.c, at, 0, 3) === null) continue;
+      // Not through the middle of somebody's café.
+      let n = 0, all = 0; for (let x = -Math.min(9, room * 0.4); x <= Math.min(9, room * 0.4); x += 0.9) for (const q of [0.8, S.w * 0.5, S.w - 0.8]) { all++; if (P.full(side, p + x, q)) n++; } if (n > all * (k < 9 ? 0.06 : 0.16)) continue; return at; } return null;
   }
   private begin(make: () => Hap): Hap | null { try { const H = make(); return H; } catch (e) { if (e !== NOBODY) throw e; return null; } }
   start(id: HapId, P: Pave, seed: number, lo = 34, hi = 135): Hap | null {

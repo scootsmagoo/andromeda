@@ -7,6 +7,7 @@ import { WARD_IDS } from '../../../universe/capital';
 import type { Act, Ctx } from '../../field';
 import { Sit } from '../../steads/layers/home/sit';
 import { puff, roar, thud } from '../../strange/office/sound';
+import { finaleNow } from '../palace/finale';
 import { reignOf } from '../reign';
 import { Scene, V, type Spot } from './scene';
 import { did, has, taleOf } from './save';
@@ -47,7 +48,7 @@ export class Curtain extends Scene {
     else if (!this.high && this.car.position.y > 1) this.car.position.set(CAR.x, this.y0, CAR.z);
     // The light, which is only ever looking for a pigeon.
     const on = R.his && this.far < 700; this.beam.visible = on && !c.room; if (!on) return; this.lock = Math.max(0, this.lock - dt); const aim = this.lock > 0 && this.high ? this.me.x : 27 * Math.sin(t * 0.34) + 5 * Math.sin(t * 0.9); this.bx += (aim - this.bx) * damp(this.lock > 0 ? 2.2 : 6, dt); const to = a.set(this.bx, P.top + 1, P.z).clone(), from = V(6, 7.5, 22), d = from.distanceTo(to); this.beam.position.copy(from); this.beam.scale.set(1, d * 1.5, 1); q0.setFromUnitVectors(UP, from.clone().sub(to).normalize()); this.beam.quaternion.copy(q0); ((this.beam.material as THREE.ShaderMaterial).uniforms.uK!.value as number) = 0.08 + 0.55 * night;
-    if (!this.high || this.down || l || !c.feet) { this.lit = 0; return; } const hid = HIDE.some((x) => Math.abs(this.me.x - x) < 1.5), inIt = Math.abs(this.me.x - this.bx) < 3.6 && !hid; if (inIt) { this.lit += dt; if (this.lit > 0.9) { if (this.lock <= 0) { c.shout('A loudspeaker', ['There is somebody on the pylon! Is that a CLEANER? It is not TUESDAY!', 'You, up there! Stand up STRAIGHT!'][Math.floor(t) % 2]!); c.law.report('trespass', c.feet); } this.lock = 5; if (this.lit > 2.1) { this.lit = 1.2; c.hurt(7); c.shake(0.35); puff(c.audio.desk, 2600, 0.4, 0.14); } } } else this.lit = Math.max(0, this.lit - dt * 1.5); if (!this.hinted) { this.hinted = true; c.say('The gantry', 'The light goes to and fro. It does not look behind the bales'); }
+    if (!this.high || this.down || l || !c.feet || finaleNow()) { this.lit = 0; return; } const hid = HIDE.some((x) => Math.abs(this.me.x - x) < 1.5), inIt = Math.abs(this.me.x - this.bx) < 3.6 && !hid; if (inIt) { this.lit += dt; if (this.lit > 0.9) { if (this.lock <= 0) { c.shout('A loudspeaker', ['There is somebody on the pylon! Is that a CLEANER? It is not TUESDAY!', 'You, up there! Stand up STRAIGHT!'][Math.floor(t) % 2]!); c.law.report('trespass', c.feet); } this.lock = 5; if (this.lit > 2.1) { this.lit = 1.2; c.hurt(7); c.shake(0.35); puff(c.audio.desk, 2600, 0.4, 0.14); } } } else this.lit = Math.max(0, this.lit - dt * 1.5); if (!this.hinted) { this.hinted = true; c.say('The gantry', 'The light goes to and fro. It does not look behind the bales'); }
   }
   acts(): Act[] {
     if (this.down || this.ride || this.far > 130) return []; const o: Act[] = [], m = this.me; if (!this.high) { if (Math.hypot(m.x - CAR.x, m.z - CAR.z - 1) < 4) o.push({ ...this.act('up', CAR.x, this.y0, CAR.z + 1, 3, 'Ride the cradle up', () => { thud(this.c.audio.desk); this.c.audio.grind(0.4, 3); this.go(V(CAR.x, this.y0, CAR.z), V(CAR.x + 2, P.top, P.z), 13, false, () => this.c.say('Fifty-eight metres up', 'The ties are along the gantry, to your right')); }), first: true }); return o; }

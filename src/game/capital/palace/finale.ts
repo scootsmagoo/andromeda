@@ -141,7 +141,7 @@ export class Finale {
   // ---- What becomes of him
   private finish(how: 'free' | 'usurped' | 'straight', fate: Fate | null, title: string, sub: string) { if (this.ended) return; this.ended = true; const T = this.T, c = this.c; T.S_.fate = fate; c.keep(); this.R.over(how); this.tell('end'); this.go('over'); c.announce(title, sub, 9); }
   /** Down among them, looking up. */
-  private below(x = 7, z = 118) { const T = this.T; this.front = 124; this.muster(); this.aside = GUARDS; for (const g of T.guards.list) g.y = -500; T.put(x, T.yard(z) + 0.1, z, 0, 0, 0.42); }
+  private below(x = 7, z = 118) { const T = this.T; this.front = 90; this.muster(); this.aside = GUARDS; for (const g of T.guards.list) g.y = -500; T.put(x, T.yard(z) + 0.1, z, 0, 0, 0.42); }
   /** He steps back on to the sill, and explains, and his cape is caught by the hook it has always been too near. */
   private pendulum() {
     const T = this.T, c = this.c, h = this.real!; this.tell('pendulum'); this.go('fall'); T.S_.fate = 'pendulum'; for (const q of this.fakes) if (!q.real) q.h.root.visible = false; h.bearing = 'speak'; h.root.position.set(0, F + 0.95, 35.2); h.root.rotation.y = Math.PI; c.shout(STRUTT.name, 'They will want me back! They will be up here by Monday! You will see! Watch me! I am going to address th...');

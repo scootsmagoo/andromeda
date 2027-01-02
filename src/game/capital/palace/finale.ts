@@ -8,6 +8,8 @@ import type { Quarry, Target } from '../../munitions';
 import { applause, crash, ding, ping, puff, roar, thud } from '../../strange/office/sound';
 import type { Him } from '../../strange/parade/him';
 import type { Reign } from '../reign';
+import { HUSH, voiced } from '../../hush';
+import { TASK } from '../guide/ways';
 import { STRUTT } from './him';
 import { B, F, UP, type Throne } from './throne';
 
@@ -31,7 +33,7 @@ import { B, F, UP, type Throne } from './throne';
 export type Turn = 'coup' | 'line' | 'through' | 'climb' | 'top' | 'found' | Fate | 'usurped' | 'coronation' | 'part1' | 'part2' | 'part3' | 'part4' | 'last' | 'refused' | 'straight' | 'broken' | 'end';
 const ears = new Set<(what: Turn, c: Ctx) => void>(); let up: Throne | null = null, waiting: 'coup' | 'coronation' | null = null;
 export function onFinale(f: (what: Turn, c: Ctx) => void) { ears.add(f); return () => void ears.delete(f); }
-export const finaleNow = (): Finale | null => up?.finale ?? null; export const awaited = () => waiting;
+export const finaleNow = (): Finale | null => up?.finale ?? null; export const awaited = () => waiting; HUSH.on = () => !!up?.finale;
 export const EXTRA: { coup: string[]; climb: string[]; part: string[] } = { coup: [], climb: [], part: [] };
 /** The tower says when it is there, and when it is not. */
 export const towerUp = (T: Throne | null) => { up = T; };
@@ -42,7 +44,7 @@ export const beginCoup = (c: Ctx, R: Reign = reign(c)) => begin('coup', c, R);
 export const beginCoronation = (c: Ctx, R: Reign = reign(c)) => begin('coronation', c, R);
 export const callOff = () => { waiting = null; };
 /** Asked every frame by the tower. */
-export function tryStart(T: Throne) { if (!waiting || T.finale || !near(T) || T.riding || T.c.talk.isOpen) return; const w = waiting; waiting = null; T.finale = new Finale(T, w); }
+export function tryStart(T: Throne) { if ((waiting === 'coup' && T.reign.side === 'regime') || (waiting === 'coronation' && T.reign.side === 'rising')) waiting = null; /* Gone over to the others since. */ if (!waiting || T.finale || !near(T) || T.riding || T.c.talk.isOpen) return; const w = waiting; waiting = null; T.finale = new Finale(T, w); }
 import { reignOf as reign } from '../reign';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), GUARDS = 24, SGT = { name: 'Sergeant Amity Groat', title: 'Guard of the Straight Mile' }, LISLE = { name: 'Perpetua Lisle', title: 'Guide' };
@@ -62,7 +64,7 @@ export class Finale {
   readonly c: Ctx; readonly R: Reign; stage: Stage; readonly people: number; readonly stand: number; walking = 0;
   private t = 0; private stageT = 0; private front = 112; private push = 0; private rowdy = 0; private chant = 5; private down = new Set<number>(); private aside = 0; private shots = 1.2; private fight = false; private stops = 0; private fakes: { h: Him; who: string; line: string; real: boolean; out: boolean; asked: number }[] = []; private part = 0; private rolling = -1; private refused = false; private reset = 0; private gone = 0; private ended = false; private line: [number, number, number, number][] = []; private walkT = 0; private drawn = 1e9; private tellAsked = false;
   constructor(readonly T: Throne, readonly kind: 'coup' | 'coronation') {
-    const c = (this.c = T.c), R = (this.R = T.reign), moons = ([0, 1, 2] as const).filter((i) => R.moon(i) !== 0).length, loose = R.loose.length; this.people = turnout(loose, moons); this.stand = steadfast(GUARDS, loose, moons); this.stage = kind === 'coup' ? 'march' : 'table'; if (T.S_.wedge && kind === 'coup') this.stand = Math.max(3, this.stand - 4); if (kind === 'coup' && R.did('garrison.mutiny')) { this.stand = Math.max(3, this.stand - 5); T.soonest.push({ t: 9, f: () => c.shout(SGT.name, 'Third file? Where is the third file? All of them? With a COLD?') }); } for (const s of T.queue_) s.gone = true;
+    const c = (this.c = voiced(T.c)), R = (this.R = T.reign), moons = ([0, 1, 2] as const).filter((i) => R.moon(i) !== 0).length, loose = R.loose.length; this.people = turnout(loose, moons); this.stand = steadfast(GUARDS, loose, moons); this.stage = kind === 'coup' ? 'march' : 'table'; if (T.S_.wedge && kind === 'coup') this.stand = Math.max(3, this.stand - 4); if (kind === 'coup' && R.did('garrison.mutiny')) { this.stand = Math.max(3, this.stand - 5); T.soonest.push({ t: 9, f: () => c.shout(SGT.name, 'Third file? Where is the third file? All of them? With a COLD?') }); } for (const s of T.queue_) s.gone = true;
     if (kind === 'coup') { this.tell('coup'); this.muster(); this.ranks(0); T.him.root.visible = false; if (T.me.y < 60 && T.me.z < 96) T.put(0, T.yard(126) + 0.1, 126, 0, 0); c.announce('The Straight Mile', `${this.people} people have come, and they are not in rows`, 6); roar(T.d, 0.7); T.mark = this.quarry; }
     else { this.tell('coronation'); T.him.bearing = 'proud'; T.him.root.position.set(-5.2, F, UP.table.z); T.him.root.rotation.y = Math.PI / 2; this.reset = 0; T.table.done.value.fill(0); c.announce('The day of the long rule', T.me.y > F - 40 ? 'He is at the table' : 'Take the lift up. He is at the table', 6); }
   }
@@ -91,7 +93,6 @@ export class Finale {
     const T = this.T, c = this.c, m = T.me; if (T.riding) return; const lead = clamp(m.z + 9, 86, 122); if (this.stage === 'march') { const d = lead - this.front; this.walking += ((Math.abs(d) > 0.6 ? 1 : 0) - this.walking) * damp(3, dt); this.front += clamp(d, -2.2 * dt, 2.2 * dt); if (m.z < 101) { this.go('line'); this.tell('line'); c.shout(SGT.name, 'That is far enough! All of you! ...How many of you ARE there?'); } } else { this.walking *= 1 - damp(3, dt); this.front += (Math.max(85.5, 88 - this.push * 9) - this.front) * damp(1.2, dt); } this.lay(); this.ranks(dt);
     T.cheer += ((this.rowdy > 0 ? 0.95 : 0.3) - T.cheer) * damp(1.4, dt); this.rowdy -= dt; if ((this.chant -= dt) < 0 && !c.talk.isOpen) { this.chant = 7 + Math.random() * 5; const L = [...CHANT, ...EXTRA.coup]; c.shout('The crowd', L[Math.floor(Math.random() * L.length)]!); this.rowdy = 2.4; roar(T.d, 0.45); }
     if (this.fight) { if ((this.shots -= dt) < 0 && m.y < 30 && m.z < 210) { const n = this.left; this.shots = 0.95 + Math.random() * 0.7; if (n) { puff(T.d, 2600, 0.35, 0.12); ping(T.d, 900, 0.15, 0.14, 'sawtooth'); const hit = Math.random() < clamp(0.72 - (m.z - 80) / 190, 0.15, 0.7); if (hit) { c.hurt(3 + Math.min(7, n * 0.45)); c.shake(0.3); } } } if (c.armed.kit.hull < 16) this.carried(); if (!this.left) this.through('arms'); }
-    if (this.stageT > 1 && T.far > 520) this.broken();
   }
   private carried() { const T = this.T, c = this.c; this.fight = false; this.shots = 4; c.hurt(-60); c.armed.kit.hull = Math.max(c.armed.kit.hull, 70); T.put(-20, T.yard(150) + 0.1, 150, 0, 0); this.front = 112; this.go('march'); this.push = 0; c.say('They carried you back', 'Somebody gave you soup. The guard has not moved.', true); }
   private through(way: 'word' | 'weight' | 'arms') { if (this.stage !== 'line' && this.stage !== 'march') return; const T = this.T, c = this.c; T.S_.way = way; c.keep(); this.fight = false; this.aside = GUARDS; this.rowdy = 9; this.go('open'); this.tell('through'); roar(T.d, 1); applause(T.d, 4); c.announce('The doors of the palace', way === 'word' ? 'They have put it to the vote, and stood aside' : way === 'weight' ? 'There were simply more of us' : 'The guard has sat down', 5); }
@@ -174,13 +175,18 @@ export class Finale {
 
   // ---- Every frame, and what the tower asks it
   update(dt: number) {
-    this.t += dt; this.stageT += dt; const T = this.T, s = this.stage; if (s === 'march' || s === 'line') this.mile(dt); else if (this.kind === 'coup' && (s === 'open' || s === 'up')) { this.ranks(dt); T.cheer += (0.9 - T.cheer) * damp(1, dt); } if (s === 'walk') this.strolling(dt); this.swinging(dt);
+    this.t += dt; this.stageT += dt; const T = this.T, s = this.stage; /* Nobody stops them in the street with a parcel. */ TASK.at = this.c.time;
+    // Walked off, flown off, or sent for the taxi. Up at the top a ship may be waiting at the window, so it has to be a good way.
+    if (!this.ended && (Math.hypot(T.me.x, T.me.z) > 520 || (T.me.y > F + 900))) return this.broken();
+    if (s === 'march' || s === 'line') this.mile(dt); else if (this.kind === 'coup' && (s === 'open' || s === 'up')) { this.ranks(dt); T.cheer += (0.9 - T.cheer) * damp(1, dt); } if (s === 'walk') this.strolling(dt); this.swinging(dt);
     if (s === 'top' || s === 'face') { const m = T.me; for (const q of this.fakes) if (!q.out || q.real) { const r = q.h.root, k = Math.atan2(m.x - r.position.x, m.z - r.position.z); r.rotation.y += Math.atan2(Math.sin(k - r.rotation.y), Math.cos(k - r.rotation.y)) * damp(3, dt); } if (s === 'face' && this.real && !this.c.talk.isOpen && this.stageT > 3 && !this.refusedWait) { /* He waits to be spoken to. */ } }
-    if (s === 'table') { const v = T.table.done.value; for (let i = 0; i < 5; i++) { const to = i < this.part || (i === this.rolling && this.stageT > 0) ? 1 : 0; v[i] = v[i]! + (to - v[i]!) * damp(0.9, dt); } if (T.me.y < 60 && T.far > 520) this.broken(); }
+    if (s === 'table') { const v = T.table.done.value; for (let i = 0; i < 5; i++) { const to = i < this.part || (i === this.rolling && this.stageT > 0) ? 1 : 0; v[i] = v[i]! + (to - v[i]!) * damp(0.9, dt); } }
     if (this.refused) { const v = T.table.done.value; for (let i = 0; i < 5; i++) v[i] = v[i]! + (0.12 - v[i]!) * damp(0.35, dt); } if (s === 'over' && this.stageT > 7) this.stop(true);
   }
   private refusedWait = false;
-  private broken() { this.tell('broken'); this.c.say('They have gone home for today', 'They will come again when you do'); waiting = this.kind; this.stop(true); }
+  /** The tower is being put away, with all this still going on in it. */
+  leave() { if (!this.ended) this.broken(); else this.stop(); }
+  private broken() { this.tell('broken'); this.c.talk.close(); if (this.kind === 'coup') this.c.say('They have gone home for today', 'They will come again when you go back to the Straight Mile'); else this.c.say('The Paramount is waiting', 'He will not begin without you. Go back to the palace'); waiting = this.kind; this.stop(true); }
   acts(l: V3): Act[] {
     const T = this.T, s = this.stage, out: Act[] = [], A = T.does, lift = (p: V3, to: V3, k: string, label: string, then?: () => void) => { if (Math.hypot(l.x - p.x, l.z - p.z) < 3 && Math.abs(l.y - p.y) < 3) out.push(A(k, p.x, p.y, p.z, 3, label, () => T.ride(p, to, { then }))); };
     if (s === 'line') { if (Math.abs(l.x) < 26 && l.z < 92 && l.z > 76 && l.y < 6) { const x = clamp(l.x, -14, 14); /* The middle of the line is hers, both sides of it are for pushing: one key, so never both at once. */ if (!this.fight && Math.abs(l.x) < 5) out.push(A('sgt', x, l.y, 79, 13, 'Talk to the sergeant', () => this.sergeant())); else out.push(A('push', x, l.y, 79.5, 13, `Lead them forward (${Math.round(this.push * 100)}%)`, () => { this.push = Math.min(1, this.push + 0.14 + (0.2 * (this.people / 1000)) * (1.3 - this.left / GUARDS)); this.rowdy = 2.5; roar(T.d, 0.8); this.c.shake(0.35); thud(T.d, 0.7); const go = Math.min(GUARDS, Math.round((GUARDS - this.stand) * Math.min(1, this.push * 1.6) + this.stand * Math.max(0, this.push - 0.7) * 3.4)); if (go > this.aside) { this.c.shout(SGT.name, ['Hold! HOLD! Oh, they are heavy!', 'Mind his foot! Mind everybody’s feet!', 'Is that my AUNT?'][Math.min(2, Math.floor(this.push * 3))]!); this.aside = go; } if (this.push >= 1) this.through('weight'); }, { hold: 1.1 })); } }

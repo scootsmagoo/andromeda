@@ -202,7 +202,7 @@ export class Throne extends PlotPlace {
   private view(x: number, z: number) { const q = Math.sign(z); this.c.ride(new Sit(this.body, { at: this.seat.global(x, F + 0.03, q > 0 ? 35.1 : -24.6, V()), face: this.seat.global(x, F, q * 90, V()).sub(this.seat.global(x, F, 0, V())), off: this.seat.global(x, F + 0.1, q > 0 ? 33.5 : -21, V()), name: 'The window', parting: 'Step back', stand: true, eyes: true, eye: 1.66, pitch: q > 0 ? -0.95 : -0.1 })); }
   protected override heard(at: V3, loud: number) { this.finale?.heard(at, loud); }
   set mark(q: NonNullable<PlotPlace['quarry']> | null) { this.hits = q; }
-  override dispose() { towerUp(null); this.off(); this.finale?.stop(); this.finale = null; this.cast.dispose(); this.table.dispose(); this.public.dispose(); this.guards.dispose(); this.line.geometry.dispose(); (this.line.material as THREE.Material).dispose(); super.dispose(); }
+  override dispose() { this.finale?.leave(); towerUp(null); this.off(); this.finale?.stop(); this.finale = null; this.cast.dispose(); this.table.dispose(); this.public.dispose(); this.guards.dispose(); this.line.geometry.dispose(); (this.line.material as THREE.Material).dispose(); super.dispose(); }
 }
 /** Something a few seconds from now, if the place is still there. */
 export const setTimeoutSafe = (T: Throne, secs: number, f: () => void) => { T.soonest.push({ t: secs, f }); };

@@ -3,7 +3,7 @@ import { bloom, crooked, curl, meadow, PETALS } from '../../../render/capital/pl
 import { BULB, CREAM, GLASS, GOLD, LEAF, RED, TEAL, WHITE } from '../../../universe/capital/pleasure/forms';
 import { CLAP, GardenPlace, FrameRide, K, Kit, Rng, THREE, V, clamp, glee, type P2, type Rgb, type Soul } from './base';
 
-const BEDS: readonly P2[] = [[-47, 22], [47, 22], [15.4, 30]], TULL = 'Ambrose Tull', HEAD = 'Gardener of straight lines', IRON: Rgb = [0.62, 0.66, 0.6], H = GLASS.house, HEDGE = -38.2;
+const BEDS: readonly P2[] = [[-47, 22], [47, 22], [15.4, 30]], TULL = 'Lambert Tull', HEAD = 'Gardener of straight lines', IRON: Rgb = [0.62, 0.66, 0.6], H = GLASS.house, HEDGE = -38.2;
 /** The Straight House, and what is behind the hedge. */
 export class Glass extends GardenPlace {
   private sprouts: { o: THREE.Object3D; k: number; when(): boolean }[] = []; private pip: Soul | null = null; private follows = false; private tull: Soul | null = null; private bell = 0; private told = false; private gate: THREE.Object3D | null = null; private ajar = 0; private seenAt = 0;

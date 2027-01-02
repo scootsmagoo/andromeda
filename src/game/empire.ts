@@ -1,3 +1,4 @@
+import { HUSH } from './hush';
 import * as THREE from 'three';
 import { DOMINION } from '../universe/civ';
 import { AIRWAVES, BROADCAST, EVERY, FEE, FREED, LEAVING, STRUTT, UNDER, type Fall, type FansSave, type Post } from '../universe/paramount';
@@ -50,7 +51,7 @@ export class Empire {
     if (fell && this.war.w.fell === undefined) { this.war.w.fell = this.now; F.on = false; delete F.chase; this.on.store(); }
     if (F.on && this.now > F.due) { if (this.spend(FEE)) { F.due = this.now + EVERY; this.on.say('StrictlyFans', `Your subscription has renewed for ${FEE} credits.`); } else { F.on = false; F.chase = this.now + 40; this.on.say('StrictlyFans', 'You could not pay for your subscription, so it has ended.', true); } this.on.store(); }
     if (F.chase && this.now > F.chase && !fell) { const at = this.on.quiet() ? this.on.loose() : null; if (at) this.retain(at); }
-    if (this.on.whose() !== DOMINION || !this.on.quiet()) return;
+    if (this.on.whose() !== DOMINION || !this.on.quiet() || HUSH.on()) return;
     if ((this.wait -= s) > 0) return; this.wait = 150 + (this.n % 3) * 45;
     const l = fell ? AIRWAVES : BROADCAST, line = l[(this.n++ + (this.now >> 10)) % l.length]!; this.on.shout(fell ? 'Pim, on the old speech channel' : `${STRUTT.name}, on every channel`, line);
     if (!F.heard && !fell) { F.heard = true; this.on.store(); }

@@ -1,3 +1,4 @@
+import { HUSH } from '../../hush';
 import * as THREE from 'three';
 import { clamp, type Rgb } from '../../../core/math';
 import { hash32 } from '../../../core/rng';
@@ -217,7 +218,7 @@ export class Insignia implements Layer {
   private horns(c: Ctx, far: number) { let best: Item | null = null, d = far; for (const P of this.near) for (const i of P.items) if (i.f.k === 'horn' && this.there(i)) { const e = i.hand!.distanceTo(c.near); if (e < d) { d = e; best = i; } } return best; }
   private post(c: Ctx, dt: number) {
     const h = Math.floor(hourAt(this.body, a.copy(c.near).normalize()) / 3); if (this.hour < 0) this.hour = h;
-    if (h !== this.hour) { this.hour = h; const i = this.told <= 0 && !c.talk.isOpen && !this.pin ? this.horns(c, 75) : null; if (i) { this.told = 80; const k = this.loud(i, 130); if (i.cur === 'tipped') { const own = this.grip(i.B) < 25; if (own) { c.shout('Loudspeaker', some(THEIRS)); } this.tunes = { I: i, t: 45 }; } else if (this.R.his) { this.voice.hour(k, 26); const line = some(this.R.end === 'straight' ? [...WORSE, ...HORN] : HORN); this.lines.push({ t: 1.8, f: () => this.c.shout('Loudspeaker', line) }); } } }
+    if (h !== this.hour) { this.hour = h; /* Not while he is standing beside one. */ const i = this.told <= 0 && !HUSH.on() && !c.talk.isOpen && !this.pin ? this.horns(c, 75) : null; if (i) { this.told = 80; const k = this.loud(i, 130); if (i.cur === 'tipped') { const own = this.grip(i.B) < 25; if (own) { c.shout('Loudspeaker', some(THEIRS)); } this.tunes = { I: i, t: 45 }; } else if (this.R.his) { this.voice.hour(k, 26); const line = some(this.R.end === 'straight' ? [...WORSE, ...HORN] : HORN); this.lines.push({ t: 1.8, f: () => this.c.shout('Loudspeaker', line) }); } } }
     const T = this.tunes; if (T) { T.t -= dt; const k = this.loud(T.I, 95); this.voice.tune(k * Math.min(1, T.t) * 0.9, Math.floor(T.I.f.seed * 99)); if (T.t <= 0 || T.I.cur !== 'tipped') this.tunes = null; }
   }
 

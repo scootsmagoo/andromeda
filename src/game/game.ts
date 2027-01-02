@@ -42,7 +42,7 @@ import { Weather, inTown } from '../render/weather';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars } from '../universe/civ';
-import { isPrime } from '../universe/capital';
+import { WARDS, isPrime, wardOf } from '../universe/capital';
 import { MOONS } from '../universe/capital/moons/plan';
 import { reignOf } from './capital/reign';
 import { isMoon, moonId } from './capital/moons/spots';
@@ -1630,7 +1630,7 @@ export class Game {
     if (i.pressed('KeyI')) return this.openTown();
     // On foot in town, this is the only map there is.
     // On Venar Prime there is a better one, with everything on it.
-    if (i.pressed('KeyM') && this.onPrime()) return openPrime(this.outdoors);
+    if (i.pressed('KeyM') && this.onPrime()) { this.done('primemap'); return openPrime(this.outdoors); }
     if (i.pressed('KeyM')) { if (this.mode === 'foot' && this.way.mini.on && !this.way.wild) return this.openTown(); this.openMap(); }
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
@@ -2210,7 +2210,7 @@ export class Game {
     w.onJump = () => this.audio.jump();
     this.mode = 'foot';
     this.ship.cockpit = false;
-    if (this.doorstep) this.toDoor(); else if (on.body?.def.prime) this.hud.calm(3);
+    if (this.doorstep) this.toDoor(); else if (on.body?.def.prime && !berth) { const L = this.locals.city?.layout, w = L && wardOf(L, on.body.toLocal(this.flight.pos, V())); if (w) this.usher(WARDS[w].name, WARDS[w].about); else this.hud.calm(3); }
     this.muster();
     if (prize) {
       this.boarding.enter();
@@ -2329,7 +2329,7 @@ export class Game {
     if (i.pressed('KeyO')) this.openDesk('journal');
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
-    if (i.pressed('KeyM')) { if (this.onPrime()) openPrime(this.outdoors); else this.openMap(); }
+    if (i.pressed('KeyM')) { if (this.onPrime()) { this.done('primemap'); openPrime(this.outdoors); } else this.openMap(); }
     if (i.pressed('KeyF')) this.tell('There is nothing to scan in here');
     if (i.pressed('KeyI')) this.tell('There is no street map in here');
     if (i.pressed('Tab')) this.openDesk('pack');
@@ -3211,7 +3211,7 @@ export class Game {
     const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
     this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
-    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || goal, !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
+    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || (/* Errands on other stars can wait while one walks about the Metropole. */ this.walker && !this.strange.inside && this.near?.body.def.prime && this.told.g?.star?.seed !== this.world.sys.star.seed ? null : goal), !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
     if (this.walker && this.strange.inside) this.showStrange(marks);
     else if (this.walker && this.cabin.inside) this.showHome(marks);
     else if (this.walker && this.saga.vault?.inside) this.showVault(marks);
@@ -3574,6 +3574,8 @@ const F = up ? A.fight : null;
   /** One thing to press at a time, only until you have done it once. */
   private hint(): string {
     const had = (k: string) => this.save.hints.includes(k);
+    // On Venar Prime one thing is said at a time, and there is nothing there to scan for.
+    const prime = !!this.walker && !this.field.inside && !!this.near?.body.def.prime; if (prime && (this.hud.calming || this.hud.speaking)) return '';
     const f = this.flight;
     if (this.mode === 'helm') return this.command.throttle ? (this.done('helm'), '') : had('helm') || this.combat.foe ? '' : 'W and S set the speed, the mouse steers';
     if (this.mode === 'ship') { const tip = this.warTip(); if (tip !== null) return tip; if (this.wild.in) return ''; }
@@ -3595,6 +3597,7 @@ const F = up ? A.fight : null;
       if (this.homes.here && !had('build') && this.homes.at(this.focus(), 0)) return 'Press C to build. Start with a landing pad so settlers can arrive';
       if (this.war.near) return '';
       if (this.field.amid) return '';
+      if (prime) return had('primemap') ? '' : 'Press M for the map of the city. It can take you to any place on it';
       if (!had('scan')) return 'Press F to scan for animals, plants and places nearby';
       if (!had('board')) return 'Press R to call the ship to you';
       if (!had('claim') && this.save.purse.credits > CLAIM && this.walker.on.body && !unfit(this.walker.on.body.def)) return `Press C to claim this land for ${CLAIM.toLocaleString('en-US')} credits and build a colony`;

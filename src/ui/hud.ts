@@ -228,6 +228,8 @@ export class Hud {
   calm(secs: number, title = '', sub = '') { this.toasts.replaceChildren(); this.quiet(); this.waits.length = 0; if (title) { this.still = 0; this.announce(title, sub, secs); } this.still = secs; this.turn = 1.2; }
   /** The player has pressed something: whatever comes of that is said at once. */
   stir() { this.still = 0; }
+  /** Somebody’s words, a notice or the name of a place is up. */
+  get speaking() { return this.bark.classList.contains('on') || this.banner.classList.contains('on') || this.toasts.childElementCount > 0; }
   get calming() { return this.still > 0 || this.waits.length > 0; }
   /** Every frame, in the game's own seconds. */
   pace(dt: number) { if (this.still > 0) { this.still -= dt; return; } if (!this.waits.length || (this.turn -= dt) > 0) return; this.now = true; this.waits.shift()!.what(); this.now = false; this.turn = 5.5; }

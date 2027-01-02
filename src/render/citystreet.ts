@@ -99,7 +99,7 @@ export class CityStreet {
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
-        if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
+        d.prime = this.prime; if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
         soup.glow(0, h - 0.9, 1.05, folk ? mixRgb(warm, look.neon[0]!, 0.75) : warm, 11, 17, 0);
         if (banner && style === 'iron') { const y1 = h * 0.8, y0 = h * 0.34; for (const e of w > 8 ? [-1, 1] : [-1]) { d.metal(); soup.rod(0, y1, 0, e * 1.55, y1, 0, 0.03); const m = e * 0.83; soup.use(Mat.Cloth, CRIMSON, CRIMSON); soup.quad(m - 0.66, y1, 0, m + 0.66, y1, 0, m + 0.66, y0 + 0.5, 0, m - 0.66, y0 + 0.5, 0); soup.quad(m + 0.66, y1, 0, m - 0.66, y1, 0, m - 0.66, y0 + 0.5, 0, m + 0.66, y0 + 0.5, 0); const a = soup.v(m - 0.66, y0 + 0.5, 0, 0, 0, 1), b = soup.v(m + 0.66, y0 + 0.5, 0, 0, 0, 1), c = soup.v(m, y0, 0, 0, 0, 1); soup.tri(a, c, b); soup.tri(a, b, c); soup.use(Mat.Painted, CRIMSON, THREAD, 2.4); for (const k of [0, Math.PI]) soup.sign(m, (y0 + y1) / 2 + 0.3, k ? -0.03 : 0.03, 0.6, 0.6, S.emblem, k); } }
         else if (banner) { soup.use(Mat.Loose, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, style === 'iron' ? 2.4 : 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
@@ -326,6 +326,7 @@ type Box = (lx: number, lz: number, hx: number, hz: number, b: number, t: number
 /** Draws one thing at a time in whatever frame has been set. Every method named after a kind of fitting draws that kind. */
 export class Draw {
   constructor(public r: Rng, readonly look: CityLook, readonly box: Box, readonly g: Soup, readonly steel: Rgb, readonly brass: Rgb, readonly warm: Rgb, readonly style: HullStyle = 'brass', /** No statues of him of its own. */ private plain_ = false) {}
+  /** On Venar Prime, where nothing of the town's own is in his colours. */ prime = false;
   metal(c: Rgb = this.steel) { this.g.use(Mat.Metal, c); }
   plain(c: Rgb) { this.g.use(Mat.Plain, c); }
   cloth() { return this.r.pick(this.look.cloth); }

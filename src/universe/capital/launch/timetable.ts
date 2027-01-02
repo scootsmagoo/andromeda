@@ -6,7 +6,7 @@ import { hash32 } from '../../../core/rng';
  */
 export const PERIOD = 360, FIRE = 300;
 /** When the next one comes up out of the pit, how long that takes, when the doors shut, when the siren goes, and how long it can be seen going up. */
-export const UP = -236, RAISE = 62, SHUT = -24, SIREN = -60, COUNT = -10, GONE = 82;
+export const UP = -276, RAISE = 62, SHUT = -24, SIREN = -60, COUNT = -10, GONE = 82;
 /** Lengths of a ship, metres. */
 export const TALL = 176, GIRTH = 21;
 

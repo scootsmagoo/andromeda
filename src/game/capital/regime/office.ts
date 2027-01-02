@@ -6,6 +6,7 @@ import { DOMINION, FACTIONS } from '../../../universe/civ';
 import { atWar, shove, tellNews, warClock } from '../../../universe/war';
 import type { Ctx } from '../../field';
 import { theirs } from '../../war';
+import { disguiseOf, putOn } from '../disguise';
 import { reignOf } from '../reign';
 
 /**
@@ -29,9 +30,9 @@ export const nextStep = (c: Ctx): string => { const n = reignOf(c).rank(), w = w
 export const due = (c: Ctx) => { const R = reignOf(c); return R.side === 'regime' && !R.end && regimeOf(c).oath > 0 && stepFor(tally(c)) > R.rank(); };
 export const enlisted = (c: Ctx) => { const R = reignOf(c); return R.side === 'regime' && regimeOf(c).oath > 0; };
 
-/** One of the five large jobs is done: pay, merit, the deed, and the palace ward. */
+/** One of the five large jobs is done: merit, the deed, the palace ward, and `pay` as it stands (see `payFor`). */
 export function finish(c: Ctx, j: Job, pay: number, o: { spoilt?: boolean; say?: string } = {}) {
-  const R = reignOf(c), s = regimeOf(c), n = R.do(`palace.${j}`), k = n > 1 ? 0.35 : 1; s.seen[`palace.${j}`] = n; if (R.side === 'regime') s.merit += Math.round(JOB_MERIT * (n > 1 ? 0.3 : 1)); const cash = Math.round((pay * k * (1 + R.rank() * 0.15)) / 10) * 10; if (cash) { c.deals.earn(cash); c.audio.coin(); }
+  const R = reignOf(c), s = regimeOf(c), n = R.do(`palace.${j}`), k = n > 1 ? 0.35 : 1; s.seen[`palace.${j}`] = n; if (R.side === 'regime') s.merit += Math.round(JOB_MERIT * (n > 1 ? 0.3 : 1)); const cash = Math.round(pay / 10) * 10; if (cash) { c.deals.earn(cash); c.audio.coin(); }
   R.sway('palace', o.spoilt ? -8 * k : 8 * k, o.spoilt ? 'Something at the Bureau of Room did not go as it was written down.' : 'The Bureau of Room is pleased with somebody.'); if (o.spoilt) slip(c, 9); c.keep(); c.say(o.say ?? `${cash} credits from the Bureau of Room`, enlisted(c) ? (due(c) ? 'You have earned a promotion. Report to the Bureau' : nextStep(c)) : 'There is more work if you take the oath'); return cash;
 }
 /** Somebody has looked twice. At a hundred they know. */
@@ -40,9 +41,14 @@ export function slip(c: Ctx, n: number) {
   const R = reignOf(c); s.slips = 0; s.inside = 0; R.join('rising'); for (const w of WARD_IDS) R.sway(w, -2); c.keep(); c.announce('They have found you out', 'You are not in his service any more. The Rising has heard, and is delighted', 7); c.law.report('vehicle', c.near, 2);
 }
 /** Out of his service, by the front door. */
-export function resign(c: Ctx, side: 'rising' | 'none') { const R = reignOf(c); R.join(side); turn(c, 0); if (c.war.w.side === DOMINION) c.war.enlist(null); }
-/** In, as of now. */
-export function swear(c: Ctx, how: 1 | 2 | 3) { const R = reignOf(c), s = regimeOf(c); s.oath = how; R.join('regime'); for (const d of DEEDS) if (d.side === 'regime') { const n = R.did(d.key); if (n) { s.merit += meritOf(d.sway, 1); s.seen[d.key] = n; } } R.rank(1); c.war.enlist(DOMINION); c.keep(); }
+export function resign(c: Ctx, side: 'rising' | 'none') { reignOf(c).join(side); over(c); }
+/** Whoever is no longer in his service, however they came to leave it, has given back the coat, the post and the key to the small moon. */
+function over(c: Ctx) {
+  const R = reignOf(c), s = regimeOf(c); if (!s.notes.includes('sworn')) return; s.notes = s.notes.filter((w) => w !== 'sworn' && !w.startsWith('owed')); turn(c, 0);
+  if (c.war.w.side === DOMINION) c.war.enlist(null); if (disguiseOf(c)?.id === 'regime') putOn(c, null); if (s.notes.includes('lent') && R.moon(0) === 3 && !R.end) R.moon(0, 0); s.notes = s.notes.filter((w) => w !== 'lent'); c.keep();
+}
+/** In, as of now. What was done for him before counts once, however often somebody comes and goes. */
+export function swear(c: Ctx, how: 1 | 2 | 3) { const R = reignOf(c), s = regimeOf(c); s.oath = how; R.join('regime'); for (const d of DEEDS) if (d.side === 'regime') { const n = R.did(d.key); if (n > (s.seen[d.key] ?? 0)) { if (!s.seen[d.key]) s.merit += meritOf(d.sway, 1); s.seen[d.key] = n; } } R.rank(1); c.war.enlist(DOMINION); note(c, 'sworn'); c.keep(); }
 
 const hand = (_c?: Ctx) => { const w = atWar(); return w ? handOn(w, warClock, (a, b, n) => shove(a, b, n)) : { give: () => {}, shove: () => {}, holder: () => null }; };
 export { hand as warHand };
@@ -59,6 +65,8 @@ const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** Brings everything up to date. Cheap to call often: it does nothing until a minute has gone by. */
 export function mind(c: Ctx) {
   const s = regimeOf(c), R = reignOf(c), S = s.straight, now = c.deals.p.clock; if (!atWar()) return;
+  // One cannot serve two masters: whoever has left the Dominion's service in the war, or joined somebody else's, is out of this one too. And the other way round.
+  if (s.notes.includes('sworn')) { if (R.side !== 'regime') over(c); else if (!R.end && c.war.w.side !== DOMINION) { resign(c, 'none'); c.say('You are not in the Paramount’s service any more', 'You left the Dominion’s army. The Bureau of Room will take you back if you ask', true); } }
   if ((R.end === 'free') && (S.worlds.length || S.aim)) { const n = release(S, hand(c)); if (n) { c.say(n === 1 ? 'A world has been given back' : `${n} worlds have been given back`, 'The Bureau of Room is closed. The people who were moved are going home'); tellNews('Venar Prime is free, and has given back every world that was settled', DOMINION); } const w = atWar()!; w.fell ??= now; c.keep(); }
   if (S.now > now + 5 || (!S.worlds.length && !S.aim)) S.now = now; if (R.end !== 'straight' && R.end !== null) S.now = now; if (S.aim && hand(c).holder(S.aim.seed) === DOMINION) { const w = took(S, S.aim, hand(c)); c.keep(); if (R.side === 'regime') c.say(`${w.name} is his`, 'Settlers can be sent from the Bureau of Room'); }
   const told = advance(S, now, hand(c)); let big = 0;

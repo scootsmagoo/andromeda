@@ -110,6 +110,8 @@ function fish(g: G, w: number, h: number, t: number) {
   g.strokeStyle = 'rgba(230,250,255,0.6)'; g.lineWidth = u * 0.7; for (let i = 0; i < 12; i++) { const y = h * (1 - ((t * (0.07 + (i % 3) * 0.03) + i * 0.13) % 1.1)); g.beginPath(); g.arc(w * (0.15 + (i % 3) * 0.33) + Math.sin(t * 2 + i) * u * 2, y, u * (1 + (i % 3)), 0, 6.3); g.stroke(); }
 }
 const SHOWS = [his, takes, real, fish] as const;
+/** Whoever makes the programme (game/capital/voice) may paint it instead: true if it has. `n` is the channel, as SHOW. */
+export const AIR: { paint: ((g: G, w: number, h: number, t: number, n: number) => boolean) | null } = { paint: null };
 
 const FRAG = /* glsl */ `
 uniform sampler2D uDetail, uPaper, uLive, uStone; uniform vec3 uCLight; uniform float uClock; uniform vec2 uReach;
@@ -157,7 +159,7 @@ export class Pics {
   lay(list: readonly Pic[]) { const M = this.mesh, a = M.geometry.attributes.aPic as THREE.BufferAttribute, b = M.geometry.attributes.aMore as THREE.BufferAttribute, n = Math.min(list.length, this.most); for (let i = 0; i < n; i++) { const q = list[i]!; M.setMatrixAt(i, q.m); a.setXYZW(i, q.kind, q.cell, q.seed, 0); b.setXYZW(i, q.w, q.h, q.harm, q.on); } M.count = n; M.visible = n > 0; M.instanceMatrix.needsUpdate = a.needsUpdate = b.needsUpdate = true; }
   /** Goes on with the programme: one channel at a time, and only those somebody could see. */
   play(time: number, want: readonly number[], dt: number) {
-    if (!want.length || (this.next -= dt) > 0) return; this.next = this.lean ? 0.2 : 0.11; const n = want[this.turn++ % want.length]!, c = this.live.image as HTMLCanvasElement, g = c.getContext('2d')!, w = c.width / 2, h = c.height / 2; g.save(); g.beginPath(); g.rect((n % 2) * w, (n >> 1) * h, w, h); g.clip(); g.translate((n % 2) * w, (n >> 1) * h); SHOWS[n]!(g, w, h, time % 3600, this.news); g.restore(); this.live.needsUpdate = true; this.drawn = n;
+    if (!want.length || (this.next -= dt) > 0) return; this.next = this.lean ? 0.2 : 0.11; const n = want[this.turn++ % want.length]!, c = this.live.image as HTMLCanvasElement, g = c.getContext('2d')!, w = c.width / 2, h = c.height / 2; g.save(); g.beginPath(); g.rect((n % 2) * w, (n >> 1) * h, w, h); g.clip(); g.translate((n % 2) * w, (n >> 1) * h); if (!AIR.paint?.(g, w, h, time % 3600, n)) SHOWS[n]!(g, w, h, time % 3600, this.news); g.restore(); this.live.needsUpdate = true; this.drawn = n;
   }
   get last() { return this.drawn; }
   dispose() { this.gone = true; this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.dispose(); this.mat.dispose(); this.paper.dispose(); this.live.dispose(); this.stone.dispose(); for (const t of [this.paper, this.live]) (t.image as HTMLCanvasElement).width = 1; }

@@ -28,3 +28,19 @@ const OKS = ['That chin could hold up a bridge!', 'I named my son after the chin
 export function lies(n: number): { t: string; ok: boolean; why: string }[] { const r = new Rng(hash32(n, 0xc03)), i = r.int(0, BADS.length - 1), j = (i + r.int(1, BADS.length - 1)) % BADS.length, l = [{ t: OKS[((n % OKS.length) + OKS.length) % OKS.length]!, ok: true, why: '' }, ...[i, j].map((q) => ({ t: BADS[q]![0], ok: false, why: BADS[q]![1] }))], k = r.int(0, 2); return [l[k]!, l[(k + 1) % 3]!, l[(k + 2) % 3]!]; }
 /** What can be said to a planet, for whoever has nothing recorded: one of each. */
 export const SAYS: readonly (readonly string[])[] = [['There was nothing wrong with the bend in your road.', 'Nobody is angry with you for being tired.', 'I am nobody in particular. That is rather the point.'], ['The ships that went to make room went to somebody’s house.', 'It is not the neighbours. It is the lifts. Mend the lifts.', 'He is frightened of you. He has always been.'], ['Turn off the screen and go and knock at the next door.', 'At six o’clock, everybody lean.', 'Sit down. All of you. Wherever you are. Let him look at that.']];
+// ---- The transmitter: three dishes to be stopped where they point at the city, and then kept there
+/** How near a dish has to be to count as lined up, radians; how long it has to stay on the air. */
+export const NEAR = 0.16, HOLD_SECS = 55;
+export function seize(seed: number) {
+  const r = new Rng(hash32(seed, 0x5e12)), d = [0, 1, 2].map((i) => ({ /** Off its mark. */ a: r.range(0.9, 2.6) * (r.chance(0.5) ? 1 : -1), w: (0.42 + i * 0.1) * (r.chance(0.5) ? 1 : -1), set: false, jam: 0, slip: 0 }));
+  const G = { phase: 'aim' as 'aim' | 'hold' | 'won' | 'lost', d, t: 0, sig: 60, cut: false, wait: 5, last: -1, fresh: null as null | 'slip' | 'cut',
+    /** Trying to stop a dish: true if it was lined up. */ stop(i: number) { const q = d[i]!; if (G.phase !== 'aim' || q.set || q.jam > 0) return false; if (Math.abs(q.a) <= NEAR) { q.set = true; q.a = 0; if (d.every((e) => e.set)) { G.phase = 'hold'; G.t = 0; G.sig = 60; G.wait = 5; } return true; } q.jam = 1.4; return false; },
+    /** Wound back to where it was. */ fix(i: number) { const q = d[i]!; if (!q.slip) return false; q.slip = 0; q.a = 0; G.sig = Math.min(100, G.sig + 6); return true; },
+    trip() { if (G.phase === 'hold' && !G.cut) { G.cut = true; G.fresh = 'cut'; } }, mend() { if (!G.cut) return false; G.cut = false; return true; },
+    step(dt: number) {
+      G.fresh = null; if (G.phase === 'aim') { for (const q of d) if (q.jam > 0) q.jam -= dt; else if (!q.set) { q.a += q.w * dt; if (q.a > Math.PI) q.a -= Math.PI * 2; if (q.a < -Math.PI) q.a += Math.PI * 2; } return; } if (G.phase !== 'hold') return;
+      G.t += dt; const n = d.filter((q) => q.slip > 0).length; for (const q of d) if (q.slip > 0) { q.slip += dt; q.a += Math.sign(q.w) * 0.16 * dt; } G.sig = Math.min(100, G.sig + (G.cut ? -7 : n ? -2.6 * n : 2) * dt);
+      if ((G.wait -= dt) <= 0) { G.wait = r.range(6, 8.5) - 2 * (G.t / HOLD_SECS); const l = [0, 1, 2].filter((i) => !d[i]!.slip && i !== G.last); if (l.length) { const i = (G.last = r.pick(l)); d[i]!.slip = 1e-3; G.fresh = 'slip'; } } if (G.sig <= 0) { G.sig = 0; G.phase = 'lost'; } else if (G.t >= HOLD_SECS) G.phase = 'won'; } };
+  return G;
+}
+export type Seize = ReturnType<typeof seize>;

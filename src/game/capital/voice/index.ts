@@ -2,6 +2,10 @@ import type { PlanetBody } from '../../../render/planet';
 import type { WardKit } from '../kit';
 import type { Ctx, Layer } from '../../field';
 import { airOf, onScreens } from './air';
+import { Fans } from './fans';
+import { Lot } from './lot';
+import { Mast } from './mast';
+import { Press } from './press';
 import { Studio } from './studio';
 import { Wireless } from './wireless';
 
@@ -16,5 +20,5 @@ class Ether implements Layer {
   dispose() { this.off(); this.radio.dispose(); }
 }
 /** The Voice: where everything is made that is seen or heard on Venar Prime. */
-const kit: WardKit = { plots: { studio: (s, b, c) => new Studio(s, b, c) }, layer: (b, c) => new Ether(b, c) };
+const kit: WardKit = { plots: { studio: (s, b, c) => new Studio(s, b, c), mast: (s, b, c) => new Mast(s, b, c), fanshq: (s, b, c) => new Fans(s, b, c), press: (s, b, c) => new Press(s, b, c), lot: (s, b, c) => new Lot(s, b, c) }, layer: (b, c) => new Ether(b, c) };
 export default kit;

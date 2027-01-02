@@ -104,7 +104,7 @@ export class Bank {
     for (let b = 0; b < BONES; b++) for (let c = 0; c < 3; c++) D[o0 + b * 12 + c] = half(B.frame.at[b * 3 + c]!);
     for (const [id, r] of Object.entries(R)) for (let f = 0; f < r.n; f++) {
       const k = r.speed ? f / r.n : f / Math.max(1, r.n - 1), d: Doing = { phase: k, speed: r.speed ?? 0, idle: r.idle ?? 0, luck: r.luck ?? 0.3, time: r.speed ? 2 : 3 + k * (r.secs ?? 1), act: null, o: 0, head: 1, way: kin ? wayOf(kin - 1) : null };
-      if (r.act) { A.length = 0; for (let c = 0; c < 12; c++) A.push(0); r.act(k, A); act.set(A); d.act = act; }
+      if (r.act) { A.length = 0; for (let c = 0; c < 12; c++) A.push(0); r.act(k, A); act.set(A.slice(0, 12)); d.act = act; }
       pose(B.frame, M, d, out, 0); const o = o0 + (CLIPS[id]!.at + f) * WIDE * 4; for (let i = 0; i < BONES * 12; i++) D[o + i] = half(out[i]!); if (++n % 12 === 0) yield;
       if (layer === 0 && r.speed && f === 0) CLIPS[id]!.round = gait(M, B.frame.leg, r.speed, d.luck).round;
     }

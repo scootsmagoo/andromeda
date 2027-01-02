@@ -22,14 +22,14 @@ export interface Side { /** Along it, block metres, corners included. */ p0: num
 export interface Path { a: number; b: number; pts: Float32Array; n: number; len: number; dir: THREE.Vector3 }
 /** Somewhere somebody stands. Block metres, and which way they look in them. */
 export interface Stand { x: number; z: number; dx: number; dz: number; lift?: number; clip: ClipId; kind?: Kind; has1?: ThingId | null; has2?: ThingId | null; seed: number; small?: boolean; /** Goes with the one before: all or none. */ with?: boolean; /** In the rain, home. */ dry?: boolean; who: number; /** From the block's middle, planet axes. */ at: THREE.Vector3; face: THREE.Vector3 }
-export interface Pave { key: number; o: Block; where: string | null; ward: WardId | null; look: CityLook; folk: PeopleId | null; mid: THREE.Vector3; eu: THREE.Vector3; ev: THREE.Vector3; up: THREE.Vector3; sides: Side[]; knots: THREE.Vector3[]; paths: Path[]; stands: Stand[]; area: number; yard: number; /** Nobody lives here, and nobody may ask why. */ shut: boolean; have: number; want: number; d: number; stood: number; wantStood: number }
+export interface Pave { key: number; o: Block; where: string | null; ward: WardId | null; look: CityLook; folk: PeopleId | null; mid: THREE.Vector3; eu: THREE.Vector3; ev: THREE.Vector3; up: THREE.Vector3; sides: Side[]; knots: THREE.Vector3[]; paths: Path[]; stands: Stand[]; area: number; yard: number; /** Nobody lives here, and nobody may ask why. */ shut: boolean; have: number; want: number; d: number; stood: number; wantStood: number; /** From the crowd's own middle, and which way each side runs there: written by flow.ts whenever that moves. */ off: THREE.Vector3; ang: number[]; /** Which of `stands` go together, in the order they fill, and how many of those are there. */ groups: [number, number, /** Side it is on, 4 for the middle. */ number, /** How full it has to be for them to be there, 0 to 1. */ number][]; /** How much of a side is to be seen from where the player is, 0 to 1, and how far it is filled; and the middle. */ sw: number[]; share: number; turn: number }
 
 const q3: [number, number, number] = [0, 0, 0], tp = new THREE.Vector3();
 export function* pave(L: CityLayout, o: Block, height: (x: number, y: number, z: number) => number, solid: (p: THREE.Vector3) => boolean): Generator<void, Pave> {
   const where = partOf(L, o.face, o.cx, o.cy), ward = wardAt(L, o.face, o.cx, o.cy), look = L.look(o), folk = o.zone?.enclave ? o.zone.enclave.people : whose(L, o)?.people ?? null, R = L.R, [x0, x1, z0, z1] = o.lot, r = new Rng(hash32(o.key & 0x7fffffff, 0xc40d)); yield;
   const spot = (x: number, z: number, out: THREE.Vector3) => { L.at(o, x, z, q3); return out.set(...q3).multiplyScalar(R + height(q3[0], q3[1], q3[2])); };
   const mid = spot(0, 0, new THREE.Vector3()).clone(), up = mid.clone().normalize(), eu = new THREE.Vector3(...o.eu), ev = new THREE.Vector3(...o.ev), rel = (x: number, z: number) => spot(x, z, tp).sub(mid).clone();
-  const P: Pave = { key: o.key, o, where, ward, look, folk, mid, eu, ev, up, sides: [], knots: [], paths: [], stands: [], area: 0, yard: 0, shut: o.plot?.def.id === 'reserve', have: 0, want: 0, d: 0, stood: 0, wantStood: 0 };
+  const P: Pave = { key: o.key, o, where, ward, look, folk, mid, eu, ev, up, sides: [], knots: [], paths: [], stands: [], area: 0, yard: 0, shut: o.plot?.def.id === 'reserve', have: 0, want: 0, d: 0, stood: 0, wantStood: 0, off: new THREE.Vector3(), ang: [0, 0, 0, 0], groups: [], sw: [1, 1, 1, 1, 1], share: 0, turn: 0 };
   const fits = streetPlan(o, look, L.style).filter((f) => (f.y ?? 0) < 2.4); yield; const ww = [walkWidth(o.cx), walkWidth(o.cx + 1), walkWidth(o.cy), walkWidth(o.cy + 1)] as const;
   const hard = fits.filter((f) => f.t > 0.25 || f.k === 'tree').map((f) => ({ x: f.x, z: f.z, r: f.k === 'tree' ? 0.55 : 0, c: Math.cos(f.a), s: Math.sin(f.a), hx: f.hx, hz: f.hz, R: Math.hypot(f.hx, f.hz) }));
   /** Whether a body at (x, z) would be in something. */
@@ -72,7 +72,7 @@ export function* pave(L: CityLayout, o: Block, height: (x: number, y: number, z:
   }
   // ---- Over the open ground, where there is any: corners of it that can be walked to and from, and the ways between them.
   const open = (x: number, z: number, m = 0.9) => { if (hits(x, z, 0.5)) return false; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]] as const) { L.at(o, x + a, z + b, q3); if (L.roof(...q3) > -Infinity) return false; } return true; };
-  if (o.kind !== 'port' && o.kind !== 'quarter' && !P.shut) {
+  if (!o.plot && o.kind !== 'port' && o.kind !== 'quarter' && !P.shut) {
     const knots: [number, number][] = []; let tries = 0, got = 0; for (; tries < 60; tries++) { const x = r.range(x0 + 2, x1 - 2), z = r.range(z0 + 2, z1 - 2); if (tries % 6 === 5) yield; if (!open(x, z)) continue; got++; if (knots.length < 14 && knots.every((k) => Math.hypot(k[0] - x, k[1] - z) > 9) && !solid(spot(x, z, tp))) knots.push([x, z]); }
     const way = new Map<number, number>(); for (let i = 0; i < knots.length; i++) for (let j = i + 1; j < knots.length; j++) {
       const [ax, az] = knots[i]!, [bx, bz] = knots[j]!, d = Math.hypot(bx - ax, bz - az); if (d > 70 || (way.get(i) ?? 0) > 3 || (way.get(j) ?? 0) > 3) continue; const m = Math.ceil(d / STEP); let clear = true; for (let c = 1; c < m && clear; c++) { const x = ax + ((bx - ax) * c) / m, z = az + ((bz - az) * c) / m; clear = open(x, z, 0.6) && !(c % 2 === 0 && solid(spot(x, z, tp))); } if ((i * 3 + j) % 4 === 0) yield; if (!clear) continue;
@@ -82,6 +82,7 @@ export function* pave(L: CityLayout, o: Block, height: (x: number, y: number, z:
     // And those who are only standing in it.
     for (let i = 0, n = Math.round(Math.min(5000, P.yard) / 90); i < n; i++) { const x = r.range(x0 + 2, x1 - 2), z = r.range(z0 + 2, z1 - 2); if (i % 5 === 4) yield; if (!free(x, z, 0.9) || !open(x, z, 1.1) || solid(spot(x, z, tp))) continue; taken.push({ x, z, r: 0.9 }); const m = r.int(1, 4), a0 = r.range(0, 6.28), sit = o.lawn && r.chance(0.4); for (let j = 0; j < m; j++) { const t = a0 + (j / m) * 6.283, rr = m === 1 ? 0 : (0.38 + m * 0.11) * (sit ? 1.6 : 1); add(x + Math.cos(t) * rr, z + Math.sin(t) * rr, m === 1 ? Math.cos(t) : -Math.cos(t), m === 1 ? Math.sin(t) : -Math.sin(t), sit ? 'ground' : r.pick(['talk', 'talk2', 'folded', 'behind', 'stand2'] as ClipId[]), { with: j > 0, dry: sit, small: j > 1 && r.chance(0.35) }); } }
   }
+P.stands.forEach((s, i) => { if (s.with && P.groups.length) { P.groups[P.groups.length - 1]![1]++; return; } const k = s.x < x0 ? 0 : s.x > x1 ? 1 : s.z < z0 ? 2 : s.z > z1 ? 3 : 4; P.groups.push([i, 1, k, r.next()]); });
   for (const s of P.stands) s.face.copy(eu).multiplyScalar(s.dx).addScaledVector(ev, s.dz);
   return P;
 }

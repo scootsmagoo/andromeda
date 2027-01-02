@@ -1,0 +1,8 @@
+// debt: borrowed at the Lucky, then the Strip when it has come due: he calls, he calls again, and then somebody comes. The ten minutes are wound on; the rest is keys.
+import { hands } from './lib.mjs';
+export default async ({ go, look, ok, page, to }) => {
+  await to('arcadia'); await hands(page); const a = await go('borrow', async () => { await use(0, 1, -12.8, 0, -15); await into(); const was = cash(); await use(-26.4, 1.2, -9, -24.2, -9); const s = said(); await opt('2,000'); await run(0.3); const r = [s, was, cash(), bag().owe]; G.field.c.talk.close(); G.field.c.leave(); await run(1); return r; }); ok('borrowed', a[3] > 2000);
+  await to('grandcasino'); await hands(page); const call = (n, w) => go(`call ${n}`, async (w) => { const D = G.deals ?? G.field.c.deals; D.p.clock = Math.max(D.p.clock, bag().due + 5); const p = await at(0, 0, 88); stand(p, level((await at(20, 0, 88)).sub(p), p)); const t = await until(() => G.field.c.talk.isOpen || bag().sent >= 3, 300); const s = said(), owe = bag().owe; if (w) await opt(w); await run(0.5); return { t, s, owe, after: bag().owe, cash: cash(), sent: bag().sent, said: toasts() }; }, w);
+  const b = await call(1, 'later'); ok('he calls', b.s?.who === 'Uncle Tenpenny'); const c = await call(2, 'pay half'); ok('half of it', c.after < c.owe); const d = await call(3, 'pay '); ok('all of it', d.after === 0);
+  await go('borrow again, and do not pay', async () => { const b = bag(); b.owe = 2400; b.due = G.field.c.deals.p.clock; b.sent = 0; }); await call(4, 'later'); await call(5, 'later'); const e = await call(6, null); await look('debt-3'); ok('taken out of the pockets', e.after < e.owe || e.cash === 0);
+};

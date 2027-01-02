@@ -77,6 +77,8 @@ import { Menus } from '../ui/menus';
 import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Sheet } from '../ui/sheet';
+import { doorOf } from './capital/guide/door';
+import { WAYS, openPrime } from './capital/guide/ways';
 import { openCity } from './steads/market';
 import { Armed } from './armed';
 import { fittings } from './fittings';
@@ -423,6 +425,7 @@ export class Game {
       housed: (b, s, name) => { const S = this.save, star = encodeAddress(this.world.sys.star), key = this.atlas.mark(b, s).key, what = 'Your house', world = b.def.name; S.pins = [{ star, system: this.world.sys.star.name, key, name, what, world }, ...S.pins.filter((p) => p.star !== star || (p.key !== key && (p.what !== what || p.world !== world)))].slice(0, 30); storeSave(S); },
       get snug() { return g.field.snug; }, get past() { return g.save; },
     };
+    WAYS.at = { c: this.outdoors, go: (k, how, star) => this.travel(k, how, star), mark: (at, name) => this.way.send(at, name), streets: () => this.openTown(), galaxy: () => this.openMap(), places: () => this.openDesk('places'), stuck: () => (this.mode === 'warp' || this.mode === 'dead' ? 'You cannot travel just now' : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null) };
     this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
       walker: () => (this.mode === 'foot' && !this.strange.inside && !this.cars.at && !this.mount ? this.walker : null), force: (t, l) => this.hud.setForce(t, l), pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
       layout: () => (this.near && this.locals.city && this.locals.city.body === this.near.body && !this.locals.city.layout.empty ? this.locals.city.layout : null),
@@ -706,6 +709,7 @@ export class Game {
           this.persist();
           if (this.greeting) this.greet(this.greeting);
           this.greeting = null;
+          if (this.doorstep) this.doorstep.down = true;
           this.hands.bark('land');
           break;
         }
@@ -735,7 +739,7 @@ export class Game {
           this.hands.bark('dock');
           break;
         }
-        case 'takeoff': this.audio.gear(); this.deals.port = null; this.deals.aboard = false; break;
+        case 'takeoff': this.doorstep = null; this.audio.gear(); this.deals.port = null; this.deals.aboard = false; break;
         case 'pulse-on': this.audio.confirm(); this.done('pulse'); break;
         case 'pulse-off': this.audio.blip(); break;
         case 'arrived': this.greet(this.flight.target); break;
@@ -1001,6 +1005,8 @@ export class Game {
   }
 
   /** The map of the town the player is in or over. */
+  /** On Venar Prime, or low over it. */
+  private onPrime() { return !!this.near?.body.def.prime && (this.mode === 'foot' || this.flight.mode === 'landed' || this.flight.clear < 9000); }
   private openTown() {
     const why = this.way.open();
     if (why) return this.tell(why);
@@ -1222,6 +1228,7 @@ export class Game {
   private put(m: Mark, now: boolean) {
     const f = this.flight, b = m.body, R = b.def.radius;
     this.cast();
+    this.doorstep = this.atlas.of(m)?.site.plot ? { m, now } : null;
     f.target = m;
     this.leaveBody();
     if (now) { this.fade = 0; this.patience = 6; this.settled = 0; this.waited = 0.3; }
@@ -1265,6 +1272,13 @@ export class Game {
     return best;
   }
   private greeting: Mark | null = null;
+  /** A place of Venar Prime somebody has asked for by name. Ships land at ports and doors are in streets, so a taxi takes them on from one to the other. */
+  private doorstep: { m: Mark; now: boolean; down?: boolean } | null = null;
+  private toDoor() {
+    const d = this.doorstep, w = this.walker, b = this.flight.body; this.doorstep = null; if (!d || !w?.on.body || w.on.body !== b || d.m.body !== b) return; const s = this.atlas.of(d.m)?.site, at = s && doorOf(b, s); if (!at || at.pos.distanceTo(w.pos) > 9000) return;
+    w.enter(at.pos.clone().applyQuaternion(w.on.quat).add(w.on.pos), at.look.clone().applyQuaternion(w.on.quat)); w.pos.copy(at.pos); w.vel.set(0, 0, 0); this.fade = 0; this.patience = 6;
+    if (!d.now) this.hud.toast('A taxi took you to the door', 'Your ship is at the port. Press R to call it.');
+  }
   /** Seconds the screen may still be kept dark for a place to finish being built. */
   private patience = 0; private settled = 0; private waited = 0;
   /** Dry, flat enough and in daylight: somewhere to be put on a world that has no address on it. Planet axes. */
@@ -1601,6 +1615,8 @@ export class Game {
     const i = this.input;
     if (i.pressed('KeyI')) return this.openTown();
     // On foot in town, this is the only map there is.
+    // On Venar Prime there is a better one, with everything on it.
+    if (i.pressed('KeyM') && this.onPrime()) return openPrime(this.outdoors);
     if (i.pressed('KeyM')) { if (this.mode === 'foot' && this.way.mini.on && !this.way.wild) return this.openTown(); this.openMap(); }
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
@@ -2174,6 +2190,7 @@ export class Game {
     w.onJump = () => this.audio.jump();
     this.mode = 'foot';
     this.ship.cockpit = false;
+    if (this.doorstep) this.toDoor();
     this.muster();
     if (prize) {
       this.boarding.enter();
@@ -2290,7 +2307,7 @@ export class Game {
     if (i.pressed('KeyO')) this.openDesk('journal');
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
-    if (i.pressed('KeyM')) this.openMap();
+    if (i.pressed('KeyM')) { if (this.onPrime()) openPrime(this.outdoors); else this.openMap(); }
     if (i.pressed('KeyF')) this.tell('There is nothing to scan in here');
     if (i.pressed('KeyI')) this.tell('There is no street map in here');
     if (i.pressed('Tab')) this.openDesk('pack');
@@ -2959,7 +2976,7 @@ export class Game {
     if (this.nowhere.open && this.mode === 'ship' && !this.talk.isOpen && i.pressed('KeyH')) { i.eat('KeyH'); this.nowhere.answer(); }
     // Held by one of their own powers: nothing else moves them.
     if (this.gifts.update(dt)) { if (this.mode === 'foot' && (!this.strange.inside || this.stay)) { f.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false }); this.cabin.follow(f); } }
-    else if (this.mode === 'ship') this.stepShip(dt);
+    else if (this.mode === 'ship') { this.stepShip(dt); if (this.doorstep?.down && this.doorstep.now && this.mode === 'ship' && f.mode === 'landed' && !this.cabin.inside) this.stepOut(); }
     else if (this.mode === 'foot') this.stepFoot(dt);
     else if (this.mode === 'helm') this.stepHelm(dt);
     else if (this.mode === 'dead') {

@@ -93,12 +93,27 @@ export async function play(page, shot, base) {
       }
       return 'none found';
     };
+    /**
+     * Goes to a plot of the Metropole on Venar Prime (src/universe/capital: 'throne', 'grandcasino', 'velvet'...) by fast travel and gets out. `o`: back (metres from its middle), side (radians round it, 0 is its own +Z), sun (0.55 day, 0 dusk, -0.4 night),
+     * walk (true: stays beside the ship). `window.S` is its stead, `window.P` the `Place` built on it, `at(x, y, z)` turns patch metres into planet axes, `window.R` the Reign. `ward` alone: `await prime('strip')` goes to the first plot of a ward.
+     */
+    window.prime = async (id, o = {}) => {
+      const { capitalStars } = await import('/src/universe/civ.ts'), { generateSystem } = await import('/src/universe/system.ts'), { Seat } = await import('/src/render/seat.ts'), { rollOf } = await import('/src/game/steads/roll.ts'), { reignOf } = await import('/src/game/capital/reign.ts');
+      const star = capitalStars()[5].star, d = generateSystem(star).planets.find((p) => p.prime); if (g.walker) { g.board?.(); await run(0.2); } if (g.world.sys.star.seed !== star.seed) { g.arrive(star, d.id); await run(0.5); }
+      const b = w.planets[d.id], got = rollOf(b).finish().find((s) => s.plot.def.id === id || s.plot.ward === id); if (!got) return `no plot ${id}`; if (o.sun !== null) hour(b, got.dir, o.sun ?? 0.55);
+      g.travel(`f${d.id}:${got.id}`, 'appear'); await until(() => g.near?.body === b && (g.mode === 'foot' || g.flight.mode === 'landed'), 40); if (g.talk.isOpen) await tap('Escape'); if (g.mode !== 'foot') { await tap('KeyE'); await until(() => g.mode === 'foot', 12); }
+      const S2 = new Seat(b, got.dir, got.h, got.turn), me = S2.local(g.walker.pos, new V()), walked = Math.hypot(me.x, me.z); window.R = reignOf(g.field.c); window.S = got;
+      if (!o.walk) { const a = o.side ?? 0, r2 = o.back ?? 85, p = S2.global(Math.sin(a) * r2, 0, Math.cos(a) * r2, new V()), m = S2.global(0, 2, 0, new V()); stand(p, level(m.clone().sub(p), p)); face(m); await run(0.3); }
+      const layer = g.field.layers.find((l) => l.up instanceof Map && l.makers); await until(() => layer.up.has(got.id), 20); const q = layer.up.get(got.id)?.p ?? null; for (let k = 0; k < 400 && q && q.ready === false; k++) await run(0.1); window.P = q?.inner ?? q; await until(() => !g.locals.city?.busy && !w.pool.pending, 15); await run(o.wait ?? 1);
+      return { plot: got.name, ward: got.plot.ward, cell: [got.plot.cx, got.plot.cy], mode: g.mode, built: !!q?.inner, shipAt: F(walked), grip: R.grip(got.plot.ward) };
+    };
     /** Seat metres of the current site to planet axes. */
     window.at = async (x, y, z) => { const { Seat } = await import('/src/render/seat.ts'); return new Seat(w.nearest, S.dir, S.h, S.turn).global(x, y, z, new V()); };
-    g.start?.(true);
+    g.start?.(!window.__had);
   });
   const go = async (name, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg).catch((e) => { bad++; return `FAILED ${e.message.split('\n').slice(0, 5).join(' ')}`; }); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
-  const look = async (name) => { await page.evaluate(() => see()); if (nan) { const n = await page.evaluate(nan.count); if (n !== 'none') { bad++; console.log('  BAD  not a number', name, n); } else console.log('  numbers', name); } await shot(name); };
+  /** A picture; with COUNT=1, also what was drawn for it (thousand triangles, calls), and in a room, which of its parts took them. */
+  const look = async (name) => { await page.evaluate(() => see()); if (nan) { const n = await page.evaluate(nan.count); if (n !== 'none') { bad++; console.log('  BAD  not a number', name, n); } else console.log('  numbers', name); } if (process.env.COUNT) console.log('  drawn', name, JSON.stringify(await page.evaluate(() => { const I = G.world.renderer.info, n = []; I.autoReset = false; for (let i = 0; i < 6; i++) { I.reset(); G.step(1e-5); n.push([Math.round(I.render.triangles / 1000), I.render.calls]); } I.autoReset = true; const S = n.sort((a, b) => a[0] - b[0]), q = G.field.inside ? G.world.scene : null, l = []; q?.traverseVisible((m) => { if (!m.isMesh) return; const g = m.geometry, c = (g.index?.count ?? g.attributes.position?.count ?? 0) / 3000, k = m.isInstancedMesh ? m.count : g.isInstancedBufferGeometry ? Math.min(g.instanceCount, 1e4) : 1; if (c * k > 4) l.push([`${m.name || m.parent?.name || m.type}*${k}`, Math.round(c * k)]); }); return { least: S[0], most: S[5], parts: l.sort((a, b) => b[1] - a[1]).slice(0, 14).map((r) => r.join(' ')) }; }))); await shot(name); };
   const ok = (what, yes) => { if (!yes) bad++; console.log(yes ? '  ok  ' : '  BAD ', what); };
   return { go, look, ok, done: () => console.log(bad ? `${bad} BAD` : 'all well') };
 }

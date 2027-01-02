@@ -8,6 +8,7 @@ import { kinOf, PEOPLE_IDS } from '../universe/peoples';
 import { kinDress, kinTall } from './kin';
 import { Figures, type Ground, type Piece } from './figures';
 import type { Doing } from './figure-pose';
+import { first } from './hats';
 import type { World } from './world';
 
 /** Everybody on foot, owned and moved by the caller. Slot order must stay put for strides to stay smooth. */
@@ -506,7 +507,7 @@ const FRAG_EMIT = /* glsl */ `
   }`;
 
 /** A soft patch of shade under each pair of feet, laid on whatever the depth buffer shows there. */
-const SHADE_VERT = /* glsl */ `
+export const SHADE_VERT = /* glsl */ `
 attribute vec3 aAt, aUp; attribute float aSize;
 varying vec3 vC, vU, vW; varying float vS;
 void main() {
@@ -516,7 +517,7 @@ void main() {
   vec4 v = vec4((viewMatrix * vec4(c + (a * position.x + b * position.z) * aSize + u * position.y * 0.3, 1.0)).xyz, 1.0);
   vW = v.xyz; gl_Position = projectionMatrix * v;
 }`;
-const SHADE_FRAG = /* glsl */ `
+export const SHADE_FRAG = /* glsl */ `
 varying vec3 vC, vU, vW; varying float vS;
 uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
 void main() {
@@ -736,6 +737,8 @@ export class Crowd {
       const d = vp.distanceTo(camLocal);
       if (d > FAR_RANGE) continue;
       vy.set(w.up[j]!, w.up[j + 1]!, w.up[j + 2]!);
+      // Nobody is drawn from the inside, where the lens stands in them.
+      if (d < 2.3) { const h = vy.dot(camLocal) - vy.dot(vp); if (h > -0.3 && h < 2.1 * size && d * d - h * h < 0.3) continue; }
       vz.set(-w.dir[j]!, -w.dir[j + 1]!, -w.dir[j + 2]!);
       vx.copy(vy).cross(vz).normalize();
       vz.copy(vx).cross(vy);
@@ -813,12 +816,13 @@ export class Crowd {
       if (!s) continue;
       s.mesh.count = s.n;
       s.mesh.visible = s.n > 0;
-      if (s.n && w.act) for (const x of s.act) x.needsUpdate = true;
-      if (s.n) s.mesh.instanceMatrix.needsUpdate = s.anim.needsUpdate = s.dye[0]!.needsUpdate = s.dye[1]!.needsUpdate = s.dye[2]!.needsUpdate = true;
+      if (!s.n) continue;
+      if (w.act) for (const x of s.act) first(x, s.n);
+      first(s.mesh.instanceMatrix, s.n); first(s.anim, s.n); for (const x of s.dye) first(x, s.n);
     }
     this.shadeGeo.instanceCount = shades;
     this.shade.visible = shades > 0 && this.parent.visible;
-    for (const k of ['aAt', 'aUp', 'aSize'] as const) this.shadeGeo.attributes[k]!.needsUpdate = true;
+    for (const k of ['aAt', 'aUp', 'aSize'] as const) if (shades) first(this.shadeGeo.attributes[k] as THREE.BufferAttribute, shades);
   }
 
   dispose(): void {

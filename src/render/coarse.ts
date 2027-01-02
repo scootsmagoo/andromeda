@@ -4,11 +4,11 @@ import * as THREE from 'three';
  * The same shape with whatever is closer together than `cell` metres drawn into one point, and the triangles that leaves with no inside thrown out.
  * For people a street away, where that is less than one dot of the picture. Points that hang on another bone, or belong to another part, stay apart.
  */
-export function coarse(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
+export function coarse(g: THREE.BufferGeometry, cell: number, /** Fewer still: only what faces forward is kept from what faces back. */ rough = false): THREE.BufferGeometry {
   const P = g.getAttribute('aAt'), B = g.getAttribute('aBone'), N = g.getAttribute('normal'), I = g.index!, at = new Map<string, number>(), to = new Uint32Array(P.count), keep: number[] = [], idx: number[] = [], seen = new Set<string>();
   for (let i = 0; i < P.count; i++) {
     // Front and back of a thin thing are not the same place.
-    const side = (N.getX(i) > 0 ? 1 : 0) + (N.getY(i) > 0 ? 2 : 0) + (N.getZ(i) > 0 ? 4 : 0), k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${P.getW(i)},${B.getX(i)},${side}`;
+    const side = rough ? (N.getZ(i) > 0 ? 1 : 0) : (N.getX(i) > 0 ? 1 : 0) + (N.getY(i) > 0 ? 2 : 0) + (N.getZ(i) > 0 ? 4 : 0), k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${P.getW(i)},${B.getX(i)},${side}`;
     let n = at.get(k); if (n === undefined) { at.set(k, (n = keep.length)); keep.push(i); } to[i] = n;
   }
   for (let t = 0; t < I.count; t += 3) {

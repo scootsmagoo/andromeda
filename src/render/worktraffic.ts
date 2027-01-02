@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { VAN, VANS, type Van } from '../universe/vans';
+import { bodyOf, bodySteps } from './motor/shapes';
 
 /** Bits of bodywork, as render/citytraffic.ts paints them. The last three are for these alone: a load, another load, and a lamp that blinks. */
 const P = { Paint: 0, Glass: 1, Dark: 2, Front: 3, Rear: 4, Glow: 5, Load: 7, Other: 8, Beacon: 9 } as const;
@@ -20,7 +21,8 @@ function frame(f: Pen, w: number, z0: number, z1: number, y = 0.46, lamps = 0.62
     f.box(x * (w - 0.24), lamps, z1 + 0.01, 0.3, 0.13, 0.06, P.Front); f.box(x * (w - 0.2), lamps, z0 - 0.01, 0.24, 0.16, 0.05, P.Rear);
   }
 }
-const SHAPES: Record<Van, (f: Pen) => void> = {
+/** The first six. The rest are drawn in motor/shapes.ts. */
+const SHAPES: Partial<Record<Van, (f: Pen) => void>> = {
   // Two rows of tall windows, a door in the middle of the kerb side, and a rail of lamps along the roof.
   bus(f) {
     frame(f, 1.15, -4.25, 4.25); f.box(0, 0.86, 0, 2.3, 0.66, 8.3, P.Paint); f.box(0, 1.24, 0, 2.34, 0.1, 8.36, P.Other);
@@ -73,13 +75,18 @@ type Shape = { p: number[]; n: number[]; m: number[]; idx: number[] } & Pen;
 /** A lot of instances whose numbers are written afresh each frame. */
 interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; a: Float32Array; n: number }
 /** What this borrows from the traffic: an empty pen, how it makes a shape of one, a mesh of that, and how many numbers a car has. */
-export interface Yard { pen(): Shape; shape(f: Shape): THREE.BufferGeometry; mesh(g: THREE.BufferGeometry, data: THREE.InstancedInterleavedBuffer): THREE.Mesh; floats: number }
+export interface Yard { pen(): Shape; shape(f: Pick<Shape, 'p' | 'n' | 'm' | 'idx'>): THREE.BufferGeometry; mesh(g: THREE.BufferGeometry, data: THREE.InstancedInterleavedBuffer): THREE.Mesh; floats: number }
 
 /** One shape of each, made when the first is wanted, and shared by whoever draws them. */
 export class VanShapes {
   private made = new Map<Van, THREE.BufferGeometry>();
   constructor(readonly yard: Yard) {}
-  of(v: Van) { let g = this.made.get(v); if (!g) { const f = this.yard.pen(); SHAPES[v](f); this.made.set(v, (g = this.yard.shape(f))); } return g; }
+  of(v: Van) { let g = this.made.get(v); if (!g) { let f: Pick<Shape, 'p' | 'n' | 'm' | 'idx'> | null = bodyOf(v); if (!f) { const q = this.yard.pen(); SHAPES[v]!(q); f = q; } this.made.set(v, (g = this.yard.shape(f))); } return g; }
+  private queue: { v: Van; g: ReturnType<typeof bodySteps> }[] = [];
+  /** Whether a shape is there. If not it will be, a slice at a time: see `step`. */
+  has(v: Van) { if (this.made.has(v)) return true; if (SHAPES[v]) { this.of(v); return true; } if (!this.queue.some((q) => q.v === v)) this.queue.push({ v, g: bodySteps(v) }); return false; }
+  /** A slice of whatever is wanted next. */
+  step() { const q = this.queue[0]; if (!q) return; const r = q.g.next(); if (!r.done) return; this.queue.shift(); if (r.value && !this.made.has(q.v)) this.made.set(q.v, this.yard.shape(r.value)); }
   dispose() { for (const g of this.made.values()) g.dispose(); this.made.clear(); }
 }
 /** Work vehicles near by, a lot for each kind there is one of just now. */
@@ -90,7 +97,7 @@ export class VanLots {
   /** The next one's numbers start at the index this returns, in the array it returns with it. Null when there is no more room. */
   next(seed: number): Lot | null {
     const k = Math.floor(seed) - VAN, v = VANS[k]; if (!v) return null;
-    let l = this.lots[k];
+    if (!this.shapes.has(v)) return null; let l = this.lots[k];
     if (!l) { const a = new Float32Array(this.room * this.shapes.yard.floats), data = new THREE.InstancedInterleavedBuffer(a, this.shapes.yard.floats).setUsage(THREE.DynamicDrawUsage); l = this.lots[k] = { mesh: this.shapes.yard.mesh(this.shapes.of(v), data), data, a, n: 0 }; this.group.add(l.mesh); }
     if (l.n >= this.room) return null; l.n++; return l;
   }

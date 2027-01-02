@@ -9,6 +9,7 @@ import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
 import { GROUP, WORD, progress, type Spot, type SpotKind } from '../universe/finder';
 import { Sites, type Site } from '../universe/sites';
 import type { Stead } from '../universe/steads';
+import type { StarRef } from '../universe/types';
 import type { CitySite } from '../universe/terrain';
 import { tangents } from '../render/life-mesh';
 import type { Life } from '../render/life';
@@ -48,7 +49,7 @@ const V = () => new THREE.Vector3();
 export interface Act {
   key: string; pos: V3; /** Metres from the feet. */ reach: number; label: string;
   /** Seconds to keep E down for, for things that take some doing. */ hold?: number;
-  /** Shown greyed, with the reason, instead of done. */ off?: string | null; /** What the player was sent here to do: E is about this before any passer-by or parked car. */ first?: boolean;
+  /** Shown greyed, with the reason, instead of done. */ off?: string | null; /** What the player was sent here to do: E is about this before any passer-by or parked car. */ first?: boolean; /** Only when there is nothing else there to press E for. */ last?: boolean;
   do(): void;
 }
 /** A name in the air over something. */
@@ -68,7 +69,7 @@ export interface Layer {
   /** Highest thing to stand on at or just above `p`, metres over the datum, or -Infinity. As `Settlement.floor`. */
   floor?(p: V3): number;
   ceiling?(p: V3): number;
-  /** Whether the player is under its roof, for what should then fall outside only. */ readonly indoors?: boolean; /** Whether they stand on somebody's ground, where nobody thinks of building. */ readonly amid?: boolean;
+  /** Whether the player is under its roof, for what should then fall outside only. */ readonly indoors?: boolean; /** Whether they stand on somebody's ground, where nobody thinks of building. */ readonly amid?: boolean; /** While something great is going on: keys of names in the air begin with this, and no others are shown. */ readonly only?: string;
   /** Whether a camera or a shot at `p` would be inside something. */
   blocked?(p: V3): boolean;
   /** What weapons can hit, planet axes. */
@@ -120,12 +121,13 @@ export interface Ctx {
   /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. `awake`, and with their eyes open. */ rest(secs: number, awake?: boolean): void;
   /** Everything out here that weapons can hit, for a fight that has its own arena. */ readonly quarry: Quarry;
   /** Into a room that is reached from `site`, and back out to where they came in. */
-  enter(room: Room, site: Site): void; leave(): void;
+  enter(room: Room, site: Site): void; /** Out again: where one went in, or by another way, anywhere on the same ground. */ leave(to?: { pos: V3; face: V3 }): void;
   readonly room: Room | null;
+  /** Whether the player likes the radio on while flying and driving: a setting. */ readonly radio: boolean;
   /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
   /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean; /** As drawn. */ group?: THREE.Object3D };
   /** Whoever of the crew is walking about with the player, as drawn. */ readonly mates: Mates | null;
-  /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void;
+  /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void; /** Into their own ship where it is out in space, standing still, system space: for whoever has been brought up there by other means. */ aloft(at: THREE.Vector3, look: THREE.Vector3): void;
   /** Companions who will join a fight, for `FightOptions.allies`. */
   party(at: { pos: V3; face: V3 }): Ally[];
   /** Whether something at a site has been done for good, and doing it. Any short word: 'crate2', 'boss'. */
@@ -135,10 +137,10 @@ export interface Ctx {
   /** The city drawn here, if there is one; everybody out in it; every car; and what the law has heard. */ readonly city: City | null; readonly people: People | null; readonly cars: Cars; readonly law: Law; /** Who is fighting whom, and the player's part in it. */ readonly war: War; /** What can be brought down. */ readonly havoc: Havoc; /** Every ship under way in the system. */ readonly ships: Traffic | null;
   /** Where the player asked the map to take them, planet axes. */ readonly bound: { body: PlanetBody; pos: V3; name: string } | null;
   /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
-  /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** A page of one's own over the whole screen, the game stopped behind it. */ readonly sheet: Sheet; /** Off to a place by its key, as from the Places list: there at once, or by warp. */ travel(key: string, how: 'appear' | 'warp'): void; /** Who works for the player. */ readonly crew: Hands;
+  /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** A page of one's own over the whole screen, the game stopped behind it. */ readonly sheet: Sheet; /** Off to a place by its key, as from the Places list: there at once, or by warp; in another system if a star is given. */ travel(key: string, how: 'appear' | 'warp', star?: StarRef): void; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Every village, harbour, moon base and so on of this world, nearest first, or none while that is still being worked out. */ steads(): readonly Stead[];
-  /** What the player has found and been through, to look at and not to change. */ readonly past: Readonly<Pick<SaveData, 'log' | 'strange' | 'wild' | 'saga'>>;
+  /** What the player has found and been through, to look at and not to change. */ readonly past: Readonly<Pick<SaveData, 'log' | 'strange' | 'wild' | 'saga' | 'pins'>>;
   /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void; /** Whether the player is within four walls out there: a hut, a dome, a house. */ readonly snug: boolean;
   /** Puts the player's house among the places they kept, so that it can be found from any star. One to a world. */ housed(b: PlanetBody, s: Spot, name: string): void;
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
@@ -165,6 +167,8 @@ export class Field {
   /** The act E is about, for the prompt. */
   act: Act | null = null;
   /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
+  /** Over the city world, where what to do next is as good to know from the ship. */ get prime() { return !!this.body?.def.prime; }
+  get only() { return this.c.feet && !this.inside ? this.layers.find((l) => l.only)?.only : undefined; }
   get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && (this.layers.some((l) => l.amid) || this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius) || this.c.steads().slice(0, 2).some((s) => s.dir.angleTo(p) * p.length() < s.radius)); }
   /** Whether the player is within four walls of something out here. */
   get snug() { if (!this.c.feet) return false; for (const l of this.all()) if (l.indoors) return true; return false; }
@@ -224,12 +228,12 @@ export class Field {
     room.deck.update(0, this.c.time, this.c.cam);
     this.on.indoors(room, room.deck.door.pos, room.deck.door.face);
   }
-  leave() {
+  leave(to?: { pos: V3; face: V3 }) {
     const r = this.inside, f = this.from;
     if (!r || !f) return;
     this.inside = this.from = null;
     const back = V().copy(f.pos).sub(V().copy(f.site.dir).multiplyScalar(f.pos.length())).normalize();
-    this.on.indoors(null, f.pos, back.lengthSq() > 0.5 ? back : V().set(0, 1, 0).cross(f.pos).normalize());
+    if (to) this.on.indoors(null, to.pos, to.face); else this.on.indoors(null, f.pos, back.lengthSq() > 0.5 ? back : V().set(0, 1, 0).cross(f.pos).normalize());
     r.dispose();
   }
   /** Rooms ride along with the ground over them. Call once the planets have turned. */
@@ -276,7 +280,7 @@ export class Field {
     if (feet && c.free) {
       const list = this.inside ? this.inside.acts?.(feet) ?? [] : [...this.all()].flatMap((l) => l.acts?.(feet) ?? []);
       if (this.inside && feet.distanceTo(this.inside.deck.door.pos) < 2.4) list.push({ key: 'out', pos: this.inside.deck.door.pos, reach: 2.4, label: 'Go back outside', do: () => c.leave() });
-      for (const a of list) { const d = a.pos.distanceTo(feet); if (d >= a.reach) continue; const k = (c.walker ? claim(d, ahead(c.walker, a.pos)) : d) - (a.first ? 3 : 0); if (k < bd) { bd = k; best = a; } }
+      for (const a of list) { const d = a.pos.distanceTo(feet); if (d >= a.reach) continue; const k = (c.walker ? claim(d, ahead(c.walker, a.pos)) : d) - (a.first ? 3 : 0) + (a.last ? 50 : 0); if (k < bd) { bd = k; best = a; } }
     }
     this.act = best;
     const h = this.hold, down = !!best && !best.off && c.input.held('KeyE');
@@ -331,7 +335,7 @@ export class Field {
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
     // Within four walls nobody wants to know how far off the next ruin is.
     if (feet && this.snug) { const at = V().copy(feet).applyQuaternion(b.quat).add(b.pos); return list.filter((s) => s.job || s.pos.distanceTo(at) < 90); }
-    const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
+    const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius + (feet && 'plot' in x.s ? 45 : 0)).sort((x, y) => x.d - y.d);
     // In town there is enough to look at. What is kilometres off is on the list of places.
     const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
     const among = town || (!!feet && this.layers.some((l) => l.amid)) || (!!feet && c.steads().slice(0, 2).some((s) => s.dir.angleTo(feet) * feet.length() < s.radius));

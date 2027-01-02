@@ -514,10 +514,12 @@ export class Watch implements Layer {
     // From the air everybody has seen it, and the ground shook.
     // Indoors somebody has to get to a telephone.
     if (this.c.room) return [{ who: null, secs: 5 }];
+    if (r.crime === 'insult' && (!A || !this.fight)) return out;
     if (!A || !this.fight || r.crime === 'fare') return [{ who: null, secs: r.crime === 'wreckage' ? 2 : 1 }];
     const p = A.inTo(r.at, V()), head = V();
     for (const [g] of this.crew) if (g.state !== 'down') { const d = g.pos.distanceTo(p); if (d < 12 || (d < 48 && A.sight(head.copy(g.pos).setY(g.pos.y + 1.6), a.copy(p).setY(p.y + 1.3).clone()))) out.push({ who: g, secs: law.level ? 0 : 1.1 }); }
-    if (r.crime === 'reckless' && !out.length && this.town!.order < 0.4) return out;
+    // Nobody else tells on somebody for that.
+    if (r.crime === 'insult' || (r.crime === 'reckless' && !out.length && this.town!.order < 0.4)) return out;
     const folk = this.c.people?.folk ?? [], reach = loud ? 48 : 26; let n = 0;
     for (const f of folk) {
       if (n >= 3 || f.scale < GROWN || f.here < 0.5 || f.hit?.dead || f.hit?.gone) continue;

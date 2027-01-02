@@ -1,3 +1,4 @@
+import { inDoorway } from '../universe/capital/guide/doorway';
 import * as THREE from 'three';
 import type { Vec3 } from '../core/math';
 import { LAMPS, RIDGE, Skin, roadHalf, type Block, type CityLayout } from '../universe/citylayout';
@@ -45,7 +46,7 @@ export function things(L: CityLayout, o: Block): Thing[] {
     LAMPS.forEach((f, i) => {
       if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) return;
       const p = (f - 0.5) * len, x = along ? off : p, z = along ? p : off;
-      if (inClear(o.clear, x, z, 0.6)) return;
+      if (inClear(o.clear, x, z, 0.6) || inDoorway(o, x, z, 0.3)) return;
       out.push({ id: lampId(o, side, i), o, f: { k: 'lamp', x, z, a: along ? Math.atan2(-s, 0) : Math.atan2(0, s), hx: 0.12, hz: 0.12, t: lampHeight(line) * low, s: -1, solid: false }, base: rise(x, z) });
     });
   }
@@ -85,7 +86,7 @@ export class Kerbside {
     for (const v of o.vols) {
       if (v.skin === Skin.Water) continue;
       const c = this.at(o, v.x, 0, v.z, t0);
-      list.push(solid(c.x, c.z, c.y + (v.b > 0 ? v.b : -14), c.y + v.t, this.lay(o, outline(v.n === RIDGE ? 4 : v.n, v.hx, v.hz)), { taper: v.n === RIDGE ? 1 : v.taper, ref: v }));
+      list.push(solid(c.x, c.z, c.y + (v.b > 0 ? v.b : -14), c.y + v.t, this.lay(o, outline(v.n === RIDGE ? 4 : v.n, v.hx, v.hz, v.a)), { taper: v.n === RIDGE ? 1 : v.taper, ref: v }));
     }
     for (const t of plan) {
       const { f } = t, light = LIGHT[f.k], tree = f.k === 'tree';

@@ -40,7 +40,7 @@ export class Crew {
     for (let i = 0; i < 4; i++) put(`sell${i}`, H('stall', [0, 2, 5, 7][i]!, i % 2 ? 'wave' : 'stand'), H('quaybench', 4 + i, 'chair'), 3.1, 15.4 + i * 0.3); for (let i = 0; i < 3; i++) put(`shop${i}`, H('shopper', [1, 4, 6][i]!), H('quaybench', 1 + i * 2, 'chair'), 4.2 + i * 0.4, 14 + i * 2);
     put('porter', { x: p.town!.hose.x - 10.5, z: p.town!.hose.z + 0.2, r: Math.PI / 2, pose: 'work' }, seat(7), 4, 21); put('keeper', H('keeper'), H('keeper'), 14.5, 7.5, {}, { ...H('lightdoor'), in: true }); put('band', H('quaybench', 6, 'chair'), H('band', 0, 'work'), 8.5, 24);
     for (let i = 0; i < 2; i++) put(`child${i}`, { x: -12 + i * 4, z: 2 + i * 2, pose: 'stand' }, { x: 2 + i * 2, z: 7, pose: 'sit' }, 6.4, 19.6, { child: true, hp: 1e9 });
-    if (p.culture && !p.c.world.lean) for (const k of ['docker0', 'docker1']) { const m = p.thing(smallCrate(p.paints.paint[k === 'docker0' ? 0 : 1], p.paints.wood)); m.visible = false; this.loads.push({ m, v: this.by.get(k)!, out: false, n: 0 }); } void r;
+    if (p.culture && !p.c.world.thrifty) for (const k of ['docker0', 'docker1']) { const m = p.thing(smallCrate(p.paints.paint[k === 'docker0' ? 0 : 1], p.paints.wood)); m.visible = false; this.loads.push({ m, v: this.by.get(k)!, out: false, n: 0 }); } void r;
   }
   /** Whoever has the hose, while it is running. */
   hosing() { const v = this.by.get('porter'); return v && v.at === v.day.work && !v.soul.gone ? { ...v.soul.pos, r: Math.atan2(v.soul.face.x, v.soul.face.z) } : null; }

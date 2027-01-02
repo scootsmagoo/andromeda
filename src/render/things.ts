@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { TAU, type Rgb } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
+import { GOOD } from '../universe/goods';
 import { ITEM } from '../universe/items';
+import { drawings, whenDrawn } from './capital/goods-late';
 import { COLONY } from './colonykit';
 import type { LitUniforms } from './lit';
 import { K, Kit, hullMaterial, hullUniforms, type HullUniforms, type Prof } from './stationkit';
@@ -98,7 +100,7 @@ export function drawItem(k: Kit, id: string, seed = 1) {
   const it = ITEM[id], f = k.fine;
   if (!it) return;
   k.fine = 5;
-  (DRAW[id] ?? ore)(k, [...it.tint], it.glow ?? 0, new Rng(hash32(seed, id.length, id.charCodeAt(0))));
+  const g = DRAW[id] ? null : GOOD[id], d = drawings(); if (g && d) d.drawGood(k, g, seed); else (DRAW[id] ?? ore)(k, [...it.tint], it.glow ?? 0, new Rng(hash32(seed, id.length, id.charCodeAt(0))));
   k.fine = f;
 }
 
@@ -250,7 +252,13 @@ export function thingGeo(name: string, draw: (k: Kit) => void): THREE.BufferGeom
   if (!g) { const k = new Kit(); k.fine = 2.5; draw(k); geos.set(name, (g = k.build())); g.computeBoundingSphere(); }
   return g;
 }
-export const itemGeo = (id: string) => thingGeo(`item:${id}`, (k) => drawItem(k, id));
+export function itemGeo(id: string) {
+  const g = thingGeo(`item:${id}`, (k) => drawItem(k, id));
+  // Whatever has it in hand already sees it become what it is.
+  if (!DRAW[id] && GOOD[id] && !drawings() && !late.has(id)) { late.add(id); whenDrawn(() => { const k = new Kit(); k.fine = 2.5; drawItem(k, id); g.dispose(); g.copy(k.build()); g.computeBoundingSphere(); }); }
+  return g;
+}
+const late = new Set<string>();
 /** `n` picks one of a few versions. */
 export const propGeo = (kind: string, n = 0) => thingGeo(`prop:${kind}:${n % 4}`, (k) => PROPS[kind]!(k, new Rng(hash32(n % 4, kind.length, 0x9e1))));
 

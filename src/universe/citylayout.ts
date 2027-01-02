@@ -1,3 +1,6 @@
+import { flavourLook, flavourOf, isPrime, lidOn, partOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
+import { fabric, giant } from './capital/skyline/forms';
+import { GIANT, heaped, shaped, type Shape } from './capital/skyline/shape';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
@@ -7,7 +10,7 @@ import { FORMS } from './enclave';
 import { PEOPLES, PEOPLE_IDS } from './peoples';
 import { Zoning, folkOf, type Scheme, type Zone } from './zoning';
 import { cityLook, type CityLook, type Temper } from './citylook';
-import { RIDGE, Skin, taperX, taperZ, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
+import { RIDGE, Skin, inVol, taperX, taperZ, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
 import { heapsAt, merge, ruin, type Wreck } from './wreck';
 import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
@@ -83,6 +86,8 @@ export const PAD_RADIUS = 19;
 const KEPT = 48;
 const S60 = Math.sqrt(3) / 2;
 
+/** Paint for the tanks at the ports of city worlds, which people stand right beside. */
+const TANK: readonly [number, number, number][] = [[0.5, 0.42, 0.28], [0.36, 0.12, 0.07], [0.1, 0.24, 0.24], [0.44, 0.27, 0.06]];
 export class CityLayout {
   readonly N: number;
   readonly R: number;
@@ -122,6 +127,9 @@ export class CityLayout {
   private centre(face: number, cx: number, cy: number, out: Vec3): Vec3 {
     return faceDir(face, ((cx + 0.5) * 2) / this.N - 1, ((cy + 0.5) * 2) / this.N - 1, out);
   }
+  /** Middle of a block, and what sort of block the grid alone makes it: for planning that comes before quarters and plots. */
+  spot(face: number, cx: number, cy: number): Vec3 { return this.centre(face, cx, cy, [0, 0, 0]); }
+  plain(face: number, cx: number, cy: number): BlockKind | null { return this.sketch(face, cx, cy, this.spot(face, cx, cy))?.kind ?? null; }
   toCell(x: number, y: number, z: number) {
     const f = dirToFace(x, y, z), n = this.N;
     const u = clamp(((f.u + 1) * n) / 2, 0, n - 1e-6), v = clamp(((f.v + 1) * n) / 2, 0, n - 1e-6);
@@ -152,12 +160,16 @@ export class CityLayout {
   }, (face, cx, cy) => this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0])));
   /** The town, or the district of a city world, that a block belongs to: what it is for, its quarters and public buildings. */
   scheme(o: { face: number; cx: number; cy: number; site: CitySite | null }): Scheme { return this.zoning.scheme(o.face, o.cx, o.cy, o.site); }
-  private claimed(face: number, cx: number, cy: number, s: { kind: BlockKind; site: CitySite | null }): Zone | null { return s.kind === 'built' ? this.zoning.zone(face, cx, cy, s.site) : null; }
+  private claimed(face: number, cx: number, cy: number, s: { kind: BlockKind; site: CitySite | null }): Zone | null { return s.kind === 'built' || (this.world && s.kind === 'landmark' && plotOn(this, face, cx, cy)) ? this.zoning.zone(face, cx, cy, s.site) : null; }
 
   private looks = new Map<number, CityLook>();
   private folks = new Map<number, CityLook>();
   /** The taste of the town a block belongs to, or of its district on a city world. */
   look(o: { face: number; cx: number; cy: number; site: CitySite | null; zone?: Zone | null }): CityLook {
+    const ward = this.world && !folkOf(o) ? wardAt(this, o.face, o.cx, o.cy) : null; if (ward) return wardLook(this.taste(o), ward);
+    return this.taste(o);
+  }
+  private taste(o: { face: number; cx: number; cy: number; site: CitySite | null; zone?: Zone | null }): CityLook {
     const folk = folkOf(o);
     if (folk) {
       // Same town, other people: their walls, their cloth, their lamps.
@@ -172,7 +184,7 @@ export class CityLayout {
     if (!l) {
       l = cityLook(k, this.style);
       // The ground shader has to know how high a district builds, so there the hash alone decides.
-      if (!o.site) { l.tall = 0.8 + 0.45 * byte(k, 24); l.green = byte(k, 16); }
+      if (!o.site) { l.tall = 0.8 + 0.45 * byte(k, 24); l.green = byte(k, 16); const f = this.world && flavourOf(this, o.face, o.cx, o.cy); if (f) l = flavourLook(l, f); }
       this.looks.set(k, l);
     }
     return l;
@@ -202,7 +214,7 @@ export class CityLayout {
 
   /** Quick test that spares renderers the other thousand blocks of a district. */
   maybeGiant(face: number, cx: number, cy: number): boolean {
-    return this.world && this.hub(face, cx, cy, 1).giants > 0.3;
+    if (!this.world) return false; const g = this.hub(face, cx, cy, 1).giants, s = shapeAt(this, face, cx, cy); return (s ? shaped(s, g, cx, cy) : g) > 0.3;
   }
   /** Nothing in a block stands higher than this, give or take a mast. Cheap. */
   skyline(face: number, cx: number, cy: number): number {
@@ -233,10 +245,10 @@ export class CityLayout {
     const h = cellHash(face, cx, cy, this.N), r = byte(h, 0), w = this.ward(face, cx, cy), open = (h >>> 8) & 255;
     const P = STYLE[this.style];
     if (this.world) {
-      const m = this.metro(dir), { giants: hub, halo } = this.hub(face, cx, cy, m);
+      const m = this.metro(dir), { giants, halo } = this.hub(face, cx, cy, m), q = shapeAt(this, face, cx, cy), hub = q ? shaped(q, giants, cx, cy) : giants, park = q ? q.park : P.park;
       const density = saturate(0.1 + 0.42 * m + 0.6 * halo * halo);
-      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
-      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? 560 + 1950 * Math.pow(hub, 1.2) * (0.5 + 0.5 * r) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24));
+      let kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < park ? 'park' : open < park + 9 ? 'plaza' : 'built'; if ((kind === 'mega' || kind === 'plaza' || kind === 'park') && plotOn(this, face, cx, cy)) kind = 'built';
+      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? Math.min(560 + (q ? GIANT.prime : GIANT.world) * Math.pow(hub, 1.2) * (0.5 + 0.5 * r), lidOn(this, face, cx, cy) * (0.72 + 0.28 * r)) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24), q) + (q ? heaped(q, r, cx, cy) : 0);
       return { kind, density, hub, r, w, H, site: null };
     }
     const site = this.terrain.cityAt(dir[0], dir[1], dir[2]);
@@ -332,6 +344,7 @@ export class CityLayout {
     const lot: Block['lot'] = [-lu / 2 + side(cx), lu / 2 - side(cx + 1), -lv / 2 + side(cy), lv / 2 - side(cy + 1)];
     const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site, zone: this.claimed(face, cx, cy, s) };
     if (o.zone) o.scheme = this.scheme(o);
+    if (this.world) { const q = plotOn(this, face, cx, cy); if (q) o.plot = q; }
     const host = s.kind === 'port' || s.kind === 'quarter' ? null : this.zoning.host(face, cx, cy, s.site);
     if (host) { o.host = host; o.kin = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([i, j]) => { const b = this.brief(face, cx + i, cy + j); return !!b && b.kind !== 'port' && b.kind !== 'quarter' && this.zoning.host(face, cx + i, cy + j, b.site) === host; }); }
     // Only asked for close by: a town's whole railway has to be planned to know.
@@ -339,10 +352,12 @@ export class CityLayout {
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
-      const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
+      const own = this.look(o), T = { style: own.hands ? rng.pick(own.hands) : this.style, look: own, H: s.H * (own.lift ?? 1), world: this.world, prime: isPrime(this) };
       const z = o.zone;
-      if (z?.civic && z.civic !== 'heart') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);
+      if (o.plot?.def.form) { o.plot.def.form(o, rng, T); for (const v of o.vols) v.bare ??= true; }
+      else if (z?.civic && z.civic !== 'heart' && z.civic !== 'plot') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);
       else if (z?.enclave) FORMS[z.enclave.people][z.civic ? 'heart' : 'block'](o, rng, T, z.enclave);
+      else if ((s.kind === 'mega' && this.world && giant(o, rng, T, partOf(this, face, cx, cy))) || (s.kind === 'built' && isPrime(this) && fabric(o, rng, T, partOf(this, face, cx, cy)!))) { /* Done. */ }
       else ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
     }
     const hit = this.wrecks.size ? this.wrecks.get(o.key) : undefined;
@@ -405,9 +420,9 @@ export class CityLayout {
   }
 
   /** Usual roof height of a block: low streets, a steep middle, a lesser cluster here and there. The ground shader paints the same. */
-  private tall(density: number, r: number, w: number, h: number, site: CitySite | null, bend: number): number {
-    const P = STYLE[this.style], own = 0.55 + 0.9 * r, solo = byte(h, 16) > SOLO;
-    if (!site) return Math.max(5, lerp(P.world[0], P.world[1], Math.pow(density, 1.7)) * own * (0.6 + 0.8 * w) * bend * (solo ? 2.4 : 1));
+  private tall(density: number, r: number, w: number, h: number, site: CitySite | null, bend: number, q: Shape | null = null): number {
+    const P = STYLE[this.style], own = 0.55 + 0.9 * r, solo = byte(h, 16) > SOLO, even = q?.even ?? 0;
+    if (!site) return Math.max(5, lerp(P.world[0], P.world[1], Math.pow(density, 1.7)) * lerp(own * (0.6 + 0.8 * w), 1, even) * bend * (q?.tall ?? 1) * (solo && even < 0.5 ? 2.4 : 1));
     const p = this.plan(site), [lo, hi] = P.town, c = heart(density), t = byte(h, 24);
     let H = lerp(lo, lo + (hi - lo) * p.size * p.tall, Math.pow(density, 1.4)) * own * (0.6 + 0.8 * w) * (solo ? 1.9 : 1);
     H += p.peak * (c * c * (0.12 + 0.88 * t * t) + (w > 0.88 ? 0.42 * t * smoothstep(0.18, 0.4, density) * (1 - c) : 0));
@@ -443,7 +458,7 @@ export class CityLayout {
       const w = Math.min(4.4, hx - qx - 12);
       add(s * (hx - w - 0.8), 0, w, 6.5, 0, t + rng.range(4.5, 6.5), 4, 1, Skin.Industrial);
       if (hz - 11 > 0) {
-        add(-5.5, s * (hz - 4.5), 3, 3, 0, t + 5.4, 20, 0.97, Skin.Metal);
+        add(-5.5, s * (hz - 4.5), 3, 3, 0, t + 5.4, 20, 0.97, Skin.Metal); if (this.world) o.vols[o.vols.length - 1]!.hue = TANK[(o.cx + 3 * o.cy) & 3]!;
         add(2.5, s * (hz - 4), 3.2, 1.3, 0, t + 2.6, 4, 1, Skin.Industrial);
         if (rng.chance(0.6)) add(2.5 + rng.range(-0.4, 0.4), s * (hz - 4), 3.2, 1.3, t + 2.6, t + 5.2, 4, 1, Skin.Industrial);
       }
@@ -497,9 +512,9 @@ export class CityLayout {
     // Only what stands on the ground or on something else counts: overhangs and bridges are not floors.
     for (const v of o.vols) {
       if (v.b > Math.max(top, 0) + 0.6 || v.t <= top || v.skin === Skin.Water) continue;
-      const g = reach(v, px, pz);
+      const odd = v.a || v.lean ? inVol(v, px, pz, v.t, skew) : null, g = odd ? reach(v, v.x + odd[0], v.z + odd[1]) : reach(v, px, pz);
       if (g > 1) continue;
-      const q = v.n === RIDGE ? (v.hx > v.hz ? Math.abs(pz - v.z) / v.hz : Math.abs(px - v.x) / v.hx) : g, h = v.taper >= 1 || q <= v.taper ? v.t : v.b + ((1 - q) / (1 - v.taper)) * (v.t - v.b);
+      const q = v.n === RIDGE ? (v.hx > v.hz ? Math.abs(odd ? odd[1] : pz - v.z) / v.hz : Math.abs(odd ? odd[0] : px - v.x) / v.hx) : g, h = v.taper >= 1 || q <= v.taper ? v.t : v.b + ((1 - q) / (1 - v.taper)) * (v.t - v.b);
       if (h > top) top = h;
     }
     if (o.ruins) for (const q of o.ruins) if (q.heaps.length) {
@@ -534,7 +549,7 @@ export class CityLayout {
         // Leaves on a bough are pushed aside, not walked into.
         if (v.t <= y + 0.6 || v.b > y + 2.2 || (v.skin === Skin.Crown && v.b > 0.5)) continue;
         const k = v.taper === 1 ? 0 : saturate((y + 1 - v.b) / (v.t - v.b));
-        const hx = v.hx * taperX(v, k), hz = v.hz * taperZ(v, k), sides = v.n === RIDGE ? 4 : v.n, dx = px - v.x, dz = pz - v.z;
+        const hx = v.hx * taperX(v, k), hz = v.hz * taperZ(v, k), sides = v.n === RIDGE ? 4 : v.n, odd = v.a || v.lean ? inVol(v, px, pz, Math.max(0, y), skew) : null, dx = odd ? odd[0] : px - v.x, dz = odd ? odd[1] : pz - v.z;
         if (Math.abs(dx) > hx * 1.2 + radius || Math.abs(dz) > hz * 1.2 + radius) continue;
         // The nearest side that still has the circle behind it.
         let best = Infinity, nx = 0, nz = 0;
@@ -549,6 +564,7 @@ export class CityLayout {
           if (d < best) { best = d; nx = c / m; nz = s / m; }
         }
         if (best <= 0) continue;
+        if (v.a) { const c = Math.cos(v.a), s = Math.sin(v.a), n = nx; nx = n * c - nz * s; nz = n * s + nz * c; }
         px += nx * (best + 0.002);
         pz += nz * (best + 0.002);
         hit = moved = true;
@@ -703,6 +719,7 @@ export const domeHeight = (c: { radius: number }) => 40 + c.radius * 0.3;
 // ---------------------------------------------------------------------------------------------
 // Buildings.
 
+const skew: [number, number] = [0, 0];
 /** Position inside a prism's base as a fraction of the way to its wall. */
 function reach(v: Vol, px: number, pz: number): number {
   const x = Math.abs(px - v.x) / v.hx, z = Math.abs(pz - v.z) / v.hz;

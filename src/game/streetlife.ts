@@ -93,6 +93,7 @@ export class StreetLife {
   private lanes: readonly Lane[] = [];
   private turn = 0;
   /** How many of those there is room for are out: fewer at night. */
+  /** Somebody else fills these streets as well: this share of everybody, no further off than so many metres. */ thin = 1; reach = REACH;
   private busy = 1; /** Everybody is indoors, and staying there. */ hushed = false; private wasHushed = false;
 
   /** `slots` are the places in the crowd it may use, from `base` on. */
@@ -202,7 +203,7 @@ export class StreetLife {
 
   private passers: Passers;
   private person(look: CityLook, seed: number, small: boolean, kin: PeopleId | null = null): Person | null {
-    const slot = this.free.pop();
+    if (look.adults) small = false; const slot = this.free.pop();
     if (slot === undefined) return null;
     const r = new Rng(seed), own = r.chance(0.4), dye = (k: number): Rgb => { const c = r.pick(r.chance(0.72) ? look.cloth : look.walls), m = r.range(0.3, 0.75) * k, g = (c[0] + c[1] + c[2]) / 3 + 0.03, w = r.range(0.3, 0.6); return [(c[0] * (1 - w) + g * w) * m, (c[1] * (1 - w) + g * w) * m, (c[2] * (1 - w) + g * w) * m]; };
     const p: Person = { slot, seed, scale: small ? r.range(0.52, 0.76) : 1, cast: kin ? kinCast(kin) : small ? r.pick([0, 1, 0]) : 255, kin, tall: kin ? PEOPLES[kin].tall : 1, coat: own || kin ? null : dye(1), trim: dye(1.25), p: V(), face: V(), home: V(), speed: 0, idle: 255, sit: 0, plays: false, here: 0, held: 0 };
@@ -251,7 +252,7 @@ export class StreetLife {
 
   /** Which streets are near, and who of those standing about gets a place. */
   private gather(f: THREE.Vector3) {
-    const L = this.layout, side = (L.R * Math.PI * 0.5) / L.N, c = dirToFace(f.x, f.y, f.z), cx = Math.floor(((c.u + 1) * L.N) / 2), cy = Math.floor(((c.v + 1) * L.N) / 2), m = Math.ceil(REACH / side);
+    const L = this.layout, side = (L.R * Math.PI * 0.5) / L.N, c = dirToFace(f.x, f.y, f.z), cx = Math.floor(((c.u + 1) * L.N) / 2), cy = Math.floor(((c.v + 1) * L.N) / 2), m = Math.ceil(this.reach / side);
     this.eye = c;
     this.near.length = this.todo.length = 0;
     const scenes: Scene[] = [];
@@ -259,11 +260,11 @@ export class StreetLife {
       const s = this.site(c.face, cx + i, cy + j);
       if (!s) continue;
       this.near.push(s);
-      for (const q of s.scenes) { q.d = q.at.distanceTo(f); if (q.d < REACH && !q.dud) { if (q.d > 25 && !this.seen(q.at)) q.d = q.d * 1.8 + 30; if (q.home) q.d *= 0.7; if (!this.off(q)) scenes.push(q); } }
+      for (const q of s.scenes) { q.d = q.at.distanceTo(f); if (q.d < this.reach && !q.dud) { if (q.d > 25 && !this.seen(q.at)) q.d = q.d * 1.8 + 30; if (q.home) q.d *= 0.7; if (!this.off(q)) scenes.push(q); } }
     }
     this.lanes = this.byways().filter((l) => l.pos.distanceToSquared(f) < 170 * 170);
     scenes.sort((p, q) => p.d - q.d);
-    let room = this.slots * STILL * this.busy;
+    let room = this.slots * STILL * this.busy * this.thin;
     const keep = new Set<Scene>();
     for (const q of scenes) { if (room < q.spots.length) break; keep.add(q); room -= q.spots.length; }
     for (const [k, s] of this.sites) {
@@ -290,7 +291,7 @@ export class StreetLife {
       const s = r.pick(this.near), a = r.int(0, 3), b = a ^ (r.chance(0.5) ? 1 : 2), k = r.next();
       t0.copy(s.corner[a]!).lerp(s.corner[b]!, k);
       const d = t0.distanceTo(f);
-      if (d > REACH - 12) continue;
+      if (d > this.reach - 12) continue;
       // Near first when filling an empty street; otherwise far off, and rather ahead of the player than behind.
       const score = this.first ? -d * r.range(0.3, 1.3) : (d < 105 ? -500 + d : -d * 0.2) + t1.copy(t0).sub(f).dot(this.going) * 0.6 + r.range(0, 60) + (this.seen(t0) ? 130 : 0);
       if (score <= best) continue;
@@ -446,7 +447,7 @@ export class StreetLife {
       this.busy = this.hushed ? 0 : (home && this.passers.bustle(home, night)) ?? 1 - night * (0.62 - 0.5 * here);
       this.gather(f);
       if (this.near.length) {
-        const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4 - this.reserve, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
+        const r = this.rng, most = this.slots * (1 - STILL) * this.busy * this.thin - 4 - this.reserve, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
         while (this.free.length > 3 && out() < most) {
           const g: Party = { who: [], lane: null, end: 0, pet: r.chance(0.13) ? r.range(0.1, 1) : 0, site: this.near[0]!, from: 0, to: 1, over: -1, goal: V(), lat: 0, pace: r.range(0.95, 1.55), waiting: false, yard: false, p: V(), dir: V(), dodge: 0, h: 0, tick: r.int(0, 30) };
           this.send(g, f);
@@ -484,7 +485,7 @@ export class StreetLife {
   }
 
   /** Ground somebody else has a use for: whoever stood there finds another place, and nobody new comes. Planet axes, metres. */
-  private claims: readonly { p: THREE.Vector3; r: number }[] = [];
+  /** Ground somebody else wants kept clear. */ claims: readonly { p: THREE.Vector3; r: number }[] = [];
   private off(c: Scene) { return this.claims.some((q) => q.p.distanceTo(c.at) < q.r + (c.ring ? 1.5 : 0)); }
   private claimed = new Map<unknown, readonly { p: THREE.Vector3; r: number }[]>();
   /** Everybody who has ground of their own says so for themselves. */ keepOff(claims: readonly { p: THREE.Vector3; r: number }[], who: unknown = 0) { if (claims.length) this.claimed.set(who, claims); else this.claimed.delete(who); this.claims = [...this.claimed.values()].flat(); for (const s of this.near) for (const c of s.scenes) if (c.who && this.off(c)) { c.who.forEach((p) => this.leave(p)); c.who = null; } }
@@ -515,7 +516,7 @@ export class StreetLife {
       g.stuck = 0; this.regroup(g);
     }
     // Round a corner and gone: they turn up again in a street somebody is looking down.
-    if (this.near.length && !g.who.some((p) => p.hit?.dead && p.hit.pos.distanceToSquared(f) < 90 * 90) && (d > REACH || (d > 95 && g.tick % 90 === 0 && !g.lane && !this.seen(g.p)))) this.send(g, f);
+    if (this.near.length && !g.who.some((p) => p.hit?.dead && p.hit.pos.distanceToSquared(f) < 90 * 90) && (d > this.reach || (d > 95 && g.tick % 90 === 0 && !g.lane && !this.seen(g.p)))) this.send(g, f);
     up.copy(g.p).normalize();
     t0.copy(g.goal).sub(g.p); t0.addScaledVector(up, -t0.dot(up));
     let left = t0.length(), v = g.pace, held = lead.held > 0 && d < 7;

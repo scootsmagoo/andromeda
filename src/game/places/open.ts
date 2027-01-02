@@ -32,9 +32,11 @@ export interface Soul {
   /** Turns to look at whoever is about. */ curious?: boolean; /** On the head: 0 nothing, 1 a peaked cap, 2 a flight helmet. */ hat?: number;
   onHurt?(b: Blow): void; t?: number;
   /** Doing something of their own instead: fills in the `ACT` numbers of crowd.ts from `o` on, `t` seconds in. */ act?: ((A: Float32Array, o: number, t: number, s: Soul) => void) | null;
-  /** Cannot be hit by anything: children. */ spared?: boolean;
+  /** Cannot be hit by anything: children. */ spared?: boolean; /** Moved by whoever owns them and not by a goal, walking at so many metres a second; `act` goes on meanwhile. */ march?: number;
 }
 
+/** Lamps that some place out in the open has put up, as against a town's own. */
+const OURS = new WeakSet<object>();
 /** What everything out in the open has in common: a patch of ground, one mesh built in slices, things to bump into, fires, lamps and bystanders. */
 export abstract class OpenPlace implements Place {
   readonly seat: Seat;
@@ -74,8 +76,8 @@ export abstract class OpenPlace implements Place {
     this.group.position.copy(this.seat.origin); this.group.quaternion.copy(this.seat.quat);
     body.group.add(this.group);
     // Asked for the same few thousand spots over and over while things are laid out.
-    const memo = new Map<number, number>();
-    this.ground = (x, z) => { const k = Math.round(x * 8) * 8192 + Math.round(z * 8); let h = memo.get(k); if (h === undefined) memo.set(k, (h = this.seat.ground(x, z))); return h; };
+    const memo = new Map<number, number>(), aloft = !!(site as { aloft?: boolean }).aloft; // On a roof, the roof is the ground.
+    this.ground = (x, z) => { const k = Math.round(x * 8) * 8192 + Math.round(z * 8); if (aloft) return 0; let h = memo.get(k); if (h === undefined) memo.set(k, (h = this.seat.ground(x, z))); return h; };
     const out = this.soil(), lum = out[0] * 0.3 + out[1] * 0.6 + out[2] * 0.1, type = body.def.type, wet = !!body.def.ocean && type !== 'ice' && type !== 'molten';
     this.cover = type === 'ice' ? { rgb: [0.78, 0.83, 0.88], k: 0.5 } : wet ? { rgb: [out[0] * 0.8, out[1] * 0.95, out[2] * 0.7], k: 0.12 } : { rgb: [out[0] * 1.02, out[1], out[2]], k: type === 'desert' ? 0.36 : lum > 0.5 ? 0.45 : 0.28 };
     this.look = lookOf(site.seed, out, [out[0] * 0.6 + 0.04, out[1] * 0.6 + 0.04, out[2] * 0.6 + 0.045], look);
@@ -171,7 +173,10 @@ export abstract class OpenPlace implements Place {
     this.floating.quaternion.copy(B.quat).multiply(this.seat.quat);
     this.group.visible = !c.room;
     // The nearest place gets the lamps: ours, if nobody has any or we had them already.
-    if (this.far < 500 && this.mine.length && (!B.lamps.length || B.lamps === this.shown)) { B.lamps = this.shown = this.mine; B.dim = dim; } else if (B.lamps === this.shown && this.far >= 500) B.lamps = [];
+    if (this.far < 500 && this.mine.length && (!B.lamps.length || B.lamps === this.shown)) { B.lamps = this.shown = this.mine; OURS.add(this.mine); B.dim = dim; }
+    // A town has lamps all over and would keep ours out for ever: close by, ours go in with them. Otherwise whoever stands here is a shadow.
+    else if (this.far < 90 && this.mine.length && !OURS.has(B.lamps)) { B.lamps = this.shown = [...this.mine, ...B.lamps]; OURS.add(B.lamps); B.dim = dim; this.lent = true; }
+    else if (B.lamps === this.shown && this.far >= (this.lent ? 140 : 500)) { B.lamps = []; this.lent = false; }
     this.tick(dt);
     this.burn(dt);
     this.people(dt);
@@ -179,7 +184,7 @@ export abstract class OpenPlace implements Place {
     if (this.far < 900 && !c.room) { const k = dim; for (const s of this.sparks) this.glints.add(s.x, s.y, s.z, s.s, s.c[0] * k, s.c[1] * k, s.c[2] * k, s.k); this.twinkle(this.glints, k); }
     this.glints.flush();
   }
-  private shown: PlanetBody['lamps'] | null = null;
+  private shown: PlanetBody['lamps'] | null = null; private lent = false;
   /** How many lights with no body of their own it may have. */ protected get twinkles() { return 96; }
   /** Lights that come and go. */
   protected twinkle(_g: Glints, _k: number) { /* None, unless somebody has some. */ }
@@ -223,11 +228,11 @@ export abstract class OpenPlace implements Place {
     const w = this.walkers!, eye = this.me;
     if (list.length > max) list.sort(this.byNear); w.count = Math.min(max, list.length);
     list.slice(0, max).forEach((s, i) => {
-      s.t = (s.t ?? 0) + dt; s.speed = 0;
+      s.t = (s.t ?? 0) + dt; s.speed = s.march ?? 0;
       if (s.goal) {
         a.copy(s.goal).sub(s.pos).setY(0); const d = a.length(), v = s.pace ?? 1.5;
         if (d < 0.35) { s.goal = null; s.there?.(); } else { a.divideScalar(d); s.face.lerp(a, damp(6, dt)).normalize(); s.speed = v; s.pos.addScaledVector(a, Math.min(d, v * dt)); const to = this.S.shove(s.pos.x, s.pos.y + 0.1, s.pos.z, 0.3); if (to) { s.pos.x = to[0]; s.pos.z = to[1]; } s.pos.y = Math.max(this.ground(s.pos.x, s.pos.z), this.S.floor(s.pos.x, s.pos.y + 0.3, s.pos.z)); }
-      } else if (s.curious && s.hp > 0 && this.c.feet) { a.copy(eye).sub(s.pos).setY(0); if (a.length() < 9 && a.length() > 0.4) s.face.lerp(a.normalize(), damp(2.5, dt)).normalize(); }
+      } else if (s.curious && !s.march && s.hp > 0 && this.c.feet) { a.copy(eye).sub(s.pos).setY(0); if (a.length() < 9 && a.length() > 0.4) s.face.lerp(a.normalize(), damp(2.5, dt)).normalize(); }
       s.pos.toArray(w.pos, i * 3); s.face.toArray(w.dir, i * 3); UP.toArray(w.up, i * 3);
       w.speed[i] = s.speed; w.seed[i] = s.seed; w.scale![i] = s.scale ?? 1; w.cast![i] = s.cast; w.hat![i] = s.hat ?? 0; w.uniform!.set(s.cloth, i * 3); w.trim!.set(s.trim, i * 3);
       const A = w.act!, o = i * ACT; A.fill(0, o, o + ACT); w.tumble!.fill(0, i * 5, i * 5 + 5);
@@ -283,7 +288,7 @@ export abstract class OpenPlace implements Place {
   blocked(p: V3) { this.seat.local(p, a); return this.S.inside(a.x, a.y, a.z) || !!this.bulk?.inside(a.x, a.y, a.z, 0.05); }
 
   /** Something E does, at a spot in patch metres. */
-  protected act(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null } = {}): Act { return { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), reach, label, do: fn, ...o }; }
+  protected act(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null; first?: boolean } = {}): Act { return { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), reach, label, do: fn, ...o }; }
   /** Of things side by side, the one being looked at, so that three switches in a row are three switches and not a dance. */
   protected faced<T extends { x: number; z: number }>(list: readonly T[], within: number): T | null {
     const w = this.c.walker; if (!w) return null;

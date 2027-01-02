@@ -1,0 +1,13 @@
+/** What people say in the street, by how things are. */
+export const STREET = {
+  day: ['You are looking for the way out. You will stop.', 'It is quicker if you go round.', 'My house leans on hers, and hers leans on mine. We are not speaking, but what can you do?', 'I have lived here all my life. I found a new corner on Tuesday.', 'If the washing is out, it will rain. If it is in, it has rained.', 'Nine clocks at the clockmaker’s, and not one of them is wrong. They are just not in the same place.', 'That bell has not rung since he came. I still look up at six.', 'I am going to the Spoon. I have been on my way since lunch.'],
+  night: ['You can tell a friend’s lantern. It is the one that is still lit.', 'Mind the third step. It is not where you think.', 'I am not out. If anybody asks, I am a shadow.', 'They cannot send a patrol down here. They did once. It is still at the Spoon.', 'Look up. No, more to the left. There. That is the whole of the sky we get, and it is the good bit.'],
+  his: ['Walk along the chalk, please. I am not being funny. There is a man.', 'They have measured my door. They said that it has let itself go.', 'I have been told to stand up straight. I am ninety-one.', 'They counted us. Then they counted us again, because the first number was not big enough.', 'The flag is plumb. It is the only thing here that is. Everybody keeps walking into it.'],
+  free: ['They have gone! They went in a straight line, straight into the canal.', 'I have put my chair out. I have not put my chair out for twenty years.', 'Go in anywhere. Everybody is in everybody’s.', 'I chalked a cat on the surveyor’s post. Then I chalked another, for company.'],
+} as const;
+export const SHOUTS = {
+  child: ['Bet you can’t get to the roofs. I can. I am not telling you how. It is the crates by the tower.', 'That cat is called Left. That one is called Also Left.', 'If you go round the Crook three times you get younger. My gran says. She has only done it twice.', 'I am a surveyor. This is my stick. Your head is not straight.'],
+  rain: ['In, in, in! Any door!', 'It is only the gutters singing. They do the low part.', 'This is good rain. It comes down crooked.'],
+  fest: ['It is the Night of the Long Way Round! You rang it. It was you!', 'Nobody goes home the same way they came. That is the only rule.', 'I was nine, the last time. I have still got the lantern.'],
+  cat: ['It decides that you may stay.', 'It has a kink in its tail. They all do here. Nobody breeds for it.', 'It walks once round you, the long way, and sits down again.', 'It shows you its stomach. This is a trap.'],
+} as const;

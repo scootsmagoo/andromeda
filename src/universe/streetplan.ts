@@ -8,6 +8,7 @@ import { gathering } from './enclave/home-life';
 import { inClear } from './transit';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
 import { folkOf } from './zoning';
+import { inDoorway } from './capital/guide/doorway';
 import type { Vol } from './cityvol';
 
 /**
@@ -97,7 +98,7 @@ export class Plan {
       const inward = along ? toward(-s, 0) : toward(0, -s), room = w - w * 0.42 - 1;
       const mix = all.filter(([k]) => size(k)[4] <= w);
       // Between lamps, in threes; the middle one is a tree wherever the street has trees.
-      const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port';
+      const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port' && !o.plot; /* A plot is there to be seen, and its yard has trees of its own. */
       let was: FitKind | null = null;
       for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
         const f = LAMPS[i]! + (j + 1) * 0.03, p = (f - 0.5) * L;
@@ -386,8 +387,9 @@ type Room = 'market' | 'night' | 'cafe' | 'garden' | 'pool' | 'sculpture' | 'amp
 /** Everything that stands about in a block outside its buildings. The same every time it is asked. */
 export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const all = planned(o, look, style);
-  // Nobody leaves a bench on the steps of the railway.
-  return o.clear ? all.filter((f) => !inClear(o.clear, f.x, f.z, 0.5)) : all;
+  // Nobody leaves a bench on the steps of the railway, or a tree where people stand to look at something.
+  const shut = o.plot ? (f: Fit) => f.t > 0.5 && inDoorway(o, f.x, f.z, 0.4) || f.k === 'tree' && inDoorway(o, f.x, f.z, 1.2) : null;
+  return o.clear || shut ? all.filter((f) => !inClear(o.clear, f.x, f.z, 0.5) && !shut?.(f)) : all;
 }
 function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const p = new Plan(o, look, style, new Rng(hash32(o.key, 0x57ee)));
@@ -399,6 +401,7 @@ function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
 }
 function furnish(p: Plan) {
   const { o } = p, z = o.zone;
+  if (z?.civic === 'plot') { o.plot?.def.fit?.(p); return; }
   if (z?.civic && z.civic !== 'heart') { civicForm(z.civic, o.scheme!).fit?.(p, o.scheme!); return; }
   if (z?.enclave) { FORMS[z.enclave.people].fit?.(p, z.enclave, z.civic === 'heart'); if (z.civic === 'heart') { const g = gathering(o, p.out, z.enclave.people); if (g) p.put(`x:rite.${z.enclave.people}`, g.x, g.z, g.r - 0.8, g.r - 0.8, 0.1, false, g.a); } return; }
   if (o.kind === 'plaza') p.square();

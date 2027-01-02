@@ -1,3 +1,4 @@
+import type { PlotAt } from './capital';
 import type { Clear } from './transit';
 import type { Rgb, Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
@@ -21,6 +22,15 @@ export const RIDGE = 5;
 /** Share of its widths a prism keeps `f` of the way up. */
 export const taperX = (v: Vol, f: number) => (v.n === RIDGE && v.hx > v.hz ? 1 : 1 + (v.taper - 1) * f), taperZ = (v: Vol, f: number) => (v.n === RIDGE && v.hx <= v.hz ? 1 : 1 + (v.taper - 1) * f);
 
+/** A spot in the axes a prism stands in, measured from its middle at a height. Two numbers, written over each time. */
+export const inVol = (v: Vol, x: number, z: number, y: number, out: [number, number]): [number, number] => { let dx = x - v.x, dz = z - v.z; if (v.lean) { dx -= v.lean[0] * y; dz -= v.lean[1] * y; } if (v.a) { const c = Math.cos(v.a), s = Math.sin(v.a); out[0] = dx * c + dz * s; out[1] = dz * c - dx * s; } else { out[0] = dx; out[1] = dz; } return out; };
+/** Which way its two sides point, if not along the streets: unit vectors in the axes `eu` and `ev` are in, at a right angle to each other and to the way up it stands. */
+export function sidesOf(v: Vol, eu: ArrayLike<number>, ev: ArrayLike<number>, up: ArrayLike<number>, X: number[], Z: number[]) {
+  const c = Math.cos(v.a ?? 0), s = Math.sin(v.a ?? 0), [lx, lz] = v.lean ?? NO, p = lx * c + lz * s, q = lz * c - lx * s, n = 1 / Math.hypot(1, p), m = 1 / (Math.hypot(1, p) * Math.hypot(1, p, q));
+  for (let i = 0; i < 3; i++) { const a = eu[i]! * c + ev[i]! * s, b = ev[i]! * c - eu[i]! * s, u = up[i]!; X[i] = (a - u * p) * n; Z[i] = (b * (1 + p * p) - a * p * q - u * q) * m; }
+}
+const NO = [0, 0] as const;
+
 /** An upright prism in block coordinates: metres along the block's own two street directions, from its centre. */
 export interface Vol {
   x: number; z: number;
@@ -37,6 +47,8 @@ export interface Vol {
   seed: number;
   /** Its own colour, whatever the town's taste (a lamp's may go over 1); and nothing hung on it, for public buildings that see to themselves. */
   hue?: Rgb; bare?: boolean;
+  /** Turned about its own middle, radians: its first side then runs along (cos, sin) of the two streets. And how far over it leans, metres sideways a metre up, along the streets. Nearly nothing does: only what was there before the grid. */
+  a?: number; lean?: readonly [number, number];
   /** The rest of it, when only what is below `t` still stands. */
   whole?: Vol;
   /** Part of a wrecked building, or of one going up again: drawn by render/wreckage.ts, not with the block. */
@@ -48,7 +60,7 @@ export type Ward = 'core' | 'mid' | 'market' | 'old' | 'works' | 'garden' | 'sub
 export interface Block {
   key: number; face: number; cx: number; cy: number;
   kind: BlockKind;
-  ward: Ward;
+  ward: Ward; /** On Venar Prime, what this block is given over to: universe/capital. */ plot?: PlotAt;
   /** Grass rather than paving between the houses. */
   lawn: boolean;
   /** 0 outskirts to 1 heart. */

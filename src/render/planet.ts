@@ -48,7 +48,7 @@ export class PlanetBody {
   readonly axis: THREE.Vector3;
   readonly terrain: Terrain | null;
   readonly giant: boolean;
-  readonly lit: LitUniforms = makeLit();
+  readonly lit: LitUniforms = makeLit(); /** Wetness underfoot that no rain is to blame for, 0 to 1. The weather layer never goes below it. */ damp = 0;
   readonly sunDir = new THREE.Vector3();
   readonly sunE = new THREE.Color();
   readonly view: PlanetView;
@@ -300,7 +300,8 @@ export class PlanetBody {
     const R = this.def.radius;
     const r = R + n.h, dx = n.dir.x * r - cam.x, dy = n.dir.y * r - cam.y, dz = n.dir.z * r - cam.z; n.dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const edge = Math.max(n.dist - n.size * 0.6, 0);
-    const K = this.spec.splitK * (n.kids ? 0.9 : 1);
+    // Where there is a town from pole to pole the ground is seen down a street or from over the roofs, and a plain picture can do with less of it.
+    const K = (this.spec.splitK + (this.spec.plain && this.terrain?.cityWorld ? 0.28 : 0)) * (n.kids ? 0.9 : 1);
     const wantSplit = n.level < (detail ? this.maxLevel : 3) && edge * K < n.size * 0.62;
 
     if (!n.mesh && !n.job) {

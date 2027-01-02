@@ -36,7 +36,7 @@ export function boonOff(b: Boon, mind: number, since: number, credits: number, e
 
 /** What is paid behind the cloth, against what a thing is worth. */
 export const CLOTH = 1.5;
-const KIND: Record<ItemKind, string> = { ore: 'ore', salvage: 'salvage', living: 'living things', relic: 'relics', data: 'records', supply: 'supplies' };
+const KIND: Record<ItemKind, string> = { ore: 'ore', salvage: 'salvage', living: 'living things', relic: 'relics', data: 'records', supply: 'supplies', ware: 'things from shops' };
 /** The kinds of thing in a bag, dearest first, and what the lot of each would fetch there. */
 export function clothBids(pack: Readonly<Record<string, number>>): { kind: ItemKind; name: string; pay: number; items: [string, number][] }[] {
   const by = new Map<ItemKind, [string, number][]>();

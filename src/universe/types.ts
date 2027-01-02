@@ -77,7 +77,7 @@ export interface PlanetDef {
   snowLine: number;
   creatures: number;
   /** Settlements. Empty on a `city` world, where the whole surface is one. */
-  cities: CityPlan[];
+  cities: CityPlan[]; /** Venar Prime, the Dominion's own city world: universe/capital. */ prime?: boolean;
   /** Whose space it is in, by faction, or null: who lives there when nobody has built a town. Not who has won it since. */
   folk?: number | null;
   weather: 'none' | 'snow' | 'dust' | 'spores' | 'ember' | 'pollen';

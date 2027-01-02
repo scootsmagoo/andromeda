@@ -16,7 +16,7 @@ import type { Locals } from './locals';
 import type { Guest } from './people';
 import type { SagaSave, SaveData } from './save';
 import { play } from './scene';
-import { Vault } from './vault';
+import type { Vault } from './vault';
 
 /** Metres: how far off an Engine can be heard, or spoken to, and where the pirate notices company. */
 const EARSHOT = 60e3, LAIR = 60e3;
@@ -203,9 +203,13 @@ export class Saga {
     if (!h || this.vault) return;
     this.doom.hold();
     const { radius, clearance } = this.hull();
-    this.vault = new Vault(this.world, h.body, h.engine, radius, clearance);
-    this.on.chime();
-    this.on.say(`A door has opened on ${h.engine.name}`, 'Fly close and press L to dock.');
+    // The long room is fetched when it is first asked for: most people never get this far.
+    import('./vault').then(({ Vault }) => {
+      if (this.vault || this.doom.here !== h) return;
+      this.vault = new Vault(this.world, h.body, h.engine, radius, clearance);
+      this.on.chime();
+      this.on.say(`A door has opened on ${h.engine.name}`, 'Fly close and press L to dock.');
+    }, () => this.on.say('The door did not open', 'Part of the game did not arrive. Check the connection and hail it again.'));
   }
 
   // ---- The long room

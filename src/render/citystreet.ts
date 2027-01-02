@@ -1,5 +1,7 @@
+import { inDoorway } from '../universe/capital/guide/doorway';
 import * as THREE from 'three';
-import { BONE, CRIMSON, bills, drape, himself, screen } from './regalia';
+import { THREAD, CRIMSON, bills, drape, himself, screen } from './regalia';
+import { isPrime } from '../universe/capital';
 import { clamp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction, HullStyle } from '../universe/civ';
@@ -37,19 +39,24 @@ const dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
 export interface Cut { v0: number; v1: number; b0: number[]; b1: number[]; tree: TreeSpot | null }
 
 /** Hands furniture to a tile: prisms go in the bag with the buildings' small fittings, everything else in the soup. */
+/** One shop front: the middle of its foot in its block's metres, `y` over the block's ground, looking along (-sin a, cos a), `w` half its width. */
+export interface ShopFront { x: number; z: number; a: number; w: number; y: number; name: string; trade: string }
 export class CityStreet {
   readonly signs: CitySigns;
   readonly mat: THREE.MeshStandardMaterial;
+  /** On Venar Prime whatever is his is put up, and taken down, by game/capital/insignia. */ private readonly prime: boolean;
 
   constructor(private L: CityLayout, private faction: Faction, private kit: KitUniforms, lit: LitUniforms, seed: number, range: number, small: boolean) {
-    this.signs = new CitySigns(faction.style, seed, small ? 1024 : 2048);
+    this.prime = isPrime(L); this.signs = new CitySigns(faction.style, seed, small ? 1024 : 2048);
     this.mat = streetMaterial(lit, kit, this.signs.tex, range * 0.74, range * 0.97);
   }
   dispose() { this.signs.dispose(); this.mat.dispose(); }
 
   /** Everything you see from the pavement of one block that is not a wall. Pauses often: it is a lot. */
+  /** Shop fronts on the pavement of each block drawn lately, in order, for whoever has something behind them. */ readonly fronts = new Map<number, ShopFront[]>();
   *dress(o: Block, x: number, y: number, z: number, bag: PrismBag, soup: Soup, spots: TreeSpot[], tint: Tint, cuts: Map<number, Cut>): Generator<void, void> {
     const { L, faction } = this, { eu, ev, lu, lv } = o, style = faction.style, look = L.look(o), rng = new Rng(hash32(o.key, 0xd2)), light = this.kit.uCLight.value.toArray() as Rgb;
+    this.fronts.delete(o.key); this.fronts.set(o.key, []); if (this.fronts.size > 160) this.fronts.delete(this.fronts.keys().next().value!);
     // City worlds are not flat: ask the ground at the corners and lean between them.
     const q: Vec3 = [0, 0, 0], g = [0, 0, 0, 0], T = L.terrain;
     if (L.world) for (let i = 0; i < 4; i++) { L.at(o, (i & 1 ? 0.5 : -0.5) * lu, (i & 2 ? 0.5 : -0.5) * lv, q); g[i] = T.height(q[0], q[1], q[2]) - o.ground; }
@@ -72,7 +79,7 @@ export class CityStreet {
     };
     const tree = (px: number, pz: number, s: number, k: number) => { const h = ground(px, pz); spots.push({ x: x + eu[0] * px + ev[0] * pz + o.dir[0] * h, y: y + eu[1] * px + ev[1] * pz + o.dir[1] * h, z: z + eu[2] * px + ev[2] * pz + o.dir[2] * h, s, seed: rng.seed(), k }); };
     const steel: Rgb = style === 'brass' ? [0.13, 0.085, 0.04] : style === 'organic' ? [0.09, 0.075, 0.05] : style === 'patched' ? [0.12, 0.1, 0.085] : [0.09, 0.095, 0.105], metal: Rgb = style === 'brass' ? [0.42, 0.24, 0.08] : style === 'patched' ? [0.22, 0.17, 0.13] : [0.32, 0.34, 0.36];
-    const warm = mixRgb(FIRE, folkOf(o) ? look.neon[0]! : light, 0.3), S = folkOf(o) ? this.signs.of(folkOf(o)!) : this.signs, d = new Draw(rng, look, box, soup, steel, metal, warm, style);
+    const warm = mixRgb(FIRE, folkOf(o) ? look.neon[0]! : light, 0.3), S = folkOf(o) ? this.signs.of(folkOf(o)!) : this.signs, d = new Draw(rng, look, box, soup, steel, metal, warm, style, this.prime);
     const top = (f: Fit) => { const c = Math.abs(Math.cos(f.a)), s = Math.abs(Math.sin(f.a)), a = c * f.hx + s * f.hz, b = s * f.hx + c * f.hz; return Math.max(ground(f.x - a, f.z - b), ground(f.x + a, f.z - b), ground(f.x - a, f.z + b), ground(f.x + a, f.z + b)); };
 
     // ---- Lamps, and what hangs from them
@@ -82,19 +89,19 @@ export class CityStreet {
       const a = along ? Math.atan2(-s, 0) : Math.atan2(0, s), h = (w > 8 ? 9 : 6.4) * lampScale(look);
       // A whole stretch of street is hung with the same thing, and only once: by the block on its low side.
       const hr = new Rng(hash32(line, crossA >> 1, along ? 1 : 2, o.face)), far = along ? [o.cx + 1, o.cy] as const : [o.cx, o.cy + 1] as const;
-      const hung = !folk && w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = !folk && (w > 8 && hr.chance(0.75) && look.temper !== 'works' || style === 'iron' && o.kind !== 'port'), cloth = style === 'iron' ? CRIMSON : hr.pick(look.cloth);
+      const hung = !folk && w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = !folk && o.kind !== 'port' && w > 8 && hr.chance(style === 'iron' ? (this.prime ? 0 : 0.34) : 0.75) && look.temper !== 'works', cloth = style === 'iron' ? CRIMSON : hr.pick(look.cloth);
       let last: [number, number] | null = null;
       for (const [li, f] of LAMPS.entries()) {
         const p = (f - 0.5) * len;
         if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) { last = null; continue; }
         const px = along ? off : p, pz = along ? p : off;
-        if (inClear(o.clear, px, pz, 0.6)) { last = null; continue; }
+        if (inClear(o.clear, px, pz, 0.6) || inDoorway(o, px, pz, 0.3)) { last = null; continue; }
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
-        if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
+        d.prime = this.prime; if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
         soup.glow(0, h - 0.9, 1.05, folk ? mixRgb(warm, look.neon[0]!, 0.75) : warm, 11, 17, 0);
-        if (banner && style === 'iron') { const y1 = h * 0.8, y0 = h * 0.34; for (const e of w > 8 ? [-1, 1] : [-1]) { d.metal(); soup.rod(0, y1, 0, e * 1.55, y1, 0, 0.03); const m = e * 0.83; soup.use(Mat.Cloth, CRIMSON, CRIMSON); soup.quad(m - 0.66, y1, 0, m + 0.66, y1, 0, m + 0.66, y0 + 0.5, 0, m - 0.66, y0 + 0.5, 0); soup.quad(m + 0.66, y1, 0, m - 0.66, y1, 0, m - 0.66, y0 + 0.5, 0, m + 0.66, y0 + 0.5, 0); const a = soup.v(m - 0.66, y0 + 0.5, 0, 0, 0, 1), b = soup.v(m + 0.66, y0 + 0.5, 0, 0, 0, 1), c = soup.v(m, y0, 0, 0, 0, 1); soup.tri(a, c, b); soup.tri(a, b, c); soup.use(Mat.Painted, CRIMSON, BONE, 2.4); for (const k of [0, Math.PI]) soup.sign(m, (y0 + y1) / 2 + 0.3, k ? -0.03 : 0.03, 0.6, 0.6, S.emblem, k); } }
+        if (banner && style === 'iron') { const y1 = h * 0.8, y0 = h * 0.34; for (const e of w > 8 ? [-1, 1] : [-1]) { d.metal(); soup.rod(0, y1, 0, e * 1.55, y1, 0, 0.03); const m = e * 0.83; soup.use(Mat.Cloth, CRIMSON, CRIMSON); soup.quad(m - 0.66, y1, 0, m + 0.66, y1, 0, m + 0.66, y0 + 0.5, 0, m - 0.66, y0 + 0.5, 0); soup.quad(m + 0.66, y1, 0, m - 0.66, y1, 0, m - 0.66, y0 + 0.5, 0, m + 0.66, y0 + 0.5, 0); const a = soup.v(m - 0.66, y0 + 0.5, 0, 0, 0, 1), b = soup.v(m + 0.66, y0 + 0.5, 0, 0, 0, 1), c = soup.v(m, y0, 0, 0, 0, 1); soup.tri(a, c, b); soup.tri(a, b, c); soup.use(Mat.Painted, CRIMSON, THREAD, 2.4); for (const k of [0, Math.PI]) soup.sign(m, (y0 + y1) / 2 + 0.3, k ? -0.03 : 0.03, 0.6, 0.6, S.emblem, k); } }
         else if (banner) { soup.use(Mat.Loose, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, style === 'iron' ? 2.4 : 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
         cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
         if (hung) {
@@ -193,7 +200,7 @@ export class CityStreet {
         if (v.b <= 0 && !street && half > 4 && v.t > 4) { lane(d, v, half, (x) => across(o, px + x * Math.cos(a), pz + x * Math.sin(a), -Math.sin(a), Math.cos(a), 5), style); yield; }
         if (v.b <= 0 && (v.skin === Skin.Punched || v.skin === Skin.Brick) && H > 12 && v.t < 48 && half > 5 && style !== 'clean' && style !== 'crystal' && style !== 'iron' && r.chance(street ? 0.12 : 0.5)) fireEscape(d, r.range(-0.5, 0.5) * half, 5.25, v.t);
         if (street && v.b <= 0 && H > 11 && look.lively > 0.6 && look.temper !== 'old' && look.temper !== 'grand' && r.chance(look.temper === 'neon' ? 0.75 : 0.25)) tallSign(d, this.signs, r.pick([-1, 1]) * (half - 0.7), 5.4, Math.min(3.4, (H - 6.5) / 2));
-        if (style === 'iron') { if (v.b <= 8 && H > 8 && (street || r.chance(0.35))) hangings(d, this.signs, half, g0, Math.min(v.t, 120), r); continue; }
+        if (style === 'iron') { if (!this.prime && v.b <= 8 && H > 14 && r.chance(street ? 0.24 : 0.03)) hangings(d, this.signs, half, g0, Math.min(v.t, 120), r); continue; }
         if (v.skin === Skin.Punched && H > 9 && v.t < 90 && r.chance(0.7)) {
           const bays = Math.max(1, Math.floor(half / 5.2)), lid = Math.min(v.t - 3, g0 + 32), col = dim(c, 0.8);
           for (let h = g0 + 5.3; h < lid; h += 3.65) for (let i = 0; i < bays; i++) {
@@ -230,7 +237,7 @@ export class CityStreet {
     const { faction } = this, style = faction.style, look = this.L.look(o), soup = new Soup(), bag = new PrismBag(true), light = this.kit.uCLight.value.toArray() as Rgb, X = [1, 0, 0], Z = [0, 0, -1], rng = new Rng(hash32(f.s, 7));
     soup.block(0, 0, 0, X, Z, [0, 1, 0]);
     const steel: Rgb = style === 'brass' ? [0.13, 0.085, 0.04] : style === 'organic' ? [0.09, 0.075, 0.05] : style === 'patched' ? [0.12, 0.1, 0.085] : [0.09, 0.095, 0.105], metal: Rgb = style === 'brass' ? [0.42, 0.24, 0.08] : style === 'patched' ? [0.22, 0.17, 0.13] : [0.32, 0.34, 0.36];
-    const d = new Draw(new Rng(f.s), look, (lx, lz, hx, hz, b, t, skin, c, n = 4, taper = 1, w = 0) => bag.add(lx, 0, -lz, X, hx, Z, hz, Math.max(b, -0.05), t, n, taper, skin, rng.seed(), c[0], c[1], c[2], skin === Skin.Lamp ? 0.4 : w), soup, steel, metal, lamp ? dim(mixRgb(FIRE, light, 0.3), 0.12) : mixRgb(FIRE, light, 0.3), style);
+    const d = new Draw(new Rng(f.s), look, (lx, lz, hx, hz, b, t, skin, c, n = 4, taper = 1, w = 0) => bag.add(lx, 0, -lz, X, hx, Z, hz, Math.max(b, -0.05), t, n, taper, skin, rng.seed(), c[0], c[1], c[2], skin === Skin.Lamp ? 0.4 : w), soup, steel, metal, lamp ? dim(mixRgb(FIRE, light, 0.3), 0.12) : mixRgb(FIRE, light, 0.3), style, this.prime);
     const folk = folkOf(o);
     if (f.k === 'lamp') post(d, o, style, { ...f, hx: f.t > 8 ? 1 : 0 }, this.signs); else if (f.k === 'sign') d.wayfinder(this.signs, f, null); else put(d, f, folk ? this.signs.of(folk) : this.signs);
     return { soup, bag };
@@ -244,8 +251,8 @@ export class CityStreet {
       if (i === door) { d.entrance(w, street); continue; }
       // Trade gathers at the corners; half way along people have their front doors.
       const u = long ? X : Z, s = Math.min(u - lo, hi - u) / Math.max(1, (hi - lo) / 2);
-      if (r.chance(busy * (street ? bustle(s, line % 8 === 0) : 1))) d.shop(this.signs, w, v.t, street);
-      else if (d.style === 'iron') { if (r.chance(street ? 0.45 : 0.12)) bills(d, this.signs, w, r); else if (street && r.chance(0.4)) quiet(d, w, d.style); }
+      if (r.chance(busy * (street ? bustle(s, line % 8 === 0) : 1))) { const sh = d.shop(this.signs, w, v.t, street); if (street) this.fronts.get(o.key)?.push({ x: X, z: Z, a, w, y: ground(X, Z), name: sh.name, trade: sh.trade }); }
+      else if (d.style === 'iron') { if (!this.prime && r.chance(street ? 0.07 : 0.02)) bills(d, this.signs, r); else if (street && r.chance(0.6)) quiet(d, w, d.style); }
       else if (street && r.chance(0.75)) quiet(d, w, d.style);
       else if (r.chance(0.18)) d.wallThings(w);
       if ((i & 3) === 3) yield;
@@ -306,10 +313,10 @@ export class CityStreet {
 }
 /** Down the front of a house that looks on a street: cloth between the windows, or a screen where there is wall enough. */
 function hangings(d: Draw, S: CitySigns, half: number, foot: number, top: number, r: Rng) {
-  const k = r.next(), H = top - foot; if (half < 2.6) return;
+  const k = r.next(), H = top - foot; if (half < 2.6) return; // One front in a few, and then properly.
   if (k < 0.16 && H > 20 && half > 6) { const h = Math.min(H * 0.5, half * 1.7, 22); screen(d, S, 0, Math.max(foot + 7, top - h - 3), h, r.int(0, 4)); if (half > 11) for (const e of [-1, 1]) drape(d, S, e * (half - 1.8), top - 1.6, foot + 6, 1.1); return; }
   if (k > 0.88) return;
-  const n = Math.max(1, Math.min(7, Math.round(half / (H > 30 ? 5 : 3.6)) | 1)), w = Math.min(half / n * 0.52, H > 40 ? 2.6 : 1.5), a = top - 1.6, b = Math.max(foot + 5.6, a - Math.max(H * 0.72, w * 5));
+  const n = half > 9 ? (half > 20 && k > 0.6 ? 5 : 3) : 1, w = Math.min(half / n * 0.36, H > 40 ? 2.8 : 1.5), a = top - 1.6, b = Math.max(foot + 5.6, a - Math.max(H * 0.72, w * 5));
   for (let i = 0; i < n; i++) if (n < 3 || i % 2 === 0) drape(d, S, ((i + 0.5) / n - 0.5) * 2 * half, a, b, w);
 }
 type At = (px: number, pz: number, a: number, base?: number) => void;
@@ -318,7 +325,8 @@ type Box = (lx: number, lz: number, hx: number, hz: number, b: number, t: number
 
 /** Draws one thing at a time in whatever frame has been set. Every method named after a kind of fitting draws that kind. */
 export class Draw {
-  constructor(public r: Rng, readonly look: CityLook, readonly box: Box, readonly g: Soup, readonly steel: Rgb, readonly brass: Rgb, readonly warm: Rgb, readonly style: HullStyle = 'brass') {}
+  constructor(public r: Rng, readonly look: CityLook, readonly box: Box, readonly g: Soup, readonly steel: Rgb, readonly brass: Rgb, readonly warm: Rgb, readonly style: HullStyle = 'brass', /** No statues of him of its own. */ private plain_ = false) {}
+  /** On Venar Prime, where nothing of the town's own is in his colours. */ prime = false;
   metal(c: Rgb = this.steel) { this.g.use(Mat.Metal, c); }
   plain(c: Rgb) { this.g.use(Mat.Plain, c); }
   cloth() { return this.r.pick(this.look.cloth); }
@@ -384,7 +392,7 @@ export class Draw {
     } else if (kind === 'flat') { box(0, deep * 0.45, aw, deep * 0.45, ay - 0.12, ay, Skin.Metal, dim(c, 0.6)); g.use(Mat.Lamp, neon ? this.neon() : warm, warm, neon ? 5 : 3); g.quad(-aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.09, deep * 0.9 + 0.02, -aw, ay - 0.09, deep * 0.9 + 0.02); }
     else if (kind === 'round') for (const e of [-0.5, 0.5]) { g.use(Mat.Cloth, c, two, stripe); const n = 6; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI, q = 0.95, u = (i % 2 ? 0.5 : 1.5) * stripe / 64, t = g.v(e * aw, ay, 0.05, 0, 1, 0.3, u, 0), k = g.v(e * aw + Math.cos(a) * q, ay - 0.6, 0.05 + Math.sin(a) * q, Math.cos(a), 1, Math.sin(a), u, 0), m = g.v(e * aw + Math.cos(b) * q, ay - 0.6, 0.05 + Math.sin(b) * q, Math.cos(b), 1, Math.sin(b), u, 0); g.tri(t, k, m); } }
     g.spill(0, 0.1, w * 1.05, 4.4, neon ? mixRgb(warm, this.neon(), 0.35) : warm, 0.11);
-    if (!street) return;
+    if (!street) return shop;
     if (r.chance(0.55)) hangingSign(this, S, r.pick([-1, 1]) * w * 0.94, shop.trade, neon);
     // What the shopkeeper has put out by the door.
     for (const e of [-1, 1]) if (r.chance(0.45)) {
@@ -393,6 +401,7 @@ export class Draw {
       else if (k < 0.65) { box(lx, 0.28, 0.22, 0.22, 0, 0.42, Skin.Solid, r.pick(look.cloth), 8, 1.2); this.flowers(lx, 0.72, 0.28, 0.32, 0.4, r); }
       else { this.plain(WOOD); for (const q of [-0.3, 0.3]) g.rod(lx + q, 0, 0.3, lx + q, 0.45, 0.3, 0.02, 0.02, 3); box(lx, 0.3, 0.42, 0.18, 0.42, 0.47, Skin.Wood, WOOD); }
     }
+    return shop;
   }
   goods(x: number, y: number, z: number, w: number, d: number, n: number) { const { g, r } = this; for (let i = 0; i < n; i++) { this.plain(dim(r.pick(GOODS), r.range(0.8, 1.2))); g.bulb(x + ((i + 0.5) / n - 0.5) * 2 * w, y, z + r.range(-1, 1) * d, r.range(0.09, 0.14)); } }
   entrance(w: number, street: boolean) {
@@ -595,7 +604,7 @@ export class Draw {
   }
   jet(f: Fit) { const { g } = this, h = f.t, big = h > 3; this.metal(this.brass); g.turned(0, 0.1, 0, big ? [[0.5, 0], [0.24, 0.3], [0.2, 0.9], [0.85, 1.15], [0.9, 1.25], [0, 1.2]] : [[0.1, 0], [0.05, 0.4], [0, 0.42]], 9); g.use(Mat.Jet, CREAM); const b = big ? 1.2 : 0.35; g.turned(0, b, 0, [[0.05, 0], [0.09, h * 0.55], [0.2, h * 0.85], [0.03, h]], 6); g.turned(0, 0.35, 0, [[big ? 1.3 : 0.75, 0], [big ? 1.05 : 0.6, b + h * 0.35], [big ? 0.6 : 0.33, b + h * 0.68], [0.08, b + h * 0.78]], 9); }
   statue(f: Fit) {
-    if (this.style === 'iron') { himself(this, f.t); return; }
+    if (this.style === 'iron' && !this.plain_) { himself(this, f.t); return; }
     const { g, r, box } = this, h = f.t, p = clamp(h * 0.26, 0.6, 1.6), w = clamp(h * 0.16, 0.45, 1), kind = r.int(0, 5), c: Rgb = r.pick([[0.12, 0.2, 0.17], [0.42, 0.4, 0.36], [0.2, 0.12, 0.06], [0.05, 0.05, 0.055]] as Rgb[]), y = p, k = h - p;
     box(0, 0, w * 1.25, w * 1.25, -0.4, 0.22, Skin.Solid, STONE); box(0, 0, w, w, 0.22, p, Skin.Solid, dim(STONE, 1.15), kind % 2 ? 4 : 8, 0.94);
     if (c[0] > 0.3) this.plain(c); else this.metal(dim(c, 1.6));

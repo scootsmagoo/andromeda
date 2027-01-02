@@ -26,6 +26,11 @@ describe('the page of the Paramount', () => {
     p.clock += EVERY + 1; E.update(1); expect(p.credits).toBe(5); expect(fans.on).toBe(true);
     p.clock += EVERY + 1; E.update(1); expect(fans.on).toBe(false); expect(p.credits).toBe(5); expect(sent.length).toBe(0); p.clock += 60; E.update(1); expect(sent.length).toBe(1); p.clock += 60; E.update(1); expect(sent.length).toBe(1);
   });
+  it('is over when he has been put out of his own city, with nothing done at the parade', () => {
+    const p = { credits: 0, clock: 1000 }, war = { w: {} as { fell?: number } }, lines: string[] = []; let out = false;
+    const E = new Empire({ p, earn: () => {}, regard: () => {} } as never, war as never, { fans: freshFans, parade: () => undefined, ousted: () => out, whose: () => 1, quiet: () => true, shout: (n) => { lines.push(n); }, say: () => {}, store: () => {}, loose: () => null });
+    E.update(1); expect(war.w.fell).toBeUndefined(); expect(E.fell).toBeNull(); out = true; E.update(1); expect(war.w.fell).toBe(1000); for (let i = 0; i < 400; i++) E.update(1); expect(lines.some((l) => /on every channel/.test(l))).toBe(false);
+  });
   it('lets go of whoever pays to leave, and of everybody when he falls', () => {
     const a = make(LEAVING + FEE); a.E.subscribe(); expect(a.E.leave(true)).toBeNull(); expect(a.p.credits).toBe(0); a.p.clock += 500; a.E.update(1); expect(a.sent.length).toBe(0);
     const b = make(FEE); b.E.subscribe(); expect(b.E.leave(true)).toMatch(/credits/); expect(b.fans.on).toBe(true); b.parade.push('laughed'); b.E.update(1); expect(b.E.fell).toBe('laughed'); expect(b.fans.on).toBe(false); expect(b.war.w.fell).toBe(b.p.clock);

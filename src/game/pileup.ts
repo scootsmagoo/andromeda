@@ -36,6 +36,8 @@ export interface Car {
   is: 'mine' | 'left' | 'live' | 'loose' | 'near' | 'law';
   lane: Lane | null; from: { data: Slot['data']; i: number; base: THREE.Vector3; lane: number; id: number; size: number; kind: number } | null; seen: boolean;
   age: number; fuse: number; blown: boolean;
+  /** Its own name, if it has one: somebody owns it. */ label?: string;
+  /** What its owner had it painted, as `coatOf` packs it; what was done to it since it left the works. */ coat?: number; tune?: { speed: number; grip: number; lift: number };
   /** Parked, and only given a body because somebody took aim at it. */
   lent?: boolean;
   /** Drawn by whoever put it here. */
@@ -797,7 +799,7 @@ export class Pileup {
       const x = b.x - u.x * k, y = b.y - u.y * k, z = b.z - u.z * k;
       if (c.bank || c.nose) { q0.setFromAxisAngle(side, -c.nose); u.applyQuaternion(q0); f.applyQuaternion(q0); q0.setFromAxisAngle(f, c.bank); u.applyQuaternion(q0); }
       const bent = c.dents.front + c.dents.rear + c.dents.left + c.dents.right + c.dents.burnt > 0;
-      F.put(n++, x, y, z, f.x, f.y, f.z, u.x, u.y, u.z, c.seed, c.size, c.on, bent ? c.dents : null);
+      F.put(n++, x, y, z, f.x, f.y, f.z, u.x, u.y, u.z, c.seed, c.size, c.on, bent ? c.dents : null, c.coat ?? 0);
     }
     F.show(n);
   }

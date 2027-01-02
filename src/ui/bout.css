@@ -1,0 +1,8 @@
+.bout { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); display: none; gap: 22px; align-items: flex-start; font: 600 15px "Barlow Semi Condensed", sans-serif; color: #f3e6cf; pointer-events: none; z-index: 20; text-shadow: 0 1px 3px #000; }
+.bout.on { display: flex; }
+.bout div { width: min(250px, 34vw); }
+.bout div:last-of-type { text-align: right; }
+.bout i { display: block; height: 9px; margin: 5px 0 4px; background: #0009; border: 1px solid #f3e6cf55; position: relative; overflow: hidden; }
+.bout u { position: absolute; inset: 0 auto 0 0; background: #e8a33d; }
+.bout div:last-of-type u { inset: 0 0 0 auto; background: #c8402f; }
+.bout em { font-style: normal; letter-spacing: 3px; color: #f0b45a; }

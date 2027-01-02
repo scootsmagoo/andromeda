@@ -4,16 +4,20 @@ import { inTheDark } from '../core/spare';
 import { Rng } from '../core/rng';
 import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
 import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../universe/citylayout';
+import { sidesOf } from '../universe/cityvol';
 import { dirToFace } from '../universe/cubesphere';
 import { folkOf } from '../universe/zoning';
 import { districtCode, lateness } from '../universe/districts';
-import { cityPaint } from './citypaint';
+import { FLAVOURS, WARDS, greenOf, knotOf, metropole, wardAt } from '../universe/capital';
+import { FLAVOUR_SHAPE, GIANT, WARD_SHAPE, WEAVE, weaveAt, type Shape } from '../universe/capital/skyline/shape';
+import { BOOK, cityPaint, type CityPaint } from './citypaint';
 import { PrismBag, CityStuff, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
 import { CityStreet, type Cut } from './citystreet';
 import { kinTint, yardOf } from './kinskin';
 import { CityTrees, type TreeSpot } from './citytrees';
-import { CityTraffic } from './citytraffic';
+import { CityTraffic, carReach } from './citytraffic';
+import type { Skyline } from './capital/skyline';
 import { SlowWork } from './life';
 import { pale } from '../universe/civic/streets';
 import { Soup, poolMaterial, wipe } from './streetkit';
@@ -22,6 +26,7 @@ import type { PlanetBody } from './planet';
 import type { World } from './world';
 
 /** Wall colours, then metal. Linear once parsed; varied per building. */
+const oddX = [0, 0, 0], oddZ = [0, 0, 0];
 const WALLS: Record<HullStyle, { walls: readonly Rgb[]; metal: Rgb; plain: Rgb }> = {
   brass: { walls: ['#c9ad82', '#b8926a', '#a87f5c', '#d3c0a0', '#8f6a4d', '#b59b7e'].map(hex), metal: hex('#b07a34'), plain: hex('#9c8b76') },
   clean: { walls: ['#e4e6e6', '#d3d8da', '#c2cacf', '#e9e4da', '#a9b4bc', '#8b98a3'].map(hex), metal: hex('#b9c2c8'), plain: hex('#b7bcc0') },
@@ -59,7 +64,8 @@ export function paintCity(world: World, body: PlanetBody) {
   if (!t || (!t.cityWorld && !t.cities.length)) return;
   const f = cityFaction(world, body), paint = cityPaint(body.lit), st = STYLE[f.style], hi = t.cityWorld ? st.world : st.town, pal = WALLS[f.style];
   const mean = pal.walls.reduce<Rgb>((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0]).map((v) => (v / pal.walls.length) * 0.62) as Rgb;
-  paint.uCityH.value.set(hi[0], hi[1], st.park, 0);
+  paint.uCityH.value.set(hi[0], hi[1], st.park, t.cityWorld && (f.style === 'iron' || f.style === 'clean' || f.style === 'brass') ? 1 : 0);
+  if (t.cityWorld) paintWorld(new CityLayout(t, f.style), paint);
   paint.uCityLight.value.setRGB(...streetGlow(f));
   paint.uCityTone.value.setRGB(...mean);
   if (!t.cities.length) return;
@@ -71,6 +77,18 @@ export function paintCity(world: World, body: PlanetBody) {
     paint.uCityLand.value[i]!.set(p.land, c.dome ? domeHeight(c) * 0.5 : 0, p.garden);
   });
 }
+
+/** The same for a world that is all one town: which part of it is which, and where its middle is. */
+function paintWorld(L: CityLayout, p: CityPaint) {
+  WEAVE[L.style].forEach((c, i) => p.uWeave.value[i]!.setRGB(...c));
+  const K = knotOf(L); p.uKnot.value.set(...K.dir, -1);
+  const M = metropole(L); if (!M) return; p.uPrime.value.set(M.x0, M.y0, M.face, GIANT.prime); p.uKnot.value.w = K.cx + 0.5;
+  const a = p.uBook.value.image.data as Float32Array, put = (i: number, s: Shape, walls: readonly Rgb[], green: number) => { const m = walls.reduce<Rgb>((q, c) => [q[0] + c[0] / walls.length, q[1] + c[1] / walls.length, q[2] + c[2] / walls.length], [0, 0, 0]), row = (r: number, ...v: number[]) => a.set(v, (r * BOOK + i) * 4); row(0, s.tall, s.giants, s.core, s.mount); row(1, s.park, s.even, green, s.bright); row(2, ...m, 1); row(3, ...s.glow, 1); };
+  for (let i = 0; i < 16; i++) { const w = wardAt(L, M.face, M.x0 + (i & 3) * 8, M.y0 + (i >> 2) * 8)!; put(i, WARD_SHAPE[w], WARDS[w].look.walls ?? WARD_SHAPE[w].walls, greenOf(w) ?? -1); }
+  FLAVOURS.forEach((f, i) => put(16 + i, FLAVOUR_SHAPE[f], FLAVOUR_SHAPE[f].walls, FLAVOUR_SHAPE[f].green)); p.uBook.value.needsUpdate = true;
+}
+
+const cluster = (o: Block) => (o.face * 8192 + (o.cx >> 5)) * 8192 + (o.cy >> 5);
 
 /** In the picture or out of it altogether: what is only hidden still has its place worked out every frame, and there are thousands. */
 const hang = (g: THREE.Group, m: THREE.Mesh, on: boolean) => { if (on && !m.userData.none) { if (m.parent !== g) g.add(m); } else if (m.parent) m.removeFromParent(); };
@@ -84,6 +102,8 @@ export class City {
   private trees: CityTrees | null = null;
   private street: CityStreet | null = null;
   traffic: CityTraffic | null = null;
+  /** Rivers of traffic, lamps on towers and searchlights of a city world. */
+  private skyline: Skyline | null = null; private heads = new Map<number, Block[]>(); private gone = false;
   private prowl: Prowlers | null = null;
   private prowlAt = 0;
   readonly kit: KitUniforms;
@@ -109,7 +129,9 @@ export class City {
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: new CityStuff(body.lit, this.kit, range * 0.72, range * 0.97, trim ? THREE.DoubleSide : THREE.FrontSide, !trim, trim ? 0 : this.fine) });
     // Street furniture and window frames are most of the triangles, so slower machines draw them less far.
     const trim = { low: 260, medium: 380, high: 520 }[world.quality] * world.lean;
-    this.rings = [ring(2, trim, 0, 0, true), ring(8, (wide ? 4600 : 5200) * world.lean, 0, wide ? 150 : 70), ring(32, 13_000 * world.lean, wide ? 150 : 70, wide ? 480 : 170), ring(32, wide ? 62_000 : 46_000, wide ? 480 : 170, 1e9)];
+    // Where the town never ends a plain picture shows less of it: each tile is some fifteen calls, and there are as many as the square of how far one looks.
+    const plain = wide && world.quality === 'low' ? 0.78 : 1; this.fine *= plain;
+    this.rings = [ring(2, trim, 0, 0, true), ring(8, (wide ? 4600 : 5200) * world.lean * plain, 0, wide ? 150 : 70), ring(32, 13_000 * world.lean * plain, wide ? 150 : 70, wide ? 480 : 170), ring(wide ? 64 : 32, (wide ? 62_000 : 46_000) * (plain < 1 ? 0.7 : 1), wide ? 480 : 170, 1e9)];
     body.group.add(this.root);
     this.trees = new CityTrees(body, this.faction.style, world.tex.detail);
     this.root.add(this.trees.group);
@@ -119,11 +141,16 @@ export class City {
     this.work.add(this.street.signs.draw());
     this.street.signs.refine((g) => this.work.add(g));
     this.traffic = new CityTraffic(world, body, this.layout, this.faction, this.kit);
+    // Only a world that is all one town has them, so they are only fetched for one: whatever giants are up by then are told to it all at once.
+    if (wide) void import('./capital/skyline').then(({ Skyline }) => { if (this.gone) return; const S = (this.skyline = new Skyline(world, body, this.layout, this.faction, carReach(world))); this.root.add(S.group); for (const l of this.heads.values()) for (const o of l) S.note(cluster(o), o); this.heads.clear(); }).catch(() => { /* Dark roofs, then. */ });
   }
 
   /** The town's written things, for whoever hangs signs of their own. */
   get signs() { return this.street!.signs; }
+  /** Shop fronts one can walk up to, by block key: citystreet.ts. */ get fronts() { return this.street?.fronts ?? null; }
 
+  /** The giants of a tile, as the skyline knows them: by clusters of 32 blocks, four to a tile. */
+  private forget(key: number) { const S = this.skyline; if (!S) return; const f = Math.floor(key / 67108864), x = (Math.floor(key / 8192) % 8192) * 2, y = (key % 8192) * 2; for (let i = 0; i < 4; i++) S.note((f * 8192 + x + (i & 1)) * 8192 + y + (i >> 1)); }
   /** True while there is a hole where one would look first: houses within a few streets, and what is on the pavement outside the door. */
   get raw() { const [r0, r1] = this.rings; if (this.busy && r0 && r1) { for (const t of r1.tiles.values()) if (!t.up && t.dist < 900) return true; for (const t of r0.tiles.values()) if (!t.up && t.dist < 140) return true; } return false; }
   /** Houses in the next few streets, then the pavement here, then outwards. */
@@ -143,6 +170,7 @@ export class City {
     this.root.visible = near;
     this.traffic!.update(dt, time, f, near);
     if (!near) return;
+    this.skyline?.update(dt, time, f, alt - this.body.heightAt(this.up.copy(f).normalize()), this.up.copy(focusWorld).sub(this.body.pos).normalize().dot(this.body.sunDir));
     if (this.last.distanceToSquared(f) > 60 * 60) {
       this.last.copy(f);
       this.sweep(f);
@@ -203,13 +231,13 @@ export class City {
           if (d > flat + half) continue;
           q.copy(up).addScaledVector(e, (i * step) / R).addScaledVector(n, (j * step) / R).normalize();
           if (!L.world && !L.terrain.cityAt(q.x, q.y, q.z, 1 + side / 1000)) continue;
-          const c = dirToFace(q.x, q.y, q.z), tx = Math.min(Math.floor(((c.u + 1) * L.N) / 2 / ring.tile), L.N / ring.tile - 1), ty = Math.min(Math.floor(((c.v + 1) * L.N) / 2 / ring.tile), L.N / ring.tile - 1);
+          const c = dirToFace(q.x, q.y, q.z), tx = Math.min(Math.floor(((c.u + 1) * L.N) / 2 / ring.tile), Math.ceil(L.N / ring.tile) - 1), ty = Math.min(Math.floor(((c.v + 1) * L.N) / 2 / ring.tile), Math.ceil(L.N / ring.tile) - 1);
           const k = (c.face * 8192 + tx) * 8192 + ty;
           want.set(k, Math.min(want.get(k) ?? 1e9, d));
         }
       }
       for (const [k, t] of ring.tiles) if (!want.has(k)) {
-        this.drop(t);
+        this.drop(t); if (ring.low >= 480) { this.forget(k); this.heads.delete(k); }
         ring.tiles.delete(k);
       }
       for (const [k] of [...want].filter(([k]) => !ring.tiles.has(k)).sort((a, b) => a[1] - b[1])) {
@@ -231,7 +259,7 @@ export class City {
     const d = mid?.dir ?? null;
     const a = d ?? L.at({ face, cx: tx + n / 2, cy: ty + n / 2, lu: 1, lv: 1 } as Block, 0, 0, [0, 0, 0]);
     anchor.set(a[0], a[1], a[2]).multiplyScalar(L.R + (mid?.ground ?? 0));
-    const giants = ring.low >= 480, dense = new Map<number, { bag: PrismBag; at: THREE.Vector3; n: number }>();
+    const giants = ring.low >= 480, heads: Block[] = [], dense = new Map<number, { bag: PrismBag; at: THREE.Vector3; n: number }>();
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         if (t.dead) return;
@@ -242,17 +270,18 @@ export class City {
         if (soup) { yield* this.street!.dress(o, x, y, z, bag, soup, spots, tint, cuts); if (t.dead) return; }
         else if (n === 8 && folkOf(o)) { const k = (i >> 1) * 4 + (j >> 1), p = dense.get(k) ?? { bag: new PrismBag(false), at: new THREE.Vector3(), n: 0 }; dense.set(k, p); p.at.x += x; p.at.y += y; p.at.z += z; p.n++; this.raise(o, x, y, z, p.bag, ring); }
         else this.raise(o, x, y, z, bag, ring);
-        if (giants && o.kind === 'mega') this.bridges(o, x, y, z, bag);
+        if (giants && o.kind === 'mega') { this.bridges(o, x, y, z, bag); heads.push(o); }
         // A block of somebody's quarter is a few milliseconds by itself.
         if (o.zone) yield;
       }
-      if (!giants || (i & 3) === 3) yield;
+      if (!giants || (i & (n > 32 ? 1 : 3)) === (n > 32 ? 1 : 3)) yield;
     }
     if (soup) yield* soup.sort();
     yield;
     if (t.dead) return;
     // The trees of a tile go by its key, so the old ones have to go first.
     if (t.old) { const o = t.old; t.old = undefined; this.drop(o); /* Nobody has been away: what was run over stays so. */ for (const id of o.gone ?? []) this.broken.add(id); }
+    if (giants) { if (this.skyline) { this.forget(t.key); for (const o of heads) this.skyline.note(cluster(o), o); } else if (L.world) this.heads.set(t.key, heads); }
     if (!bag.size && !spots.length && !dense.size) return;
     t.group.position.copy(anchor);
     t.group.matrixAutoUpdate = false;
@@ -319,7 +348,7 @@ export class City {
     if (ring.trim) { if (t.soup) this.thin(t); } else for (const m of full ? t.full : t.plain) PrismBag.fine(m, away / this.fine);
     for (const m of t.full) hang(t.group, m, full);
     for (const m of t.plain) hang(t.group, m, !full);
-    for (const m of t.group.children) if (m !== t.pools) m.castShadow = t.dist < (ring.trim ? 190 : ring.tile * 95 + 130);
+    for (const m of t.group.children) if (m !== t.pools) m.castShadow = t.dist < (ring.trim ? 190 : Math.min(ring.tile, 32) * 95 + 130);
     if (!t.parts) return;
     for (const p of t.parts) {
       const d = Math.max(0, p.at.distanceTo(this.last) - side * 0.19 - 60);
@@ -351,12 +380,14 @@ export class City {
     }
     // Landmarks are built of the best the town could get: paler, and all of a piece.
     if (o.kind === 'landmark' || pale(o)) { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
+    // Districts of a city world lean to one sort of stone, as the ground does from high up: render/citypaint.ts.
+    const lean = this.layout.world && !folk ? WEAVE[this.faction.style][weaveAt(o.face, o.cx, o.cy)]! : null;
     // Neighbours in a block share a taste. Some of every town is plain stone, which lets its own colours sing.
     const taste = new Rng(o.key), a = taste.pick(walls), raw = r.chance(0.5) ? a : r.pick(walls), k = r.range(0.66, 1), grey = (raw[0] + raw[1] + raw[2]) / 3;
-    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], folk ? 0.05 : r.chance(0.3) ? r.range(0.5, 0.8) : 0.22);
+    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], folk ? 0.05 : r.chance(0.3) ? r.range(0.5, 0.8) : 0.22), b = lean ? mixRgb(c, lean, 0.3) : c;
     if (v.skin === Skin.Wood) { const w = r.range(0.7, 1.15), d = r.next(); return [lerp(0.15, 0.24, d) * w, lerp(0.075, 0.085, d) * w, lerp(0.05, 0.045, d) * w]; }
-    if (v.skin === Skin.Brick) return mixRgb([c[0] * k, c[1] * k, c[2] * k], [0.3, 0.13, 0.08], 0.45);
-    return [c[0] * k, c[1] * k, c[2] * k];
+    if (v.skin === Skin.Brick) return mixRgb([b[0] * k, b[1] * k, b[2] * k], [0.3, 0.13, 0.08], 0.45);
+    return [b[0] * k, b[1] * k, b[2] * k];
   }
 
   /** Streets in the air between neighbouring giants. */
@@ -382,7 +413,8 @@ export class City {
       const top = o.kind === 'landmark' ? Math.max(v.t, 480) : o.kind === 'mega' ? Math.max(v.t, v.b > 60 ? 480 : v.t) : v.t;
       if (top < ring.low || top >= ring.high) continue;
       const c = this.tint(o, v);
-      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, eu, v.hx, ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : canyon);
+      const odd = !!(v.a || v.lean); if (odd) sidesOf(v, eu, ev, o.dir, oddX, oddZ);
+      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, odd ? oddX : eu, v.hx, odd ? oddZ : ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : canyon);
     }
   }
 
@@ -436,6 +468,10 @@ export class City {
     this.trees?.clear(t.key);
   }
 
+  /** Trees of somebody else's, in with the town's own: `key` under 0, one lot each, in metres from `anchor`. */
+  plant(key: number, anchor: THREE.Vector3, spots: TreeSpot[], span: number) { this.trees?.clear(key); this.trees?.plant(key, anchor, spots, span); }
+  unplant(key: number) { this.trees?.clear(key); }
+
   dispose() {
     this.work.clear();
     if (this.body.lamps === this.lamps) this.body.lamps = [];
@@ -450,6 +486,7 @@ export class City {
     this.night.dispose();
     this.disc.dispose();
     this.traffic?.dispose();
+    this.skyline?.dispose(); this.gone = true;
     this.body.group.remove(this.root);
     this.live = false;
   }

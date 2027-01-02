@@ -67,6 +67,31 @@ const feather: Draw = (k) => P('M16 19C12 20 12 27 16 30 20 27 20 20 16 19Z', k.
 const petals: Draw = (k) => [0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a} 16 16)">${P('M16 16C10 11 11 4 16 3 21 4 22 11 16 16Z', k.c)}${P('M16 15C13 11 13 6 16 4Z', k.hi, 'opacity=".8"')}</g>`).join('') + O(16, 16, 2.6, '#ffe7a8');
 const nectar: Draw = (k) => P('M12 4h8v6l5 11c1 5-2 8-5 8h-8c-3 0-6-3-5-8l5-11Z', '#dfe9ee', 'opacity=".45"') + P('M9 18h14l2 4c1 4-2 6-5 6h-8c-3 0-6-2-5-6Z', k.c) + P('M9 18h14l1 2H8Z', k.hi) + R(11, 2, 10, 3.6, 1, '#8a6a48') + L('M12.5 11 10 17', '#fff', 1.2, 'opacity=".8"');
 const fishy: Draw = (k) => P('M3 17C8 8 18 8 23 16L29 10C28 15 28 19 29 24L23 18C18 26 8 26 3 17Z', k.c) + P('M3 17C8 9 17 9 22.5 16 16 13.5 9 14 3 17Z', k.hi) + P('M12 10.5 17 6 18.5 11.500Z', k.lo) + O(8, 16, 1.5, k.ln) + L('M12 13c1.5 2.5 1.5 5.5 0 8 M16 15l1.5 2-1.5 2 M19.5 15.500l1.2 1.5-1.2 1.5', k.lo, 1.2);
+// ---- Things out of shops: a picture for each sort, in the colours of the one that was bought.
+const hat: Draw = (k) => P('M9 21C8 12 10 6 16 6s8 6 7 15Z', k.c) + P('M10 19C9.5 12 11 8 14 7 12.500 11 12.500 15 13 20Z', k.hi) + P('M2 21c6-2 22-2 28 0 0 5-6 6-14 6S2 26 2 21Z', k.c) + P('M9.300 17.500c4 1.500 9.400 1.500 13.400 0l.4 3.500c-4.500 1.300-9.700 1.300-14.200 0Z', k.lo);
+const specs: Draw = (k) => O(9.5, 17, 5.5, k.lo) + O(22.5, 17, 5.5, k.lo) + L('M4 17a5.500 5.500 0 1 0 11 0a5.500 5.500 0 1 0-11 0M17 17a5.500 5.500 0 1 0 11 0a5.500 5.500 0 1 0-11 0M15 16c.6-.8 1.400-.8 2 0M4 16 2 12M28 16l2-4', k.c, 2) + L('M7 15l2-2M20 15l2-2', k.hi, 1.3);
+const tash: Draw = (k) => P('M16 15C13 11 8 12 7 16 6 19 4 19 2 17 3 23 12 24 16 18 20 24 29 23 30 17 28 19 26 19 25 16 24 12 19 11 16 15Z', k.c) + L('M8 16c1-2 4-2.500 6-.500', k.hi, 1.3);
+const coatd: Draw = (k) => P('M11 4 4 8 2 21l4 1 2-7v14h16V15l2 7 4-1L28 8l-7-4-5 5Z', k.c) + P('M11 4 16 9 14.500 29H8V15Z', k.hi, 'opacity=".4"') + L('M16 9v20M11 4l5 5 5-5', k.lo, 1.5) + O(18.5, 15, 1, k.ln) + O(18.5, 20, 1, k.ln);
+const brolly: Draw = (k) => L('M16 15v11a2.800 2.800 0 0 0 5.600 0', '#8a6a48', 2) + P('M2 16C3 8 9 4 16 4s13 4 14 12c-2-2-5-2-7 0-2-2-5-2-7 0-2-2-5-2-7 0-2-2-5-2-7 0Z', k.c) + P('M9 16C9 10 12 6 16 4 9 5 4 9 2 16c2-2 5-2 7 0Z', k.hi, 'opacity=".7"');
+const balloon: Draw = (k) => L('M16 22c-3 3 3 5 0 8', k.lo, 1.3) + P('M16 2c7 0 10 5 10 10 0 6-6 10-10 10S6 18 6 12C6 7 9 2 16 2Z', k.c) + P('M13 24l3-3 3 3Z', k.c) + P('M10 6C8 8 7.500 11 9 14 9.500 10 11 7 14 5Z', k.hi);
+const cane: Draw = (k) => L('M9 29 19 9c2-4 8-3 7 2', k.c, 3) + L('M9 28 18.500 9.500', k.hi, 1);
+const pot: Draw = (k) => R(6, 10, 20, 18, 2, '#8d919c') + P('M6 12c0-3 20-3 20 0v4c-2 0-2 6-4 6s-1-4-3-4-1 7-3 7-2-9-4-9-2 3-3 3-1-3-3-3Z', k.c) + P('M6 12c0-3 20-3 20 0s-20 3-20 0Z', k.hi) + L('M7 11C8 1 24 1 25 11', '#6d6a66', 1.3);
+const book: Draw = (k) => P('M7 4h17a2 2 0 0 1 2 2v22H9a3 3 0 0 1-3-3V5Z', k.c) + P('M6 25a3 3 0 0 1 3-3h17v4H9Z', '#f3eee6') + R(6, 4, 3.4, 20, 1, k.lo) + R(12, 8, 10, 6, 0.8, k.hi);
+const spin: Draw = (k) => R(14.6, 2, 2.8, 8, 1, k.lo) + P('M4 13C6 8 26 8 28 13L16 30Z', k.c) + P('M4 13C6 8 26 8 28 13c-5 3-19 3-24 0Z', k.hi) + L('M8 18.500c5 2 11 2 16 0', k.lo, 1.6);
+const rocket: Draw = (k) => L('M16 20v11', '#c9b48a', 1.6) + R(12, 9, 8, 14, 1, k.c) + R(12, 9, 2.4, 14, 1, k.hi) + P('M10.500 9 16 1l5.500 8Z', k.lo) + L('M12 14h8M12 18h8', k.lo, 1.3) + L('M24 6l3-3M25 10h4M8 6 5 3', '#ffd28a', 1.4);
+const gift: Draw = (k) => R(5, 13, 22, 15, 1.5, k.c) + R(3.5, 9, 25, 5.500, 1.2, k.hi) + R(14, 9, 4, 19, 0, k.lo) + L('M16 9C11 9 8 6 10 4s6 1 6 5c0-4 4-7 6-5s-1 5-6 5', k.lo, 1.7);
+const loaf: Draw = (k) => P('M3 19C3 11 9 8 16 8s13 3 13 11c0 5-3 7-6 7H9c-3 0-6-2-6-7Z', k.c) + P('M5 17C6 12 11 10 16 10 11 12 8 15 7 20Z', k.hi) + L('M11 12l3 5M16 11l3 5M21 12l2 4', k.lo, 1.5);
+const cup: Draw = (k) => L('M22 15c6-1 6 8-1 8', '#f3eee6', 2.2) + P('M6 12h17l-2 14c0 2-2 2-3 2h-7c-1 0-3 0-3-2Z', '#f3eee6') + P('M6 12c0-2 17-2 17 0s-17 2-17 0Z', k.c) + L('M11 8c-2-2 2-3 0-5M17 8c-2-2 2-3 0-5', k.hi, 1.3);
+const sweet: Draw = (k) => P('M10 13 3 9v14l7-4ZM22 13l7-4v14l-7-4Z', k.hi) + O(16, 16, 7.5, k.c) + L('M11 12c4 1 5 7 9 9M16 9c3 2 3 6 7 8', k.hi, 1.4);
+const vase: Draw = (k) => P('M12 4h8l-1.500 5c7 4 7 12 2 19h-9C6.500 21 6.500 13 13.500 9Z', k.c) + P('M13 10c-4 4-4 10-1 16 0-6 0-11 3-16Z', k.hi) + R(11, 3, 10, 2.4, 1, k.lo) + L('M9 18c4 2 10 2 14 0', k.lo, 1.4);
+const ring: Draw = (k) => L('M8 20a8 8 0 1 0 16 0a8 8 0 1 0-16 0', k.c, 3) + P('M11 8l2-4h6l2 4-5 6Z', k.hi) + L('M10 17a7 7 0 0 1 4-4', k.hi, 1.2);
+const posy: Draw = (k) => L('M16 30C16 24 12 20 9 14M16 30c0-6 4-10 7-16M16 30V12', GREEN, 1.7) + [[9, 11], [23, 11], [16, 8]].map(([x, y]) => O(x!, y!, 4.6, k.c) + O(x!, y!, 1.7, k.hi)).join('');
+const paw: Draw = (k) => P('M16 15c5 0 9 6 8 10-1 3-5 2-8 2s-7 1-8-2c-1-4 3-10 8-10Z', k.c) + [[6.5, 14], [12, 8], [20, 8], [25.5, 14]].map(([x, y]) => O(x!, y!, 2.9, k.c) + O(x! - 0.7, y! - 0.8, 1, k.hi)).join('');
+const WORN: readonly (readonly [RegExp, Draw])[] = [[/monocle|specs|shades/, specs], [/moustache/, tash], [/halfmask/, mask], [/scarf/, cloth], [/coat|cape|wings|epaul/, coatd], [/rucksack/, bags], [/parrot/, feather], [/keyback/, gear], [/um(?:br|sun|lamp)/, brolly], [/balloon/, balloon], [/cane/, cane], [/lantern/, lantern], [/^e_(?:coffee|tea|fizz|hot|cloud)/, cup], [/^e_(?:humbug|choc|glowdrop)/, sweet], [/ring|locket/, ring], [/flowers|fern|seeds/, posy], [/cushion/, cloth], [/lampshade/, lantern]];
+const SHELF: Record<string, Draw> = { g: hat, p: pot, b: book, m: chart, t: spin, f: rocket, u: gift, e: loaf, h: vase, a: paw };
+/** What was bought over a counter goes by what it is called, and if nobody has thought of it, it is a parcel. */
+const ware = (id: string): Draw => WORN.find(([r]) => r.test(id))?.[1] ?? SHELF[id[0] ?? ''] ?? gift;
+
 const DRAWN: Record<string, Draw> = {
   iron: lump, copper: nuggets, silicate: slab, frost: crystal, sulphur: crystal, titanium: lump, cobalt: nuggets, gold: nuggets, uranium: lump, lumen: crystal, voidglass: crystal,
   scrapmetal: gear, wiring: wire, circuit: board, powercell: cell, coil, shard, idol, mask, keystone: key, songbox: box, fibre: leaf, berry, seagrape: berry, pearl, sponge, resin: drop, egg, chitin: plate, gland, log: page, chart, patch, charge: shield, fuelcan: can, bomb, saddle, panniers: bags, beastlamp: lantern, blanket: cloth,
@@ -75,7 +100,7 @@ const DRAWN: Record<string, Draw> = {
 const KIND: Record<string, Draw> = { ore: lump, salvage: gear, relic: shard, living: leaf, data: page, supply: cell };
 /** The markup of a picture, 32 by 32, for anything on the list of items; things nobody has drawn yet get one that suits their kind. */
 export function iconSvg(id: string): string {
-  const it = ITEM[id], draw = DRAWN[id] ?? KIND[it?.kind ?? 'ore']!;
+  const it = ITEM[id], draw = DRAWN[id] ?? KIND[it?.kind ?? 'ore'] ?? ware(id);
   return `<svg viewBox="0 0 32 32" aria-hidden="true">${draw(inkOf(it?.tint ?? [0.4, 0.4, 0.4]))}</svg>`;
 }
 export function icon(id: string): HTMLElement {

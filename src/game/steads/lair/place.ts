@@ -31,7 +31,7 @@ export class Lair extends SteadPlace {
     super(stead, body, c); this.roll = new Rng(hash32(stead.seed, 0xd1ce)); this.id = giantAt(body.def, stead.nth); this.most = 4; this.away = this.rng.range(0, TAU);
     const o = this.seat.origin, q = this.seat.quat; this.puffs = new CrashFx(c.world, body); this.puffs.dust.setRGB(...this.look.earth); this.puffs.lay(o, q); this.rings = new Rings(c.world, body, o, q, this.ground, c.world.tex.detail, this.clock);
     const stone = this.many(); this.rocks = new THREE.InstancedMesh(boulder(this.look.rock), stone, 8); this.rocks.count = 0; this.rocks.castShadow = true; this.rocks.frustumCulled = false; this.group.add(this.rocks); this.bin.push(this.puffs, this.rings, this.rocks, this.rocks.geometry);
-    this.giant = new GIANT[this.id](this); const G = this.giant; this.hits = G.quarry; G.begin(); if (this.did('slain')) G.to('dead'); else if (this.did('gone')) G.to('away'); const grow = G.body.grow(!!c.world.lean);
+    this.giant = new GIANT[this.id](this); const G = this.giant; this.hits = G.quarry; G.begin(); if (this.did('slain')) G.to('dead'); else if (this.did('gone')) G.to('away'); const grow = G.body.grow(c.world.thrifty);
     // A slice at a time, and the cheap one first: it is there before anybody has walked over.
     const some = () => { const end = performance.now() + (this.far < 400 ? 4 : 2.2); while (performance.now() < end) if (grow.next().done) return; this.soon(some); }; if (G.mood !== 'away') this.later(some); this.camp(); G.build(this.kit); this.later(() => this.trail()); this.finish(this.kit, 0.01);
   }

@@ -144,7 +144,7 @@ export class Till {
   private offer(line: string, g: Stocked) { this.at.hold?.(g); this.card(g, line); }
   /** What they would take back: things from shops of their own trades, at what a pawnbroker gives. */
   private buys() { const P = this.c.deals.p.pack; return GOODS.filter((g) => P[g.id]! > 0 && !('item' in g.does) && !('arm' in g.does) && g.at.some((t) => this.def.trades.includes(t))).slice(0, 7); }
-  private back() { const l = this.buys(), P = this.c.deals.p; if (!l.length) { this.counter('That is all of it, then.'); return; } this.open('Let me see it in the light.', [...l.map((g) => { const n = Math.max(1, Math.round(g.price * 0.5)); return { label: `${g.name}, ${n} cr`, pick: () => { if (isWorn(this.c, g.id)) wear(this.c, g.id); if (!(P.pack[g.id]! -= 1)) delete P.pack[g.id]; this.c.deals.earn(n); this.c.audio.coin(); this.back(); } }; }), this.done()]); }
+  private back() { const l = this.buys(), P = this.c.deals.p; if (!l.length) { this.counter('That is all of it, then.'); return; } this.open('Let me see it in the light.', [...l.map((g) => { const n = Math.max(1, Math.round(g.price * 0.3)); return { label: `${g.name}, ${n} cr`, pick: () => { if (isWorn(this.c, g.id)) wear(this.c, g.id); if (!(P.pack[g.id]! -= 1)) delete P.pack[g.id]; this.c.deals.earn(n); this.c.audio.coin(); this.back(); } }; }), this.done()]); }
 
   /** One thing, taken up. */
   look(g: Stocked) { this.c.audio.rap('wood', 0.5, 0.25); this.at.hold?.(g); this.card(g); }
@@ -180,7 +180,7 @@ export class Till {
   }
   private buy(g: Stocked, on = false) {
     const c = this.c, p = this.price(g); if (c.deals.p.credits < p) { c.audio.deny(); this.card(g, `${this.name}: “${this.line('poor')}”`); return; }
-    const where = this.hand(g); c.deals.earn(-p); c.audio.coin(); this.m[1] = g.id; this.m[2] = Math.round(c.deals.p.clock); this.m[3] += p; c.bag<ShopSave>('shops', () => ({ k: {}, n: 0 })).n++; this.deals.delete(g.id); this.nerve = Math.min(3, this.nerve + 1); c.keep(); this.at.hold?.(null); this.at.turn?.(c.feet); this.def.sold?.(g, p); if (where) c.say(`You bought ${/s$/.test(g.name) ? '' : /^[aeiou]/i.test(g.name) ? 'an ' : 'a '}${low(g)}`, where);
+    const where = this.hand(g); c.deals.earn(-p); c.audio.coin(); this.m[1] = g.id; this.m[2] = Math.round(c.deals.p.clock); this.m[3] += p; c.bag<ShopSave>('shops', () => ({ k: {}, n: 0 })).n++; this.deals.delete(g.id); this.nerve = Math.min(3, this.nerve + 1); c.keep(); this.at.hold?.(null); this.at.turn?.(c.feet); this.def.sold?.(g, p); if (where) c.say(`Bought: ${low(g)}`, where);
     const d = g.does, w = 'wear' in d; if (on) { if (!isWorn(c, g.id)) wear(c, g.id); } else this.at.wrap?.(g);
     this.open(this.line('sold'), [...(w && !on && !g.own ? [{ label: d.wear === 'paint' ? 'Have it put on now' : 'Put it on now', pick: () => { if (!isWorn(c, g.id)) wear(c, g.id); this.close(); } }] : []), ...('eat' in d && !g.own ? [{ label: 'Have it here', pick: () => { const P = c.deals.p.pack; if (P[g.id]! > 0) { if (!(P[g.id]! -= 1)) delete P[g.id]; c.say(g.name, eat(c, g.id) ?? ''); c.deals.earn(0); } this.close(); } }] : []), { label: 'Anything else?', pick: () => this.counter('Look round. It does not cost anything yet.') }, { label: 'Thank you. Goodbye', pick: () => this.close() }]);
   }

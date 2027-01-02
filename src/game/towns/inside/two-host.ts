@@ -10,6 +10,7 @@ import type { Site } from '../../../universe/sites';
 import type { TalkOption } from '../../../ui/talk';
 import type { Act, Ctx, Room, Sight } from '../../field';
 import type { Footing } from '../../footing';
+import { ahead, claim } from '../../nearest';
 import { People, type Company, type Guest, type Path } from '../../people';
 import type { InsideOf } from './index';
 
@@ -59,10 +60,11 @@ export class Host implements Room {
   // ---- Things to do
   /** Something E does at a place. */
   spot(key: string, at: readonly [number, number, number], label: string | (() => string), run: () => void, o: Partial<Pick<Spot, 'reach' | 'hold' | 'off' | 'when' | 'first'>> = {}) { this.spots.push({ key, pos: V(...at), reach: o.reach ?? 2, label, do: run, hold: o.hold, off: o.off, when: o.when, first: o.first }); }
-  /** E goes to people before it goes to things, so whoever stands further off than the thing at one's hand is out of earshot. */
+  /** E goes to people before it goes to things, so whoever stands further off than the thing at one's hand, or off to the side of the thing one is looking at, is out of earshot. */
   private hush() {
-    let near = Infinity; for (const s of this.spots) { const d = s.pos.distanceTo(this.feet); if (d < s.reach && (!s.when || s.when())) near = Math.min(near, s.first?.() ? 0 : d); }
-    this.guests.forEach((g, i) => { const far = (this.ears[i] ??= g.reach ?? 2.6); g.reach = near < Infinity && g.post!.pos.distanceTo(this.feet) >= near ? 0 : far; });
+    const w = this.c.walker, far = (p: THREE.Vector3) => { const d = p.distanceTo(this.feet); return w ? claim(d, ahead(w, p)) : d; };
+    let near = Infinity; for (const s of this.spots) if (s.pos.distanceTo(this.feet) < s.reach && (!s.when || s.when())) near = Math.min(near, s.first?.() ? 0 : far(s.pos));
+    this.guests.forEach((g, i) => { const ear = (this.ears[i] ??= g.reach ?? 2.6); g.reach = near < Infinity && far(g.post!.pos) >= near ? 0 : ear; });
   }
   private ears: number[] = [];
   /** A name in the air, for those who have just come in. */

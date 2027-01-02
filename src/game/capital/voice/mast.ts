@@ -18,7 +18,7 @@ const DISH = dishes.map((a) => ({ x: X + Math.cos(a) * FAR, z: Z + Math.sin(a) *
 const LADDER = rungs.map((y, i) => ({ y, up: (i % 2 ? 0 : PI) + 0.35, next: (i % 2 ? PI : 0) - 0.35 })), on = (a: number, r: number): [number, number] => [X + Math.sin(a) * r, Z + Math.cos(a) * r];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** What the wardens say when they have been turned round. */
-const TURNED = ['Is this not the way to the — no. Sorry. I was told to pull a lever.', 'You are right. I should have knocked.', 'I have a form for the lever. I have left it downstairs. I shall go and get it.', 'My mother is listening to this. ...I think I shall go and listen to it with her.', 'Two hundred metres, I have come. For a lever. You do see?'] as const;
+const TURNED = ['Is this not the way to the... no. Sorry. I was told to pull a lever.', 'You are right. I should have knocked.', 'I have a form for the lever. I have left it downstairs. I shall go and get it.', 'My mother is listening to this. ...I think I shall go and listen to it with her.', 'Two hundred metres, I have come. For a lever. You do see?'] as const;
 
 /** The Mast: everything he says goes out from up here, and so can anything else. */
 export class Mast extends Plot {

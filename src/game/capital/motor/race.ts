@@ -26,7 +26,7 @@ export class Race implements Run {
 
   update(dt: number) {
     const M = this.M, c = M.c, T = this.T, k = M.car; this.t += dt; if (this.stage === 'lay') { T.step(); if (T.ready) { this.stage = 'line'; T.dir(0, this.fwd); this.line(); } return; }
-    if (k !== this.mine) { if (this.mine) this.mine.keys = this.keys; this.mine = k; this.keys = k?.keys; if (k && !this.watch) k.keys = [...(k.keys ?? []), ['T', 'Back to the last hoop']]; }
+    if (k !== this.mine) { if (this.mine) this.mine.keys = this.keys; this.mine = k; this.keys = k?.keys; if (k && !this.watch) k.keys = [...(k.keys ?? []), ['T', 'Last hoop']]; }
     if (this.stage === 'line') {
       for (const e of this.field) e.d.hold(dt, this.t, e.d.s, 0);
       if (this.watch ? this.t > 5 : k && k.pos.distanceTo(this.start) < 17 && Math.abs(c.cars.speed) < 7) { if (k && !this.watch) { const at = T.place(0, V()); at.setLength(c.world.nearest.def.radius + M.body.heightAt(at.clone().normalize()) + 0.35); M.set(k, at, this.fwd.clone()); } this.stage = 'lights'; this.lights = 4; c.say('Get ready', `${this.name}. ${this.field[0]!.r.short}: “${this.rng.pick(this.field).r.line}”`); }

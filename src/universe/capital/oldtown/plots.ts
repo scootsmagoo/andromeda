@@ -17,7 +17,7 @@ export const CUT = 3.4, QUAY = 7.2;
 export const CANAL: readonly P2[] = [[-84, 6], [-60, 0], [-34, 7], [-6, -3], [22, 6], [52, 1], [84, 10]];
 export const BASIN = { x: -30, z: 8, r: 11 } as const;
 /** The tower leans the way the hill does, and then some. Middle of its foot, and how far over, metres a metre. */
-export const BELL = { x: 4, z: -2, hw: 4.6, h: 40, lean: [0.105, 0.045] as P2, loft: 31 } as const;
+export const BELL = { x: 4, z: -2, hw: 4.6, h: 40, lean: [0.19, 0.08] as P2, loft: 31 } as const;
 /** The dome over the way down to the records, sunk to its shoulders in the ground. */
 export const HALL = { x: 24, z: -20, r: 13 } as const;
 /** Where the street has been straightened already: from here on, x, in `bend`. */

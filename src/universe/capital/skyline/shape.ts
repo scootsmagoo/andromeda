@@ -66,7 +66,7 @@ export const heaped = (s: Shape, r: number, cx: number, cy: number) => (s.mount 
 
 /** What the districts of a people's world are roofed and faced with as seen from above, four of each: they lie across it in strips, this way and that, like something woven. Linear. */
 export const WEAVE: Record<HullStyle, readonly [Rgb, Rgb, Rgb, Rgb]> = {
-  iron: [[0.185, 0.19, 0.205], [0.3, 0.19, 0.1], [0.47, 0.335, 0.14], [0.43, 0.4, 0.35]],
+  iron: [[0.185, 0.19, 0.205], [0.3, 0.19, 0.1], [0.25, 0.3, 0.33], [0.43, 0.4, 0.35]],
   brass: [[0.42, 0.31, 0.19], [0.36, 0.18, 0.1], [0.16, 0.24, 0.2], [0.5, 0.42, 0.3]],
   clean: [[0.5, 0.51, 0.52], [0.24, 0.3, 0.36], [0.14, 0.25, 0.29], [0.44, 0.4, 0.34]],
   patched: [[0.27, 0.12, 0.07], [0.1, 0.18, 0.18], [0.34, 0.23, 0.09], [0.2, 0.19, 0.17]],

@@ -347,9 +347,14 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
     // Too far off for shadows, high ground and low still differ, and here and there a cluster of towers has the sun on it.
     uint b4 = chash(cFace + 72, id.x >> 2, id.y >> 2, 5), b16 = chash(cFace + 73, id.x >> 4, id.y >> 4, 6);
     float n4 = 1.0 - smoothstep(250.0, 800.0, fp), n16 = 1.0 - smoothstep(1000.0, 3200.0, fp), up4 = cbyte(b4, 0), up16 = cbyte(b16, 0);
-    col *= mix(1.0, mix(1.0, 0.5 + up4, n4) * mix(1.0, 0.62 + 0.76 * up16, n16) * 1.3, far_);
-    col += vec3(0.62, 0.5, 0.33) * far_ * (1.0 * n4 * smoothstep(0.93, 1.0, up4) * (1.0 - 0.5 * n4 * cbyte(b4, 8)) + 0.55 * n16 * smoothstep(0.9, 1.0, up16) + 0.5 * hub) * (0.35 + 0.65 * m);
-    col = mix(col, vec3(0.62, 0.53, 0.38), (0.6 * lines + 0.75 * mile) * far_);
+    // Whole districts of one colour side by side are fields. Roofs differ less the more of them go into one pixel, and what is left to see is streets.
+    col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 0.99, 1.04), 0.34 * far_);
+    col *= mix(1.0, mix(1.0, 0.74 + 0.52 * up4, n4) * mix(1.0, 0.82 + 0.36 * up16, n16) * 1.3, far_);
+    vec2 e8 = abs(fract((vec2(id) + f) / 8.0 + 0.5) - 0.5) * 8.0 * M, e32 = abs(fract((vec2(id) + f) / 32.0 + 0.5) - 0.5) * 32.0 * M;
+    float s8 = max(cstripe(e8.x, max(30.0, fa.x * 0.45), fa.x), cstripe(e8.y, max(30.0, fa.y * 0.45), fa.y)) * (1.0 - smoothstep(160.0, 520.0, fp)), s32 = max(cstripe(e32.x, max(60.0, fa.x * 0.5), fa.x), cstripe(e32.y, max(60.0, fa.y * 0.5), fa.y)) * (1.0 - smoothstep(700.0, 2200.0, fp));
+    col *= 1.0 - far_ * max(0.45 * s8, 0.6 * s32);
+    col += vec3(0.52, 0.47, 0.4) * far_ * (0.8 * n4 * smoothstep(0.93, 1.0, up4) * (1.0 - 0.5 * n4 * cbyte(b4, 8)) + 0.55 * n16 * smoothstep(0.9, 1.0, up16) + 0.5 * hub) * (0.35 + 0.65 * m);
+    col = mix(col, vec3(0.6, 0.55, 0.46), (0.6 * lines + 0.75 * mile) * far_);
   }
   if (orbit > 0.0 && !ruled) {
     vo = cvoro(vDirP * (uPR / 62000.0) + 128.0 + 0.12 * (dt.w - 0.5));

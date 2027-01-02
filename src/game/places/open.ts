@@ -35,6 +35,8 @@ export interface Soul {
   /** Cannot be hit by anything: children. */ spared?: boolean; /** Moved by whoever owns them and not by a goal, walking at so many metres a second; `act` goes on meanwhile. */ march?: number;
 }
 
+/** Lamps that some place out in the open has put up, as against a town's own. */
+const OURS = new WeakSet<object>();
 /** What everything out in the open has in common: a patch of ground, one mesh built in slices, things to bump into, fires, lamps and bystanders. */
 export abstract class OpenPlace implements Place {
   readonly seat: Seat;
@@ -171,7 +173,10 @@ export abstract class OpenPlace implements Place {
     this.floating.quaternion.copy(B.quat).multiply(this.seat.quat);
     this.group.visible = !c.room;
     // The nearest place gets the lamps: ours, if nobody has any or we had them already.
-    if (this.far < 500 && this.mine.length && (!B.lamps.length || B.lamps === this.shown)) { B.lamps = this.shown = this.mine; B.dim = dim; } else if (B.lamps === this.shown && this.far >= 500) B.lamps = [];
+    if (this.far < 500 && this.mine.length && (!B.lamps.length || B.lamps === this.shown)) { B.lamps = this.shown = this.mine; OURS.add(this.mine); B.dim = dim; }
+    // A town has lamps all over and would keep ours out for ever: close by, ours go in with them. Otherwise whoever stands here is a shadow.
+    else if (this.far < 90 && this.mine.length && !OURS.has(B.lamps)) { B.lamps = this.shown = [...this.mine, ...B.lamps]; OURS.add(B.lamps); B.dim = dim; this.lent = true; }
+    else if (B.lamps === this.shown && this.far >= (this.lent ? 140 : 500)) { B.lamps = []; this.lent = false; }
     this.tick(dt);
     this.burn(dt);
     this.people(dt);
@@ -179,7 +184,7 @@ export abstract class OpenPlace implements Place {
     if (this.far < 900 && !c.room) { const k = dim; for (const s of this.sparks) this.glints.add(s.x, s.y, s.z, s.s, s.c[0] * k, s.c[1] * k, s.c[2] * k, s.k); this.twinkle(this.glints, k); }
     this.glints.flush();
   }
-  private shown: PlanetBody['lamps'] | null = null;
+  private shown: PlanetBody['lamps'] | null = null; private lent = false;
   /** How many lights with no body of their own it may have. */ protected get twinkles() { return 96; }
   /** Lights that come and go. */
   protected twinkle(_g: Glints, _k: number) { /* None, unless somebody has some. */ }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../../core/math';
 import type { Block, CityLayout } from '../../universe/citylayout';
-import { dirToFace, faceDir } from '../../universe/cubesphere';
+import { faceDir } from '../../universe/cubesphere';
 import { isPrime, knotOf } from '../../universe/capital';
 import type { Faction } from '../../universe/civ';
 import type { PlanetBody } from '../planet';
@@ -23,6 +23,10 @@ const VERT = (pars: string, body: string) => `#include <common>\n#include <logde
 const FRAG = (pars: string, body: string) => `#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform float uTime, uNight, uPx;\n${LIT_PARS}\n${pars}\nvoid main() {\n#include <logdepthbuf_fragment>\n${body}\n}`;
 const QUAD = (y0: number) => [-1, y0, 0, 1, y0, 0, 1, 1, 0, -1, 1, 0];
 
+/** Where a point is on the grid of any face of the cube, over the edge of it too, as `dirToFace` has it for its own. */
+function beside(face: number, p: THREE.Vector3): { face: number; u: number; v: number } | null {
+  const { x, y, z } = p, [m, a, b] = face === 0 ? [x, -z, y] : face === 1 ? [-x, z, y] : face === 2 ? [y, x, -z] : face === 3 ? [-y, x, z] : face === 4 ? [z, x, y] : [-z, -x, y]; if (m < p.length() * 0.3) return null; return { face, u: Math.atan(a / m) * (4 / Math.PI), v: Math.atan(b / m) * (4 / Math.PI) };
+}
 export class Skyline {
   readonly group = new THREE.Group();
   private u: Record<string, THREE.IUniform>;
@@ -107,7 +111,7 @@ export class Skyline {
   }
   /** The lanes around here, a piece between two avenues at a time. */
   private *lay(f: THREE.Vector3): Generator<void, void> {
-    const { L } = this, N = L.N, R = L.R, l = f.length() || 1, c = dirToFace(f.x / l, f.y / l, f.z / l), block = (R * Math.PI * 0.5) / N, gx = ((c.u + 1) * N) / 2, gy = ((c.v + 1) * N) / 2, K = isPrime(L) ? knotOf(L) : null;
+    const { L } = this, N = L.N, R = L.R, block = (R * Math.PI * 0.5) / N, K = isPrime(L) ? knotOf(L) : null, m = this.far / block; let c: { face: number; u: number; v: number }, gx = 0, gy = 0;
     const A: number[] = [], B: number[] = [], C: number[] = []; let n = 0;
     const node = (x: number, y: number) => { const d = faceDir(c.face, (x * 2) / N - 1, (y * 2) / N - 1, [0, 0, 0]); return { d, r: R + this.high(c.face, x, y, d) }; };
     const line = function* (this: Skyline, across: boolean, at: number, reach: number, levels: readonly number[], k: number, from = 0): Generator<void, void> {
@@ -123,10 +127,13 @@ export class Skyline {
         p = q; if ((++n & 31) === 0) yield;
       }
     };
-    const m = this.far / block;
-    for (const across of [false, true]) { const o = across ? gy : gx; for (let i = Math.max(0, Math.ceil((o - m) / AVENUE)) * AVENUE; i <= Math.min(N, o + m); i += AVENUE) { const wide = i % BOULEVARD === 0; yield* line.call(this, across, i, wide ? this.far : this.near, wide ? LEVELS.boulevard : LEVELS.avenue, wide ? 1 : 0.7); } }
-    // Over the Straight Mile it runs high, and thicker than anywhere.
-    if (K && K.face === c.face) yield* line.call(this, false, K.cx + 0.5, this.far, LEVELS.mile, 1.7, Math.ceil((K.cy + 1) / AVENUE));
+    // Where two faces of the cube meet they go on over the seam: whatever is in reach on the next face is laid from there.
+    for (let face = 0; face < 6; face++) {
+      const p = beside(face, f); if (!p) continue; c = p; gx = ((p.u + 1) * N) / 2; gy = ((p.v + 1) * N) / 2; if (gx < -m || gy < -m || gx > N + m || gy > N + m) continue;
+      for (const across of [false, true]) { const o = across ? gy : gx; for (let i = Math.max(0, Math.ceil((o - m) / AVENUE)) * AVENUE; i <= Math.min(N, o + m); i += AVENUE) { const wide = i % BOULEVARD === 0; yield* line.call(this, across, i, wide ? this.far : this.near, wide ? LEVELS.boulevard : LEVELS.avenue, wide ? 1 : 0.7); } }
+      // Over the Straight Mile it runs high, and thicker than anywhere.
+      if (K && K.face === c.face) yield* line.call(this, false, K.cx + 0.5, this.far, LEVELS.mile, 1.7, Math.ceil((K.cy + 1) / AVENUE));
+    }
     this.fit(this.lanes, f, -1, C.length / 2, { aA: [3, A], aB: [3, B], aC: [2, C] });
   }
 

@@ -132,6 +132,8 @@ export class Throng {
     const at = this.shadeGeo.attributes.aAt!.array as Float32Array, ups = this.shadeGeo.attributes.aUp!.array as Float32Array, sz = this.shadeGeo.attributes.aSize!.array as Float32Array; let sh = 0, close = 0; const { x, y, z, size, shape } = this, far2 = this.reach * this.reach, mid2 = this.mid * this.mid, near2 = this.nearNow * this.nearNow, cx = cam.x, cy = cam.y, cz = cam.z;
     for (let i = 0; i < count; i++) {
       if (size[i]! <= 0) continue; const dx = x[i]! - cx, dy = y[i]! - cy, dz = z[i]! - cz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > far2) continue;
+      // Nobody is drawn from the inside: a face that fills the picture is not somebody going by.
+      if (d2 < 5) { const h = -(dx * this.u.x + dy * this.u.y + dz * this.u.z); if (h > -0.3 && h < 2.1 * size[i]! && d2 - h * h < 0.3) continue; }
       // Not behind one's back, except that somebody close by throws a shadow past one.
       if (d2 > 64) { const k = dx * look.x + dy * look.y + dz * look.z; if (k < 0 || k * k < cone * cone * d2) { if (k < 0 || (k + 2.5) ** 2 < cone * cone * d2) continue; } }
       const s = shape[i]!; let l = d2 < near2 ? 0 : d2 < mid2 ? 1 : 2; if (l === 0 && ++close > this.finest) l = 1; if (!this.put(this.body(s, l), i)) { if (l === 2 || !this.put(this.body(s, l + 1), i)) continue; l++; } this.drawn[l]!++;

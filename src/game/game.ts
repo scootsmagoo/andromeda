@@ -125,6 +125,7 @@ import { FrontView } from '../ui/front';
 import { Trouble } from './trouble';
 import { sea } from './swimming';
 import { ahead, turnedTo } from './nearest';
+import { Garage } from './motor/garage';
 import { Walker } from './walker';
 import { Wayfinder } from './wayfind';
 
@@ -2543,7 +2544,7 @@ export class Game {
       else if (this.field.act) this.field.use();
       else if (this.touch.act) this.touch.use();
       else if (stone && stone.dist < 32 && door > 8) this.readStone(stone.id);
-      else if (this.lift && (!who || this.lift.moving || door < 5)) this.getIn();
+      else if (this.lift && (!who || this.lift.moving || door < 5 || this.atWheel(w, who.pos))) this.getIn();
       else if (who && door > 5) this.chat(who.id);
       else if (door < 9 && this.flight.mode === 'landed') this.board();
       else if (mate) this.confide(mate.id);
@@ -2690,7 +2691,9 @@ export class Game {
   /** On foot somewhere in the command ship. */
   private get aboard() { return !!this.command.ship && this.walker?.on.station === this.command.ship; }
   /** Whether the passer-by in front is who E is about, and not what else is near. */
-  private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; if (this.field.act?.first) return false; return (!!a || !!this.lift) && turnedTo(w, who, a?.pos ?? null); }
+  private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; if (this.field.act?.first) return false; return (!!a || (!!this.lift && !this.atWheel(w, who))) && turnedTo(w, who, a?.pos ?? null); }
+  /** Whether E is about the car at hand though somebody stands by: one’s own if it is anywhere in front, any other if it is looked at more squarely than they are. */
+  private atWheel(w: Walker, who: THREE.Vector3) { const k = this.lift?.car; if (!k || this.lift!.moving) return false; const a = ahead(w, k.pos); return k === Garage.here?.car ? a > 0.3 : a > 0.6 && a > ahead(w, who) + 0.05; }
   /** Metres to the foot of the ship's stair, or to its side and a bit, so nobody has to go looking for the stair. From any side of any ship. */
   private doorway(feet: THREE.Vector3) {
     // Corridors are tight: a couple of metres from the lock, not from the ship.
@@ -3255,7 +3258,7 @@ export class Game {
       else if (this.field.act) prompts.push([this.field.act.hold ? 'Hold E' : 'E', this.field.act.off ? `${this.field.act.label} (${this.field.act.off})` : this.field.act.label]);
       else if (this.touch.act) prompts.push(['E', this.touch.act.label]);
       else if (stone && stone.dist < 32 && door > 8) prompts.push(['E', 'Read the monolith']);
-      else if (this.lift && (this.lift.moving || door < 5 || !this.locals.people?.nearest(feet, 2.8))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name}`]);
+      else if (this.lift && (this.lift.moving || door < 5 || !passer || this.atWheel(this.walker, passer.pos))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name}`]);
       else if (door > 5 && this.locals.people?.nearest(feet, 2.8)) prompts.push(['E', 'Talk']);
       else if (door < 9 && f.mode === 'landed') prompts.push(['E', B ? 'Back to your ship' : this.gate ? 'Take the shuttle back' : 'Board the ship'], ...(B || !this.cabin.has(this.save.purse.ship) ? [] : [['K', 'Go in through the airlock'] as [string, string]]));
       else if (toShip > 400 && !this.walker.on.station && !this.armed.drawn && !this.walker.under) prompts.push(['R', 'Call the ship']);

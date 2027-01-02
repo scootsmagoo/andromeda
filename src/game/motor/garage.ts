@@ -21,11 +21,12 @@ export class Garage implements Layer {
   static here: Garage | null = null;
   /** The one that is out, and its papers. */ car: Car | null = null; of: Owned | null = null;
   private down = -1; private drop: { to: V3; fwd: V3; t: number; quiet: boolean } | null = null; private engine: Engine; private kept = 0; private beam: PlanetBody['lamps'][number] = { pos: V(), rgb: [1, 0.9, 0.7], reach: 16 }; private was: object | null = null;
-  constructor(private body: PlanetBody, private c: Ctx) { this.engine = new Engine(c.audio); Garage.here = this; Rover.instead = this.instead; }
+  constructor(private body: PlanetBody, private c: Ctx) { this.engine = new Engine(c.audio); Garage.here = this; Rover.instead = this.instead; Rover.other = this.other; }
   get save() { return motorOf(this.c); }
   /** L went down on foot. */
   private instead = (r: Rover) => { this.rover = r; const x = this.save; if (!x.own.length) return false; this.down = 0; return true; };
   private rover: Rover | null = null;
+  private other = () => { const x = this.save; return this.c.city?.traffic ? x.own.find((q) => q.id === x.pick)?.name ?? null : null; };
 
   update(dt: number, c: Ctx) {
     this.c = c; if (c.city !== this.was) { this.was = c.city; this.car = this.of = null; this.drop = null; }
@@ -98,5 +99,5 @@ export class Garage implements Layer {
     const p = 0.5 + 0.35 * o.lamps; this.beam.rgb = [p, p * 0.92, p * 0.74]; this.beam.reach = 12 + 5 * o.lamps; this.beam.pos.copy(k.pos).addScaledVector(k.fwd, 7 + o.lamps * 2).addScaledVector(up, 1.6); if (i < 0) L.push(this.beam);
   }
   sights(feet: V3): Sight[] { const k = this.car, o = this.of; if (!k || !o || this.c.cars.at === k) return []; const d = k.pos.distanceTo(feet); if (d < 9 || d > 900) return []; return [{ key: 'motor-mine', pos: a.copy(k.pos).addScaledVector(b.copy(k.pos).normalize(), 3).clone(), label: o.name, sub: `${Math.round(d / 5) * 5} m`, css: '#ffd27a' }]; }
-  dispose() { this.shine(false, null, null); this.engine.hush(); if (Garage.here === this) Garage.here = null; if (Rover.instead === this.instead) Rover.instead = null; if (this.car && this.of) this.note(this.car, this.of); }
+  dispose() { this.shine(false, null, null); this.engine.hush(); if (Garage.here === this) Garage.here = null; if (Rover.instead === this.instead) Rover.instead = null; if (Rover.other === this.other) Rover.other = () => null; if (this.car && this.of) this.note(this.car, this.of); }
 }

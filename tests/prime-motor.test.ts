@@ -21,7 +21,7 @@ describe('the courses', () => {
     for (const [C, V] of cells) for (const id of COURSES) {
       const p = lay(turnsOf(id, C, V), 190, true); expect(p.long).toBeGreaterThan(1400); expect(p.long).toBeLessThan(6500); expect(Math.hypot(p.x[0]! - p.x[p.n - 1]!, p.y[0]! - p.y[p.n - 1]!)).toBeLessThan(1e-6);
       for (let i = 1; i < p.n; i++) { const d = p.s[i]! - p.s[i - 1]!; expect(d).toBeGreaterThan(0.2); expect(d).toBeLessThan(9); expect(Math.abs(p.h[i]! - p.h[i - 1]!)).toBeLessThan(5); expect(p.h[i]!).toBeGreaterThan(3);
-        const off = (v: number) => Math.abs(v - Math.round(v)) * 190, on = Math.min(off(p.x[i]!), off(p.y[i]!)), arch = id === 'arch' && Math.abs(p.x[i]! - (V[0] + 0.5 - 4 / 190)) * 190 < 12; if (!arch) expect(on).toBeLessThan(12); }
+        const off = (v: number) => Math.abs(v - Math.round(v)) * 190, on = Math.min(off(p.x[i]!), off(p.y[i]!)), arch = id === 'arch' && Math.abs(p.x[i]! - (V[0] + 0.5 - 4 / 190)) * 190 < 12 && p.y[i]! > V[1] - 0.07 && p.y[i]! < V[1] + 1.07; if (!arch) expect(on).toBeLessThan(12); }
       const g = gates(p, 125); expect(g[g.length - 1]).toBeCloseTo(p.long); for (let i = 1; i < g.length; i++) expect(g[i]! - g[i - 1]!).toBeGreaterThan(25);
     }
   });

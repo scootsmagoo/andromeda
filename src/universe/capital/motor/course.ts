@@ -43,7 +43,7 @@ export function turnsOf(id: CourseId, C: Cell, V: Cell): Turn[] {
   // West over the roofs, down, back up through the block under the viaduct, and home by the far street.
   // Low only under the arch itself: there are lamps and trees along both kerbs.
   const s = V[0] < x ? -1 : 1, near = s < 0 ? V[0] + 1 : V[0], mid = V[0] + 0.5 - 4 / 190, far = V[1] - 1, home = s < 0 ? x + 2 : x - 1;
-  return [t(x + 0.5, y + 1, 6), t((x + near) / 2, y + 1, 40), t(near, y + 1, 26), ...(V[1] === y ? [] : [t(near, V[1] + 1, 16)]), t(mid, V[1] + 1, 11), t(mid, V[1] + 0.52, 5.5), t(mid, V[1] + 0.4, 5.5), t(mid, V[1], 15), t(mid, far, 30), t((mid + home) / 2, far, 88), t(home, far, 74), t(home, y + 1, 9)];
+  return [t(x + 0.5, y + 1, 6), t((x + near) / 2, y + 1, 40), t(near, y + 1, 26), ...(V[1] === y ? [] : [t(near, V[1] + 1, 16)]), t(mid, V[1] + 1, 11), t(mid, V[1] + 0.52, 5.5), t(mid, V[1] + 0.4, 5.5), t(mid, V[1], 13), t(near, V[1], 17), t(near, far, 36), t((near + home) / 2, far, 88), t(home, far, 74), t(home, y + 1, 9)];
 }
 
 /** Who races here. The ladder is climbed by finishing in front of each in turn. */

@@ -41,7 +41,11 @@ export class Account {
       const due = dividends(s.b, now, (f) => this.price(f)); if (due) { this.c.deals.earn(due >= 0 ? due : -Math.min(this.purse, -due)); this.c.say(due > 0 ? 'Dividends' : 'Dividends owed', due > 0 ? `${cr(due)} from your shares` : `${cr(-due)} on shares you have borrowed`, due < 0); dirty = true; }
       const g = grown(s.c, s.t, now); if (g.since !== s.t) { s.t = g.since; s.c += g.add; dirty = true; }
       for (const F of FIRMS) { const f = index(F.id), l = s.b[F.id]; if (l && called(f, l, this.price(f))) { const back = Math.max(0, Math.floor(worth(f, l, this.price(f)))); delete s.b[F.id]; this.c.deals.earn(back); this.c.say(`Your borrowed ${F.name} has been bought back`, `The price rose until what was held no longer covered it. ${cr(back)} is left`, true); dirty = true; } }
-      const L = s.o; if (L) { if (!L.st && now > L.due) { L.st = 1; this.c.say('Your loan is due', `${GUARANTORS[L.who]!.name} has been told to pack. Pay ${cr(L.n)} at the Ruler’s Bank`, true); dirty = true; } if (L.st === 1 && now > L.due + GRACE) { L.st = 2; s.c = Math.max(0, s.c - L.n); this.c.say(`${GUARANTORS[L.who]!.name} has been taken`, 'You did not pay the Ruler’s Bank. Their place on a settler ship is booked', true); dirty = true; } if (L.st === 2 && !R.his) { s.o = null; if (!s.k.includes(`back${L.who}`)) s.k.push(`back${L.who}`); dirty = true; } }
+      const L = s.o; if (L) { const who = GUARANTORS[L.who]!.name;
+        if (L.st < 2 && now > L.due && s.c >= L.n) { s.c -= L.n; s.paid++; s.o = null; this.c.say('Your loan is paid', `The Ruler’s Bank has taken ${cr(L.n)} from your account there. ${who} has gone home`); dirty = true; }
+        else if (!L.st && now > L.due) { L.st = 1; this.c.say('Your loan is due', `${who} has been told to pack. Pay ${cr(L.n)} at the Ruler’s Bank within ${Math.round(GRACE / 60)} minutes`, true); dirty = true; }
+        else if (L.st === 1 && now > L.due + GRACE) { L.st = 2; this.c.say(`${who} has been taken`, 'You did not pay the Ruler’s Bank. Their place on a settler ship is booked. The bank can still send for them', true); dirty = true; }
+        if (L.st === 2 && !R.his) { s.o = null; if (!s.k.includes(`back${L.who}`)) s.k.push(`back${L.who}`); dirty = true; } }
     }
     if (dirty) this.c.keep(); return this;
   }
@@ -52,7 +56,7 @@ export class Account {
   enrol() { const s = this.s; if (s.a) return; s.a = 1; s.t = this.now; this.c.keep(); }
   deposit(n: number) { const s = this.s; n = Math.trunc(Math.min(n, this.purse)); if (n <= 0) return 0; this.c.deals.earn(-n); s.c += n; if (s.c === n) s.t = this.now; this.c.keep(); return n; }
   withdraw(n: number) { const s = this.s; n = Math.trunc(Math.min(n, s.c)); if (n <= 0) return 0; s.c -= n; this.c.deals.earn(n); this.c.keep(); return n; }
-  borrow(n: number): number { const s = this.s; if (s.o) return -1; const taken = GUARANTORS.map((_, i) => i).filter((i) => !s.k.includes(`back${i}`)), who = (taken.length ? taken : [0, 1, 2, 3])[s.ln % (taken.length || 4)]!; s.ln++; s.o = { n: Math.ceil(n * 1.1), due: Math.round(this.now + TERM), who, st: 0 }; this.c.deals.earn(n); this.c.keep(); return who; }
+  borrow(n: number): number { const s = this.s; if (s.o) return -1; const taken = GUARANTORS.map((_, i) => i).filter((i) => !s.k.includes(`back${i}`)), who = (taken.length ? taken : [0, 1, 2, 3])[s.ln % (taken.length || 4)]!; s.ln++; s.o = { n: Math.round(n * 1.1), due: Math.round(this.now + TERM), who, st: 0 }; this.c.deals.earn(n); this.c.keep(); return who; }
   get owing() { const o = this.s.o; return o ? Math.ceil(o.st === 2 ? o.n * 1.5 : o.n) : 0; }
   repay(): boolean { const s = this.s, n = this.owing; if (!s.o || this.purse < n) return false; this.c.deals.earn(-n); if (s.o.st === 2) s.k.push(`back${s.o.who}`); else s.paid++; s.o = null; this.c.keep(); return true; }
 

@@ -29,7 +29,7 @@ export function taxi(k: Kit, band: Rgb) {
 }
 /** The arms of a signpost: how high, how long, and the way each points (+x is a turn of nought). */
 export interface Arm { y: number; w: number; h: number; a: number }
-export const armsOf = (to: readonly (readonly [x: number, z: number])[], big: readonly boolean[]): Arm[] => { let y = 3.5; return to.map(([x, z], i) => { const h = big[i] ? 0.44 : 0.3, r = { y, w: big[i] ? 2.7 : 2.2, h, a: Math.atan2(-z, x) }; y -= h + 0.14; return r; }); };
+export const armsOf = (to: readonly (readonly [x: number, z: number])[], big: readonly boolean[]): Arm[] => { let y = 3.5; return to.map(([x, z], i) => { const h = big[i] ? 0.44 : 0.34, r = { y, w: big[i] ? 2.7 : 2.2, h, a: Math.atan2(-z, x) }; y -= h + 0.14; return r; }); };
 export function signpost(k: Kit, arms: readonly Arm[], tints: readonly Rgb[]) {
   k.mat(IRON).lathe([[0.24, 0], [0.24, 0.12], [0.15, 0.3], [0.1, 0.5], [0.075, 0.6], [0.065, 4.05], [0.12, 4.1], [0.12, 4.16], [0.03, 4.24]], 14); k.mat(BRASS).ball(0, 4.34, 0, 0.11, 12); for (const y of [0.56, 2.1]) k.at(0, y, 0, () => k.lathe([[0.1, 0], [0.12, 0.03], [0.1, 0.06]], 14));
   arms.forEach((m, i) => k.at(0, m.y, 0, () => { const x0 = 0.07, x1 = m.w, h = m.h; k.mat(tints[i]!).box((x0 + x1) / 2, -h / 2, 0, x1 - x0, h, 0.05, 0.01); k.tri([x1, -h / 2, 0.025], [x1 + h * 0.5, 0, 0], [x1, h / 2, 0.025]); k.tri([x1, h / 2, -0.025], [x1 + h * 0.5, 0, 0], [x1, -h / 2, -0.025]); k.tri([x1, h / 2, 0.025], [x1 + h * 0.5, 0, 0], [x1, h / 2, -0.025]); k.tri([x1, -h / 2, -0.025], [x1 + h * 0.5, 0, 0], [x1, -h / 2, 0.025]); k.mat(BRASS).box(0.09, -h / 2 - 0.03, 0, 0.1, h + 0.06, 0.12, 0.02); }, m.a));

@@ -18,11 +18,5 @@ export function control(R: Reign, when: When, n: number, first: boolean, ward: W
   if (when === 'up') return free ? P(['Safe journey. Come back whenever you like.', 'Off you go. Nobody is counting.'], n) : P(['You’re clear. He’d like it known that he isn’t sorry to see you go.', 'You’re clear of the towers. Thank you for your visit, which has been timed.'], n);
   return P([`You’re down. There’s a stand at the foot of the tower, and whoever is at it will tell you where you are.`, `That’s you on the ground at ${w || 'the port'}. Ask at the striped stand, and they’ll find you a taxi.`], n);
 }
-/** What a stranger gets told in the street, in three goes, the first time they walk about. */
-export const told = (R: Reign): [string, string][] => R.end ? [
-  ['A man with leaflets', 'New here? Here, have one. It’s all the one city, and it’s ours now, so go anywhere.'], ['A man with leaflets', 'There’s a map on the back. Casinos, races, palaces, soup. I’d start with the soup.'],
-] : [
-  ['A man with leaflets', 'New here? Take one. This whole planet is one city, and one man runs it. That’s him on the wall. That’s him on the other wall, too.'],
-  ['A man with leaflets', 'Some people want him out, and they’re pouring tea at The Bent Spoon. Some work for him, and they’re drilling in front of the palace. They’re both hiring.'],
-  ['A man with leaflets', 'Or never mind all that and enjoy yourself, most people do. There’s a map on the back, with everything on it. I was never here.'],
-];
+/** What a stranger gets told in the street, once, the first time they walk about. */
+export const told = (R: Reign): [string, string] => ['A man with leaflets', R.end ? 'New here? Have one. It’s all the one city, and it’s ours now, so go anywhere. I’d start with the soup.' : 'New here? Take one. It’s all the one city, and one man runs it. That’s him on the wall. Some want him out, some work for him, and they’re both hiring. I was never here.'];

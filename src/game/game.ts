@@ -15,7 +15,7 @@ import { wildsay } from './wilds/word';
 import { commonAt } from '../universe/wilds';
 import { rollOf } from './steads/roll';
 import { Nowhere } from './radio-nowhere';
-import { Field, isSpot, type Ctx, type Room } from './field';
+import { Field, isSpot, type Ctx, type Room, type Sight } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
 import type { Mount } from './ride';
@@ -1287,9 +1287,12 @@ export class Game {
   private doorstep: { m: Mark; now: boolean; down?: boolean } | null = null;
   private toDoor() {
     const d = this.doorstep, w = this.walker, b = this.flight.body; this.doorstep = null; if (!d || !w?.on.body || w.on.body !== b || d.m.body !== b) return; const s = this.atlas.of(d.m)?.site, at = s && doorOf(b, s); if (!at || at.pos.distanceTo(w.pos) > 9000) return;
-    w.enter(at.pos.clone().applyQuaternion(w.on.quat).add(w.on.pos), at.look.clone().applyQuaternion(w.on.quat)); w.pos.copy(at.pos); w.vel.set(0, 0, 0); this.fade = 0; this.patience = 6;
+    w.enter(at.pos.clone().applyQuaternion(w.on.quat).add(w.on.pos), at.look.clone().applyQuaternion(w.on.quat)); w.pos.copy(at.pos); w.vel.set(0, 0, 0); w.pitch = at.pitch; this.fade = 0; this.patience = 6; this.usher(s.plot!.def.name, s.plot!.def.todo);
     if (!d.now) this.hud.toast('A taxi took you to the door', 'Your ship is at the port. Press R to call it.');
   }
+  /** What to say of where one has just been set down, as soon as it can be seen: only that, for a few seconds. */
+  private hailing: [string, string] | null = null;
+  private usher(name: string, sub: string) { this.hud.calm(60); this.hailing = [name, sub]; }
   /** Seconds the screen may still be kept dark for a place to finish being built. */
   private patience = 0; private settled = 0; private waited = 0;
   /** Dry, flat enough and in daylight: somewhere to be put on a world that has no address on it. Planet axes. */
@@ -1993,6 +1996,12 @@ export class Game {
   }
 
   /** Places that come and go. */
+  /** The Metropole has something to point at on every side. Whoever walks there is shown the nearest few, and told more about the one they look at. */
+  private few(l: Sight[]): Sight[] {
+    if (!this.walker || this.field.inside || !this.near?.body.def.prime) return l; const at = this.camPos, look = V().set(0, 0, -1).applyQuaternion(this.world.camera.quaternion), far = new Map(l.map((s) => [s, s.pos.distanceTo(at)])), most = this.hud.calming ? 1 : 3;
+    const jobs = l.filter((s) => s.job), rest = l.filter((s) => !s.job).sort((a, b) => far.get(a)! - far.get(b)!).slice(0, most), all = [...jobs, ...rest]; let best: Sight | null = null, bk = 0.9; for (const s of rest) { const k = V().copy(s.pos).sub(at).normalize().dot(look); if (k > bk) { bk = k; best = s; } }
+    return all.map((s) => (s.job || s === best ? s : { ...s, sub: '' }));
+  }
   private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks, ...this.wild.shown]; }
 
   /** Everything about fighting that happens whether or not the player is looking. */
@@ -2201,7 +2210,7 @@ export class Game {
     w.onJump = () => this.audio.jump();
     this.mode = 'foot';
     this.ship.cockpit = false;
-    if (this.doorstep) this.toDoor();
+    if (this.doorstep) this.toDoor(); else if (on.body?.def.prime) this.hud.calm(3);
     this.muster();
     if (prize) {
       this.boarding.enter();
@@ -3091,6 +3100,7 @@ export class Game {
     if (this.mode === 'ship' && this.wild.arriving(dt)) this.fade = 0;
     // Quite black for as long as it is held, or a slow machine shows a dim view of a town half built.
     if (this.patience <= 0 || this.fade > 0) this.fade += (1 - this.fade) * damp(1.4, dt);
+    if (this.hailing && (this.patience <= 0 || !this.walker)) { const [t, s] = this.hailing; this.hailing = null; this.hud.calm(7, t, s); } this.hud.pace(dt); if (this.hud.calming && !this.hailing && ['KeyE', 'Mouse0', 'KeyG', 'KeyR', 'KeyL'].some((k) => this.input.pressed(k))) this.hud.stir();
     w.pipe.fade = this.fade;
     this.showBeacons();
     this.display();
@@ -3366,7 +3376,7 @@ export class Game {
     }
     this.scanned = this.scanned.filter((s) => s.until > this.time);
     for (const s of this.scanned) marks.push({ key: s.key, pos: s.pos(), label: s.label, kind: 'poi', edge: s.label.startsWith('Monolith') && !!this.walker });
-    if (this.near && !this.cabin.inside && !this.strange.inside && this.mode !== 'helm' && !f.berth) for (const s of this.field.sights()) if ((s.key !== f.target?.key || this.walker) && !marks.some((m) => m.key === s.key)) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, icon: s.icon, css: s.job ? undefined : s.css, kind: s.job ? 'job' : 'poi', edge: s.edge });
+    if (this.near && !this.cabin.inside && !this.strange.inside && this.mode !== 'helm' && !f.berth) for (const s of this.few(this.field.sights())) if ((s.key !== f.target?.key || this.walker) && !marks.some((m) => m.key === s.key)) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, icon: s.icon, css: s.job ? undefined : s.css, kind: s.job ? 'job' : 'poi', edge: s.edge });
     for (const s of this.gifts.marks()) if (!marks.some((m) => m.pos.distanceToSquared(s.pos) < 1)) marks.push({ key: `ring${s.label}${Math.round(s.pos.x)}`, pos: s.pos, label: s.label, kind: 'poi', css: '#ff8fc8' });
     this.way.marks(marks);
     // While something wild has hold of the ship, what it points at is all there is to look at.

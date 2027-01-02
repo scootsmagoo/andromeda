@@ -21,7 +21,7 @@ export class Walker {
   /** Where the player looks, and which way the body faces. Both level with the ground. */
   private fwd = V();
   private face = V();
-  private pitch = 0;
+  pitch = 0;
   grounded = true;
   swimming = false;
   fuel = 1;

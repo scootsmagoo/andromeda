@@ -31,7 +31,7 @@ class Guide implements Layer {
   private L: CityLayout | null = null; private ports: Port[] | null = null; private stand: Stand | null = null; private radio: Radio; private posts = new Map<number, Post>(); private corners = new Map<number, Corner | null>();
   private wait = 0; private spots: { id: string; at: THREE.Vector3 }[] | null = null;
   // On the way down: what has been said of this visit, and who is flying.
-  private said = { high: false, over: false, out: false }; private flew = false; private quiet = 2; private n = Math.floor(Math.random() * 9); private tale = 0; private pause = 3.5;
+  private said = { high: false, over: false, out: false }; private flew = false; private quiet = 2; private n = Math.floor(Math.random() * 9); private pause = 16;
   constructor(private body: PlanetBody, private c: Ctx) { this.radio = new Radio(c.audio); }
   update(dt: number, c: Ctx) {
     this.c = c; const l = c.near.length(), up = l - this.body.def.radius; this.quiet -= dt;
@@ -64,11 +64,11 @@ class Guide implements Layer {
   private drop(p: Post) { p.g.removeFromParent(); for (const q of p.bin) q.dispose(); }
   /** Standing in front of it is enough. */
   private been() {
-    if (!this.spots) this.spots = plots().map((p) => ({ id: p.def.id, at: plotPos(p) })); const c = this.c, s = seenOf(c); for (const q of this.spots) { if (Math.abs(q.at.x - c.near.x) > SEE || q.at.distanceToSquared(c.near) > SEE * SEE || s.been.includes(q.id)) continue; s.been.push(q.id); c.keep(); const n = s.been.length, p = PRIZES[s.won], name = plots().find((x) => x.def.id === q.id)!.def.name; if (p && n === p.at) c.say(`${n} places seen`, 'Whoever is at the stand in any port has something for you'); else if (n < 3) c.say(`Seen: ${name}`, `${n} of ${this.spots.length}. It’s in your book: press M, then “Seen and done”`); }
+    if (!this.spots) this.spots = plots().map((p) => ({ id: p.def.id, at: plotPos(p) })); const c = this.c, s = seenOf(c); for (const q of this.spots) { if (Math.abs(q.at.x - c.near.x) > SEE || q.at.distanceToSquared(c.near) > SEE * SEE || s.been.includes(q.id)) continue; s.been.push(q.id); c.keep(); const n = s.been.length, p = PRIZES[s.won]; if (p && n === p.at) c.say(`${n} places seen`, 'Whoever is at the stand in any port has something for you'); else if (n === 3) c.say('3 places seen', `Out of ${this.spots.length}. Press M and choose “Seen and done” for the list. At ${PRIZES[0]!.at} there is a reward`); }
   }
-  /** The first time anybody walks about here, somebody tells them where they are. In the street, and in passing. */
+  /** The first time anybody walks about here, somebody tells them where they are: once in a game, and not while they are busy. */
   private tell() {
-    const c = this.c, s = seenOf(c); if (s.told || c.talk.isOpen || !c.free || (this.pause -= 0.35) > 0) return; if (this.stand && this.stand.far < 120) return; const T = told(reignOf(c)), l = T[this.tale++]; if (!l) { s.told = 1; c.keep(); c.say('A leaflet', 'Press M for the map of the Metropole, with everything on it'); return; } c.shout(...l); this.radio.say(l[1], 142, true); this.pause = 7.5;
+    const c = this.c, s = seenOf(c); if (s.told || c.talk.isOpen || !c.free || (this.pause -= 0.35) > 0) return; if (this.stand && this.stand.far < 120) return; s.told = 1; c.keep(); const l = told(reignOf(c)); c.shout(...l); this.radio.say(l[1], 142, true); c.say('A leaflet', 'Press M for the map of the Metropole, with everything on it');
   }
   private fly(dt: number, up: number) {
     const c = this.c, S = this.said, air = !c.feet && !c.craft.parked && !c.room; void dt; if (up > 200_000) { S.high = S.over = S.out = false; }

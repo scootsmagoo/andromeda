@@ -2,6 +2,7 @@ import { el, fmtDist } from './dom';
 import { glyph, type BlipKind } from './glyphs';
 import { Lens } from './mapink';
 import { drawMe, drawRoute, stamp, type Chart } from './minimap';
+import { WARDS, isPrime, wardAt } from '../universe/capital';
 import { AVENUE, DISTRICT, type CityLayout } from '../universe/citylayout';
 import { districtName, faceOf, placeName, streetName, wardName, type Streets } from '../universe/citymap';
 
@@ -196,8 +197,8 @@ export class CityMap {
   describe(p: V3): { name: string; sub: string } | null {
     const L = this.q.atlas!.L, f = this.face(p.x, p.y, p.z), x = g.x, y = g.y, b = L.brief(f, Math.floor(x), Math.floor(y)), s = this.streets.snap(f, x, y);
     if (!s || (!b && s.far > 0.3)) return null;
-    const o = L.world || !b ? null : b, name = b && s.far > 0.09 ? placeName(L, b.kind, (f * 8192 + Math.floor(x)) * 8192 + Math.floor(y)) : null;
-    return { name: name ?? streetName(L, f, s.axis, s.line, s.at), sub: b ? `${wardName(b.ward)}${o ? '' : `, ${districtName(L, f, Math.floor(x), Math.floor(y))}`}` : '' };
+    const own = wardAt(L, f, Math.floor(x), Math.floor(y)), o = L.world || !b ? null : b, name = b && s.far > 0.09 ? placeName(L, b.kind, (f * 8192 + Math.floor(x)) * 8192 + Math.floor(y)) : null;
+    return { name: name ?? streetName(L, f, s.axis, s.line, s.at), sub: b ? (own ? WARDS[own].name : isPrime(L) ? districtName(L, f, Math.floor(x), Math.floor(y)) : `${wardName(b.ward)}${o ? '' : `, ${districtName(L, f, Math.floor(x), Math.floor(y))}`}`) : '' };
   }
 
   // ---- Drawing
@@ -275,17 +276,19 @@ export class CityMap {
     // Neighbourhoods first, so that street names lie over them.
     if (L.world) { if (css < 46) for (let i = x0 >> 5; i <= x1 >> 5; i++) for (let j = y0 >> 5; j <= y1 >> 5; j++) { to(i * DISTRICT + 16, j * DISTRICT + 20); if (seen(lens, W, H)) this.write(districtName(L, f, i * DISTRICT, j * DISTRICT), lens.px, lens.py, `600 ${22 * k}px ${FONT}`, 'rgba(255,240,214,0.95)'); } }
     if (css > (L.world ? 18 : 9) && css < 90) {
-      const step = css < 22 ? 8 : 4, said: [number, number][] = [];
+      const prime = isPrime(L), step = prime || css < 22 ? 8 : 4, said: [number, number][] = [];
       for (let i = x0 - (x0 % step); i <= x1; i += step) for (let j = y0 - (y0 % step); j <= y1; j += step) {
+        // The Metropole’s wards have names of their own, and the rest of its planet has districts.
+        const own = prime ? wardAt(L, f, i, j) : null; if (prime && !own) continue;
         const n = new Map<string, number>();
         for (const [a, b] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8], [0.5, 0.5]] as const) { const q = L.brief(f, i + Math.floor(a * step), j + Math.floor(b * step)); if (q) n.set(q.ward, (n.get(q.ward) ?? 0) + 1); }
         const [w, most] = [...n].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
-        if (most < 4) continue;
+        if (most < 4 && !own) continue;
         to(i + step / 2, j + step / 2);
         const X = lens.px, Y = lens.py;
         if (!seen(lens, W, H) || said.some(([a, b]) => Math.abs(a - X) < 130 * k && Math.abs(b - Y) < 60 * k)) continue;
         said.push([X, Y]);
-        this.write(wardName(w as never), X, Y, `500 ${(css < 22 ? 14 : 16) * k}px ${FONT}`, 'rgba(214,220,232,0.82)');
+        this.write(own ? WARDS[own].name : wardName(w as never), X, Y, `500 ${(css < 22 ? 14 : 16) * k}px ${FONT}`, 'rgba(214,220,232,0.82)');
       }
     }
     const lines = css >= 105 ? 1 : css >= 24 ? AVENUE : css >= 9 ? DISTRICT : 0;

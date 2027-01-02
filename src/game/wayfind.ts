@@ -1,4 +1,4 @@
-import { plotOn } from '../universe/capital';
+import { WARDS, isPrime, plotOn, wardAt } from '../universe/capital';
 import * as THREE from 'three';
 import { clamp, damp, smoothstep, type Vec3 } from '../core/math';
 import { hash32 } from '../core/rng';
@@ -328,18 +328,19 @@ export class Wayfinder {
     if (this.by !== 'foot') this.stood = 0;
     else if (b && (this.stood += 0.35) > 2.4) {
       const s = L.scheme({ face: f, cx, cy, site: L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15) });
-      if (!this.met.has(s.key)) { this.met.add(s.key); if (s.enclaves.length || s.civic.hub) G.hud.announce(s.site?.name ?? districtName(L, f, cx, cy), townWords(s, this.chart.nets.flatMap((n) => n.lines.map((l) => l.mode))), 7); }
+      if (!this.met.has(s.key)) { this.met.add(s.key); if (!isPrime(L) && (s.enclaves.length || s.civic.hub)) G.hud.announce(s.site?.name ?? districtName(L, f, cx, cy), townWords(s, this.chart.nets.flatMap((n) => n.lines.map((l) => l.mode))), 7); }
     }
-    const ward = b ? wardName(b.ward) : 'The edge of town', district = L.world ? districtName(L, f, cx, cy) : '';
+    // The Metropole has wards of its own, and one name for where one is is enough.
+    const own = wardAt(L, f, cx, cy), prime = isPrime(L), ward = own ? WARDS[own].name : b ? wardName(b.ward) : 'The edge of town', district = L.world && !own ? districtName(L, f, cx, cy) : '';
     const kin = b?.zone?.enclave;
-    const under = [ward, district].filter(Boolean).join(', ');
+    const under = prime ? district || ward : [ward, district].filter(Boolean).join(', ');
     // From up there one street is much like another.
-    if (this.by === 'ship' && this.high > 160) return M.say(L.world ? district : ward, L.world ? ward : '');
+    if (this.by === 'ship' && this.high > 160) return M.say(L.world ? district || ward : ward, L.world && !prime ? ward : '');
     if (b && G.downtown.inside(me, 2)) return M.say(G.downtown.name, under);
     // The great buildings have a name of their own, which is worth more than the street's.
     if (b?.zone?.civic === 'plot' && this.by !== 'ship') return M.say(plotOn(L, f, cx, cy)!.def.name, under);
     if (b?.zone?.civic && b.zone.civic !== 'heart' && b.zone.civic !== 'plot' && this.by !== 'ship') return M.say(civicName(L.scheme({ face: f, cx, cy, site: L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15) }), b.zone.civic)[0], under);
-    if (kin && this.by !== 'ship') return M.say(kin.name, `${PEOPLES[kin.people].of} quarter`);
+    if (kin && this.by !== 'ship') return M.say(kin.name, own ? under : `${PEOPLES[kin.people].of} quarter`);
     // Off the kerb by this much, along each of the two nearest lines.
     const off = (axis: 0 | 1) => { const v = axis ? here.y : here.x, line = Math.round(v); return { line, d: Math.abs(v - line) * m - roadHalf(line) - walkWidth(line) - 4, ok: S.road(f, axis, line, axis ? cx : cy) }; };
     const a = off(0), c = off(1), ina = a.ok && a.d < 0, inc = c.ok && c.d < 0, o = this.on;

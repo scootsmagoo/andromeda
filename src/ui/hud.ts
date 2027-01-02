@@ -222,8 +222,21 @@ export class Hud {
       e.style.opacity = Math.min(1, b.k * 1.5).toFixed(2); e.style.transform = `rotate(${b.deg.toFixed(1)}deg)`; e.classList.toggle('shield', b.shield);
     });
   }
+  /** Seconds left in which whoever has just arrived is let look about: what nobody asked for waits its turn, and comes one at a time. */
+  private still = 0; private turn = 0; private waits: { bark: boolean; what: () => void }[] = [];
+  /** The name of where one is, and nothing else for a while. */
+  calm(secs: number, title = '', sub = '') { this.toasts.replaceChildren(); this.quiet(); this.waits.length = 0; if (title) { this.still = 0; this.announce(title, sub, secs); } this.still = secs; this.turn = 0; }
+  /** The player has pressed something: whatever comes of that is said at once. */
+  stir() { this.still = 0; }
+  get calming() { return this.still > 0 || this.waits.length > 0; }
+  /** Every frame, in the game's own seconds. */
+  pace(dt: number) { if (this.still > 0) { this.still -= dt; return; } if (!this.waits.length || (this.turn -= dt) > 0) return; this.now = true; this.waits.shift()!.what(); this.now = false; this.turn = 5.5; }
+  private now = false;
+  /** Whether it has to wait. No more than two things of a kind do: older news is no news. */
+  private later(bark: boolean, what: () => void) { if (this.now || !this.calming || (this.still <= 0 && !bark)) return false; const same = this.waits.filter((w) => w.bark === bark); if (same.length > (bark ? 0 : 1)) this.waits.splice(this.waits.indexOf(same[0]!), 1); this.waits.push({ bark, what }); return true; }
   /** Shouted by somebody nearby. */
   shout(name: string, text: string) {
+    if (this.later(true, () => this.shout(name, text))) return;
     setText(this.barkN, name);
     setText(this.barkT, text);
     this.bark.classList.add('on');
@@ -274,6 +287,7 @@ export class Hud {
   /** Whoever was speaking is not here any more. */
   quiet() { clearTimeout(this.barkTimer); this.bark.classList.remove('on'); }
   toast(title: string, sub = '') {
+    if (this.later(false, () => this.toast(title, sub))) return;
     for (const old of [...this.toasts.children]) if (old.firstChild?.textContent === title) old.remove();
     const t = el('div', 'hud-toast', el('b', '', title), sub && el('span', '', sub));
     this.toasts.append(t);
@@ -286,6 +300,7 @@ export class Hud {
   waiting(what: string) { if (this.waitBox.textContent !== what) { this.waitBox.textContent = what; this.root.classList.toggle('dark', !!what); } }
   private waitBox = el('div', 'hud-wait');
   announce(title: string, sub: string, secs = 5) {
+    if (this.still > 0) return;
     setText(this.bannerT, title);
     setText(this.bannerS, sub);
     this.banner.classList.add('on');
@@ -310,6 +325,8 @@ export class Hud {
     const v = new THREE.Vector3();
     // The next step of the story has the corner to itself.
     const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 186 : innerHeight - 146, told = this.hint.textContent ? innerWidth / 2 : -1e4;
+    // Nor over what somebody is saying, the name of the place, or the name of the street under the round map.
+    const words: DOMRect[] = []; if (this.walking) { if (this.bark.classList.contains('on')) words.push(this.bark.getBoundingClientRect()); if (this.banner.classList.contains('on')) words.push(this.bannerT.getBoundingClientRect(), this.bannerS.getBoundingClientRect()); if (map) words.push(new DOMRect(0, map.b - 10, map.r, 62)); }
     const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);
@@ -337,7 +354,9 @@ export class Hud {
       // Two people down the same street who both want something: one over the other, so that both can be read.
       if (!off && m.kind === 'job' && this.walking) for (const [a, b] of used) if (Math.abs(a - px) < 190 && Math.abs(b - py) < 34) py = b - 36;
       // Earlier markers win; later ones that would overlap lose their text, and a bare mark that nobody can read is no mark at all.
-      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36));
+      const wide = 22 + 8 * Math.max(m.label.length, (m.sub ?? '').length, 5), over = words.length > 0 && m.kind !== 'foe' && words.some((r) => px - (off ? wide / 2 : 8) < r.right + 6 && px + wide > r.left - 6 && py - 16 < r.bottom && py + 30 > r.top);
+      if (over && (m.kind === 'poi' || m.kind === 'job' || m.kind === 'person')) continue;
+      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b]) => Math.abs(a - px) < (this.walking ? Math.max(130, wide) : 130) && Math.abs(b - py) < 36));
       if (clash && m.kind === 'poi' && this.walking) continue;
       const g = this.goalBox, under = !!g && py > g.t - 26 && py < g.b + 14 && px > g.l - 14 - 8 * Math.max(m.label.length, (m.sub ?? '').length, 5);
       seen.add(m.key);

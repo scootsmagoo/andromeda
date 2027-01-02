@@ -53,7 +53,7 @@ export class Yard extends SteadPlace {
       yield;
     }
   }
-  private *plan(wish: YardWish): Generator<void, void> { const g = layout(this.field, this.plot.plot.ward, hash32(this.stead.seed, 0x9a2d), [9, 26, 34][this.rich]!, wish); let q = g.next(); while (!q.done) { yield; q = g.next(); } this.spaces.push(...q.value); }
+  private *plan(wish: YardWish): Generator<void, void> { const g = layout(this.field, this.plot.plot.ward, hash32(this.stead.seed, 0x9a2d), [9, 23, 32][this.rich]!, wish); let q = g.next(); while (!q.done) { yield; q = g.next(); } this.spaces.push(...q.value); }
   /** One of them: drawn flat, then let down onto the ground. */
   private room(q: Room) {
     const k = this.k, from = k.nv, r = new Rng(q.seed), g = this.ground, L0 = this.lamps.length, to = (x: number, z: number) => outOf({ x: q.x, z: q.z, r: q.a }, x, z);

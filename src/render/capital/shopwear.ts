@@ -3,7 +3,7 @@ import { K } from '../stationkit';
 import { thingGeo, thingMat } from '../things';
 import { GOOD, PATTERN, type Good } from '../../universe/goods';
 import type { World } from '../world';
-import { SHAPE, drawGood, umbrella } from './shopgoods';
+import { drawings, whenDrawn } from './goods-late';
 import type { Rgb } from '../../core/math';
 
 /** Bones by number, as in android.ts `B`, and how high each rests. The android faces -z; goods are drawn facing +z. */
@@ -21,7 +21,7 @@ const BY: Record<string, Hang> = {
 };
 const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
 /** In the hand some things are larger than on the shelf, or open. */
-function held(g: Good) {
+function held(g: Good, { drawGood, umbrella }: NonNullable<ReturnType<typeof drawings>>) {
   return thingGeo(`worn:${g.id}`, (k) => { const t: Rgb = [...g.tint], u: Rgb = [...g.two];
     if (g.shape === 'umbrella') k.at(0, -0.1, 0, () => { umbrella(k, t, u, true, g.glow); });
     else if (g.shape === 'balloon') { k.mat([0.6, 0.56, 0.48], K.leaf).rod([0, 0, 0], [0.01, 0.75, 0.01], 0.0022, 3); k.at(0.01, 0.72, 0.01, () => drawGood(k, g)); }
@@ -34,10 +34,10 @@ export class Attire {
   constructor(private world: World, private bones: readonly THREE.Bone[], private root: THREE.Object3D) {}
   /** Which goods, by id. Whatever has no shape of its own is left to the skin. */
   set(ids: readonly string[]) {
-    const key = ids.join(); if (key === this.ids) return; this.ids = key; this.clear(); const mat = thingMat(this.world, this.world.self).mat;
+    const key = ids.join(); if (key === this.ids) return; this.ids = key; this.clear(); const D = drawings(); if (!D) { if (ids.length) whenDrawn(() => { if (this.ids === key) { this.ids = ''; this.set(ids); } }); return; } const { SHAPE, drawGood } = D, mat = thingMat(this.world, this.world.self).mat;
     for (const id of ids) {
       const g = GOOD[id]; if (!g || !('wear' in g.does) || !SHAPE[g.shape]) continue; const w = g.does.wear; if (w === 'coat' || w === 'neck' || w === 'paint') continue; const h = BY[g.shape] ?? (w === 'hat' ? HAT : null); if (!h) continue; const bone = this.bones[h.bone]!;
-      const m = new THREE.Mesh(w === 'hand' ? held(g) : thingGeo(`item:${id}`, (k) => drawGood(k, g)), mat); m.castShadow = m.receiveShadow = true; m.position.set(...h.at); m.rotation.set(h.rx ?? 0, h.ry ?? 0, 0, 'YXZ'); if (h.s) { if (typeof h.s === 'number') m.scale.setScalar(h.s); else m.scale.set(...h.s); }
+      const m = new THREE.Mesh(w === 'hand' ? held(g, D) : thingGeo(`item:${id}`, (k) => drawGood(k, g)), mat); m.castShadow = m.receiveShadow = true; m.position.set(...h.at); m.rotation.set(h.rx ?? 0, h.ry ?? 0, 0, 'YXZ'); if (h.s) { if (typeof h.s === 'number') m.scale.setScalar(h.s); else m.scale.set(...h.s); }
       if (g.shape === 'propeller') this.turning(bone, mat); bone.add(m); this.list.push({ m, h, bone, was: 0 });
     }
   }

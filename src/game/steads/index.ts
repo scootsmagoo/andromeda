@@ -47,10 +47,12 @@ class Steads extends Many {
   listed(): readonly Spot[] { return this.high < 30e3 ? rollOf(this.body).near(this.c.near).filter((s) => BUILT(s.kind)).slice(0, 8) as Spot[] : []; }
   dispose() { this.gone = true; for (const { p } of this.up.values()) { this.c.touch.loose.clear(p); p.dispose(); } this.up.clear(); this.count(); }
 }
+/** Layers that only a few worlds have, and that are much to fetch: nobody else is made to. Each says the same of itself (`suits`). */
+const FEW: Record<string, (d: PlanetBody['def']) => boolean> = { capital: (d) => !!d.prime, landfall: (d) => d.seed === 3166466531, straightened: (d) => !d.prime && d.type !== 'city' && d.cities.length > 0 };
 /** Whatever goes on all over a world, fetched when somebody is on one that has it. */
 class Everywhere extends Many {
   private on: Layer[] = []; private gone = false;
-  constructor(body: PlanetBody, c: Ctx) { super(); for (const k of Object.keys(ALL).sort()) void ALL[k]!().then((m) => { if (!this.gone && m.default.suits(body.def)) this.on = [...this.on, m.default.make(body, c)]; }); }
+  constructor(body: PlanetBody, c: Ctx) { super(); for (const k of Object.keys(ALL).sort()) if (FEW[k.split('/')[2]!]?.(body.def) ?? true) void ALL[k]!().then((m) => { if (!this.gone && m.default.suits(body.def)) this.on = [...this.on, m.default.make(body, c)]; }); }
   protected all() { return this.on; }
   update(dt: number, c: Ctx) { for (const l of this.on) l.update(dt, c); }
   listed(): readonly Spot[] { return this.on.flatMap((l) => l.listed?.() ?? []); }

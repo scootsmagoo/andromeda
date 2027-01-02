@@ -10,6 +10,7 @@ import type { Ctx } from '../../field';
 import { fetchTellers } from '../next';
 import { reignOf, type Reign } from '../reign';
 import { plotIcon, primeIcon, wardIcon } from './icons';
+import { aboutOf, asNow } from '../../../universe/capital/rising/after';
 import { ABOUT, MOONS, MOON_STATE, PRIZES, WARDS, WARD_IDS, bodyHere, clock, facing, gripWord, holdOf, hourThere, keyOf, midOf, onMap, plotBy, plotPos, plots, programme, seenOf, stands, steps, tips, type On, type Step, type WardId, whole, walk } from './model';
 import { HOLD, SIDE, beside, paint, portrait, primeOf, wardBox, type Hold, type View } from './relief';
 import { WAYS, type Open } from './ways';
@@ -103,7 +104,7 @@ export class Page {
     const arrow = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path'); arrow.setAttribute('viewBox', '0 0 24 24'); path.setAttribute('d', 'M12 2 20 21 12 16.500 4 21z'); arrow.append(path); this.me = bodyHere(this.c) ? el('div', 'vp-me', arrow) : null; this.flag = el('div', 'vp-flag'); this.flag.hidden = true; if (this.me) this.marks.append(this.me); this.marks.append(this.flag); this.choose();
   }
   private choose() { for (const p of this.pins) p.e.setAttribute('aria-pressed', String((this.sel.k === 'plot' && p.plot === this.sel.p) || (this.sel.k === 'ward' && p.ward === this.sel.w))); }
-  private point(b: HTMLElement, p: PlotAt) { if (this.ward) return; const r = b.getBoundingClientRect(), o = this.stage.getBoundingClientRect(); this.tip.replaceChildren(el('b', '', p.def.name), el('span', '', p.def.what)); this.tip.hidden = false; const w = this.tip.offsetWidth, h = this.tip.offsetHeight, x = clamp(r.left - o.left + r.width / 2 - w / 2, 6, Math.max(6, this.W - w - 6)), y = r.top - o.top > h + 12 ? r.top - o.top - h - 8 : r.bottom - o.top + 8; this.tip.style.transform = `translate(${x}px, ${y}px)`; }
+  private point(b: HTMLElement, p: PlotAt) { if (this.ward) return; const r = b.getBoundingClientRect(), o = this.stage.getBoundingClientRect(); this.tip.replaceChildren(el('b', '', p.def.name), el('span', '', this.now(p).what)); this.tip.hidden = false; const w = this.tip.offsetWidth, h = this.tip.offsetHeight, x = clamp(r.left - o.left + r.width / 2 - w / 2, 6, Math.max(6, this.W - w - 6)), y = r.top - o.top > h + 12 ? r.top - o.top - h - 8 : r.bottom - o.top + 8; this.tip.style.transform = `translate(${x}px, ${y}px)`; }
 
   // ---- Choosing
 
@@ -143,7 +144,7 @@ export class Page {
   private home(): (HTMLElement | null)[] {
     const R = this.R, c = this.c, h = hourThere(c), loose = R.end ? [] : R.loose, st = steps(c), on = this.on.filter((o) => o.in < 3).slice(0, 5), hold = Math.round(R.hold);
     return [
-      el('header', 'vp-title', primeIcon(), el('div', '', el('h2', '', 'Venar Prime'), el('p', '', h === null ? `Near the star ${this.P.star.name}` : `${clock(h)} in the city`))), el('p', '', ABOUT),
+      el('header', 'vp-title', primeIcon(), el('div', '', el('h2', '', 'Venar Prime'), el('p', '', h === null ? `Near the star ${this.P.star.name}` : `${clock(h)} in the city`))), el('p', '', aboutOf(this.R.end, ABOUT)),
       el('div', 'vp-hold', el('b', '', 'The Paramount’s hold on the city', el('span', '', `${hold}%`)), bar(hold, holdOf(hold)), el('p', '', stands(R)), loose.length ? el('p', 'free', `Free: ${loose.map((w) => WARDS[w].name).join(', ')}.`) : null, el('ul', 'vp-key', ...(['his', 'slack', 'free'] as const).map((k) => { const i = el('i'); i.style.background = HOLD[k].css; return el('li', '', i, { his: 'His', slack: 'Wavering', free: 'Free of him' }[k]); }))),
       st.length ? el('h3', '', R.side === 'none' && !R.end ? 'Two ways in' : 'Next') : null, ...st.map((s) => this.stepCard(s)),
       el('h3', '', 'Three places to go now'), ...tips(c).map((t) => this.line(t.plot, t.why)),
@@ -156,10 +157,10 @@ export class Page {
     const b = go ? btn('primary', go, 'Go there') : null; if (b && off) { b.disabled = true; b.title = off; } return el('article', `vp-step ${s.side ?? ''}`, el('small', '', s.from), el('b', '', s.title), el('p', '', s.todo), s.far !== undefined ? bar(s.far * 100, 'slack') : null, b || p ? el('div', 'vp-acts', b, p ? btn('', () => this.pick({ k: 'plot', p }), 'Show on the map') : null) : null);
   }
   private wardly(w: WardId): (HTMLElement | null)[] {
-    const D = WARDS[w], g = this.R.grip(w), h = holdOf(g), mine = plots().filter((p) => p.ward === w), S = seenOf(this.c), jobs = DEEDS.filter((d) => d.ward === w);
+    const D = WARDS[w], g = this.R.grip(w), h = holdOf(g), mine = plots().filter((p) => p.ward === w), S = seenOf(this.c), jobs = this.deedsOn((d) => d.ward === w);
     return [el('header', 'vp-title', wardIcon(w), el('div', '', el('h2', '', D.name), el('p', '', `A ward of the Metropole. You have seen ${mine.filter((p) => S.been.includes(p.def.id)).length} of its ${mine.length} places`))), el('p', '', D.about),
       el('div', 'vp-hold', el('b', '', gripWord(g), el('span', '', `${Math.round(g)}%`)), bar(g, h)), D.folk?.length ? el('p', 'dim', `Who lives here: ${D.folk.map((f) => PEOPLES[f.people].of).join(', ')}.`) : null,
-      el('h3', '', 'Places'), ...mine.map((p) => { const on = this.on.find((o) => o.s.plot === p.def.id && o.in === 0); return this.line(p, on ? `On now: ${on.s.name}` : p.def.what, on ? 'on' : ''); }), jobs.length ? el('h3', '', 'What you can do about him') : null, ...jobs.map((d) => this.deed(d))];
+      el('h3', '', 'Places'), ...mine.map((p) => { const on = this.on.find((o) => o.s.plot === p.def.id && o.in === 0); return this.line(p, on ? `On now: ${on.s.name}` : this.now(p).what, on ? 'on' : ''); }), jobs.length ? el('h3', '', this.jobHead) : null, ...jobs.map((d) => this.deed(d))];
   }
   private deed(d: (typeof DEEDS)[number]) { const p = plotBy(d.plot), done = this.R.did(d.key), kids = [el('small', '', `${d.side === 'rising' ? 'Against him' : 'For him'}${done ? '. Done' : ''}`), el('b', '', d.name), el('span', '', whole(d.todo))], cls = `vp-deed ${d.side}${done ? ' done' : ''}`; return p && !(this.sel.k === 'plot' && this.sel.p === p) ? btn(cls, () => this.pick({ k: 'plot', p }), ...kids) : el('div', cls, ...kids); }
   private travel(key: string, how: 'appear' | 'warp' = 'appear') { const W = WAYS.at; if (W) this.leave(() => W.go(key, how, this.P.star)); }
@@ -167,15 +168,19 @@ export class Page {
     const W = WAYS.at; if (!W) return null; const off = W.stuck(), b = bodyHere(this.c), go = btn('primary', () => this.travel(key), 'Go there now'), fly = btn('', () => this.travel(key, 'warp'), 'Fly there'), d = at && b ? plotPos(at).distanceTo(this.c.near) : null, marked = at && this.c.bound?.name === at.def.name, M = this.P.M;
     go.disabled = fly.disabled = !!off; return el('div', 'vp-go', d !== null && d < 75 ? el('p', '', 'You are here.') : el('div', 'vp-acts', go, fly, at && b && onMap(this.c.near).far < 20_000 ? btn('', () => { W.mark(marked ? null : plotPos(at), at.def.name); this.say(marked ? 'Marker cleared' : `${at.def.name} is marked. Follow the dots`); this.blip(); this.tell(); this.place(); }, marked ? 'Clear the marker' : 'Mark the way') : null), off ? el('p', 'bad', off) : el('p', 'dim', d !== null && d >= 75 ? `${fmtDist(d)} from you${d < 6000 ? `, ${walk(d)} on foot` : ''}.` : M && !b ? 'You will be set down at the door.' : ''));
   }
+  private now(p: PlotAt) { return asNow(p.def, this.R.end); }
+  /** What can be done about him: once he is out of it, only what was. */
+  private deedsOn(f: (d: (typeof DEEDS)[number]) => boolean) { return DEEDS.filter((d) => f(d) && (!this.R.end || this.R.did(d.key))); }
+  private get jobHead() { return this.R.end ? 'What you did here' : 'What you can do about him'; }
   private plotly(p: PlotAt): (HTMLElement | null)[] {
-    const D = p.def, jobs = DEEDS.filter((d) => d.plot === D.id), on = this.on.filter((o) => o.s.plot === D.id), been = seenOf(this.c).been.includes(D.id), risk = D.risk ?? 0;
+    const D = this.now(p), jobs = this.deedsOn((d) => d.plot === D.id), on = this.on.filter((o) => o.s.plot === D.id), been = seenOf(this.c).been.includes(D.id), risk = D.risk ?? 0;
     return [el('header', 'vp-title', plotIcon(D), el('div', '', el('h2', '', D.name), btn('plain', () => this.pick({ k: 'ward', w: p.ward }), WARDS[p.ward].name))), this.shot(p), this.acts(keyOf(D.id), p), el('p', '', D.what),
       el('dl', '', el('dt', '', 'To do'), el('dd', '', D.todo), el('dt', '', 'You get'), el('dd', '', D.gain), el('dt', '', 'Danger'), el('dd', risk > 1 ? 'bad' : '', DANGER[risk]), ...on.flatMap((o) => [el('dt', '', o.in === 0 ? 'On now' : `At ${clock(o.s.from)}`), el('dd', o.in === 0 ? 'gold' : '', `${o.s.name}. ${o.s.what}`)]), el('dt', '', 'So far'), el('dd', '', been ? 'You have been here.' : 'You have not been here.')),
-      jobs.length ? el('h3', '', 'What you can do about him') : null, ...jobs.map((d) => this.deed(d))];
+      jobs.length ? el('h3', '', this.jobHead) : null, ...jobs.map((d) => this.deed(d))];
   }
   /** The place itself, out of the same plan the street is built from. */
   private shot(p: PlotAt) { return el('div', 'vp-shot', portrait(p.def.id, holdOf(this.R.grip(p.ward)))); }
-  private moonly(i: 0 | 1 | 2): (HTMLElement | null)[] { const m = MOONS[i], s = this.R.moon(i), jobs = DEEDS.filter((d) => d.plot === m.key), pic = el('i', `m${i}`), e = el('div', `vp-moon big s${s}`, pic); e.style.setProperty('--c', m.css); return [el('header', 'vp-title', e, el('div', '', el('h2', '', m.name), el('p', '', `Death star. ${['The Paramount’s', 'Out of action', 'Destroyed', 'Yours'][s]}`))), s === 2 ? null : this.acts(m.key, null), el('p', '', m.what), el('dl', '', el('dt', '', 'To do'), el('dd', '', s === 0 ? m.todo : 'Nothing more. It has been dealt with.'), el('dt', '', 'Commander'), el('dd', '', m.commander)), jobs.length ? el('h3', '', 'What you can do about him') : null, ...jobs.map((d) => this.deed(d))]; }
+  private moonly(i: 0 | 1 | 2): (HTMLElement | null)[] { const m = MOONS[i], s = this.R.moon(i), jobs = this.deedsOn((d) => d.plot === m.key), pic = el('i', `m${i}`), e = el('div', `vp-moon big s${s}`, pic); e.style.setProperty('--c', m.css); return [el('header', 'vp-title', e, el('div', '', el('h2', '', m.name), el('p', '', `Death star. ${['The Paramount’s', 'Out of action', 'Destroyed', 'Yours'][s]}`))), s === 2 ? null : this.acts(m.key, null), el('p', '', m.what), el('dl', '', el('dt', '', 'To do'), el('dd', '', s === 0 ? m.todo : 'Nothing more. It has been dealt with.'), el('dt', '', 'Commander'), el('dd', '', m.commander)), jobs.length ? el('h3', '', this.jobHead) : null, ...jobs.map((d) => this.deed(d))]; }
   private seen(): (HTMLElement | null)[] {
     const S = seenOf(this.c), all = plots(), n = all.filter((p) => S.been.includes(p.def.id)).length, R = this.R, next = PRIZES.find((_, i) => i >= S.won), sides = (['rising', 'regime'] as const).map((s) => { const l = DEEDS.filter((d) => d.side === s); return [s, l.filter((d) => R.did(d.key)).length, l.length] as const; });
     return [el('header', 'vp-title', primeIcon(), el('div', '', el('h2', '', 'Seen and done'), el('p', '', `${n} of ${all.length} places`))), bar((n / all.length) * 100, 'slack'), el('p', '', next ? (n >= next.at ? `You are owed something: ${low(next.what)}. Ask the host at any port.` : `At ${next.at} places the host at any port gives you: ${low(next.what)}.`) : 'You have had everything there is to have for getting about.'),
@@ -188,7 +193,7 @@ export class Page {
   private look() { const q = this.search.value.trim(); if (!q) { if (this.sel.k === 'find') { this.sel = this.ward ? { k: 'ward', w: this.ward } : { k: 'home' }; this.tell(); } return; } this.hit = 0; this.sel = { k: 'find' }; this.hits = findPrime(q).slice(0, 14).flatMap(({ id }): Sel[] => { if (id === 'world') return [{ k: 'home' }]; if (id.startsWith('ward:')) return [{ k: 'ward', w: id.slice(5) as WardId }]; if (id.startsWith('moon:')) return [{ k: 'moon', i: +id.slice(5) as 0 }]; const p = plotBy(id); return p ? [{ k: 'plot', p }] : []; }); this.tell(); }
   private found(): HTMLElement[] {
     if (!this.hits.length) return [el('p', 'dim', `Nothing here goes by “${this.search.value.trim()}”. Try a plainer word, such as shop, food, music or work.`)];
-    return [el('h3', '', 'Found'), ...this.hits.map((h, i) => { const go = () => { this.search.value = ''; this.pick(h); }, b = h.k === 'plot' ? btn('vp-row', go, plotIcon(h.p.def), el('span', '', el('b', '', h.p.def.name), el('small', '', `${WARDS[h.p.ward].name}. ${h.p.def.what}`))) : h.k === 'ward' ? btn('vp-row', go, wardIcon(h.w), el('span', '', el('b', '', WARDS[h.w].name), el('small', '', WARDS[h.w].about))) : h.k === 'moon' ? btn('vp-row', go, primeIcon(), el('span', '', el('b', '', MOONS[h.i].name), el('small', '', 'Death star'))) : btn('vp-row', go, primeIcon(), el('span', '', el('b', '', 'Venar Prime'), el('small', '', 'The planet, and who runs it'))); b.setAttribute('aria-current', String(i === this.hit)); return b; })];
+    return [el('h3', '', 'Found'), ...this.hits.map((h, i) => { const go = () => { this.search.value = ''; this.pick(h); }, b = h.k === 'plot' ? btn('vp-row', go, plotIcon(h.p.def), el('span', '', el('b', '', h.p.def.name), el('small', '', `${WARDS[h.p.ward].name}. ${this.now(h.p).what}`))) : h.k === 'ward' ? btn('vp-row', go, wardIcon(h.w), el('span', '', el('b', '', WARDS[h.w].name), el('small', '', WARDS[h.w].about))) : h.k === 'moon' ? btn('vp-row', go, primeIcon(), el('span', '', el('b', '', MOONS[h.i].name), el('small', '', 'Death star'))) : btn('vp-row', go, primeIcon(), el('span', '', el('b', '', 'Venar Prime'), el('small', '', 'The planet, and who runs it'))); b.setAttribute('aria-current', String(i === this.hit)); return b; })];
   }
 }
 const low = (s: string) => s[0]!.toLowerCase() + s.slice(1);

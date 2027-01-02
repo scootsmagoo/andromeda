@@ -88,14 +88,14 @@ export class Bank {
 
   private *sew(i: number): Generator<void, void> {
     const P = this.P, [bn, hn] = CAST[i]!, b = P.bodies.findIndex((x) => x.name === bn), h = P.heads.findIndex((x) => x.name === hn), B = P.bodies[b]!, H = P.heads[h]! as HeadPart, J = B.joints[4]!;
-    const mid = merge([{ g: B.lods[1]!, head: false }, { g: H.lods[1]!, head: true, lift: J }]); yield; const low = merge([{ g: B.lods[2]!, head: false }, { g: H.lods[2]!, head: true, lift: J }]); yield; const far = coarse(low.clone(), 0.085); yield;
+    const mid = merge([{ g: B.lods[1]!, head: false }, { g: H.lods[1]!, head: true, lift: J }]); yield; const low = merge([{ g: B.lods[2]!, head: false }, { g: H.lods[2]!, head: true, lift: J }]); yield; const far = coarse(low.clone(), 0.11, true); yield;
     yield* this.poses(i, B, 0); this.shapes[i] = { lods: [mid, low, far], cloth: b, face: h, mean: B.mean, hair: Math.max(H.hair, 0.05), size: (1.406 / B.joints[6]![1]!) * (B.sex === 'female' && B.cast < 3 ? 0.945 : 1) * (B.cast === 3 ? 0.74 : B.cast === 4 ? 1.21 : 1), dark: H.race === 'african', woman: B.sex === 'female' };
   }
   private *kin(k: number): Generator<void, void> {
     let B = kinBody(this.P, k, 0); while (!B) { yield; B = kinBody(this.P, k, 0); }
     // Those of them who have crests have all the same one, at this distance: whoever has somebody's own face is drawn by the city.
     const sort = kinSelf(k, 77).sort, s0 = sort & 3, s1 = sort >> 2, has = (i: number, g: THREE.BufferGeometry) => { const a = g.getAttribute('aKin'); if (!a) return true; const m = Math.round(a.getX(i)), p = m & 15, q = m >> 4; return (p === 0 || ((p >> s0) & 1) === 1) && (q === 0 || ((q >> s1) & 1) === 1); };
-    const near = merge([{ g: B.lods[1]!, head: false }], has); yield; const low = merge([{ g: B.lods[2]!, head: false }], has); yield; const far = coarse(low.clone(), 0.09); yield; yield* this.poses(SHAPES + k, B, k + 1);
+    const near = merge([{ g: B.lods[1]!, head: false }], has); yield; const low = merge([{ g: B.lods[2]!, head: false }], has); yield; const far = coarse(low.clone(), 0.115, true); yield; yield* this.poses(SHAPES + k, B, k + 1);
     this.shapes[SHAPES + k] = { lods: [near, low, far], cloth: B.cloth, face: 0, mean: B.mean, hair: 1, size: B.size, dark: false, woman: B.sex === 'female' };
   }
   private *poses(layer: number, B: BodyPart, kin: number): Generator<void, void> {

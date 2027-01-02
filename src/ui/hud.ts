@@ -329,7 +329,7 @@ export class Hud {
     const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 186 : innerHeight - 146, told = this.hint.textContent ? innerWidth / 2 : -1e4;
     // Nor over what somebody is saying, the name of the place, or the name of the street under the round map.
     const words: DOMRect[] = []; if (this.walking) { if (this.bark.classList.contains('on')) words.push(this.bark.getBoundingClientRect()); if (this.banner.classList.contains('on')) words.push(this.bannerT.getBoundingClientRect(), this.bannerS.getBoundingClientRect()); if (map) words.push(new DOMRect(0, map.b - 10, map.r, 62)); }
-    const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
+    const used: [x: number, y: number, wide: number][] = this.goalT.textContent ? [[innerWidth - 210, 118, 130], [innerWidth - 90, 118, 130]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);
       const d = v.length();
@@ -358,7 +358,7 @@ export class Hud {
       // Earlier markers win; later ones that would overlap lose their text, and a bare mark that nobody can read is no mark at all.
       const wide = 22 + 8 * Math.max(m.label.length, (m.sub ?? '').length, 5), over = words.length > 0 && m.kind !== 'foe' && words.some((r) => px - (off ? wide / 2 : 8) < r.right + 6 && px + wide > r.left - 6 && py - 16 < r.bottom && py + 30 > r.top);
       if (over && (m.kind === 'poi' || m.kind === 'job' || m.kind === 'person')) continue;
-      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b]) => Math.abs(a - px) < (this.walking ? Math.max(130, wide) : 130) && Math.abs(b - py) < 36));
+      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b, w]) => Math.abs(a - px) < Math.max(130, a < px ? w : wide) && Math.abs(b - py) < 36));
       if (clash && m.kind === 'poi' && this.walking) continue;
       const g = this.goalBox, under = !!g && py > g.t - 26 && py < g.b + 14 && px > g.l - 14 - 8 * Math.max(m.label.length, (m.sub ?? '').length, 5);
       seen.add(m.key);
@@ -385,7 +385,7 @@ export class Hud {
       e.label.style.display = clash || under ? 'none' : '';
       // With a weapon up, nothing written stands in the way of the crosshair.
       e.root.classList.toggle('aside', this.sighting && m.kind !== 'foe' && Math.abs(py - innerHeight / 2) < 48 && px > innerWidth / 2 - 190 && px < innerWidth / 2 + 60);
-      if (!clash) used.push([px, py]);
+      if (!clash) used.push([px, py, wide]);
       setText(e.name, m.label);
       setText(e.sub, m.sub ?? fmtDist(d));
     }

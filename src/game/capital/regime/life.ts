@@ -16,6 +16,7 @@ import { awaited, finaleNow, onFinale, stillWaiting } from '../palace/finale';
 import { onReign, reignOf } from '../reign';
 import { ON, payFor } from './jobs';
 import { PALL } from './decrees';
+import { aloft } from '../aloft';
 import { enlisted, finish, mind, regimeOf, rename, slip, turn } from './office';
 import { DOORS, Doorstep, Guards, March, Officer, Statue, corner as doorAt, here, paved } from './street';
 import { PASSING } from './words';
@@ -34,7 +35,7 @@ export class Life implements Layer {
     for (const q of this.all()) q.update(dt, c); if (ON.run) ON.run.t += dt; if (c.feet && !c.room) this.walked += dt; this.escort(dt); this.shine(dt); if ((this.tick -= dt) > 0) return; this.tick = 0.8; this.near.copy(c.near); mind(c); rename(c);
     const s = regimeOf(c), R = reignOf(c), out = !!c.feet && !c.room && c.near.length() - this.body.def.radius < 3000, L = c.city?.layout, in_ = !!L && !L.empty && !!metropole(L);
     // Somebody with a card, on the first long walk that the player takes here.
-    if (this.officer?.done_) { this.officer.dispose(); this.officer = null; } if (!s.card && !s.oath && !this.officer && R.side === 'none' && !R.end && out && in_ && this.walked > 50 && c.free && c.walker && wardOf(L, this.near) && !ON.run) { const q = here(c, this.body, 'regimecard', 'An officer', 71); if (q) { this.officer = new Officer(q, this.body, c); this.walked = 0; } } if (this.officer && (R.side !== 'none' || s.card && !this.officer.acts(this.near).length && this.officer.far > 60)) { this.officer.dispose(); this.officer = null; }
+    if (this.officer?.done_) { this.officer.dispose(); this.officer = null; } if (!s.card && !s.oath && !this.officer && R.side === 'none' && !R.end && out && in_ && this.walked > 50 && c.free && c.walker && wardOf(L, this.near) && !ON.run && !aloft(c)) { const q = here(c, this.body, 'regimecard', 'An officer', 71); if (q) { this.officer = new Officer(q, this.body, c); this.walked = 0; } } if (this.officer && (R.side !== 'none' || s.card && !this.officer.acts(this.near).length && this.officer.far > 60)) { this.officer.dispose(); this.officer = null; }
     if (s.notes.includes('asked') && enlisted(c) && !R.end && !awaited() && !finaleNow()) stillWaiting('coronation');
     const on = enlisted(c) && !R.end, guard = on && R.rank() >= 4 && out && ON.run?.job !== 'parade'; if (guard && !this.guards) { const q = here(c, this.body, 'regimeguards', 'Your guards', 72); if (q) this.guards = new Guards(q, this.body, c); } else if (this.guards && (!guard || this.guards.far > 260)) { this.guards.dispose(); this.guards = null; }
     // Three doors, near the Bureau: while there is something to hand over, and for good if something has been.

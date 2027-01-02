@@ -35,6 +35,7 @@ export class Prison extends Post {
     this.finish(this.kit);
     const bk = new Kit(); bk.mat([0.3, 0.2, 0.09], K.leaf); bk.lathe([[0.02, 0], [0.75, 0], [0.9, 0.95], [0.84, 0.95], [0.7, 0.08], [0.02, 0.08]], 18); bk.mat(IRON); for (const e of [-1, 1]) bk.rod([e * 0.86, 0.9, 0], [0, 2.5, 0], 0.025, 5); this.basket = this.mesh(bk, this.group); this.basket.position.copy(A);
     const hk = new Kit(); hk.mat([0.008, 0.008, 0.01]); hk.at(0, 0, 0, () => { for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI, w = 2.6 * Math.sin(a) + 0.5 + (i % 2) * 0.3; hk.box(-3 + i * 0.75, 0, 0, 0.8, 1.2 + w, 0.12, 0.02); } }); hk.mat([0.27, 0.265, 0.26], K.wall); for (let i = 0; i < 26; i++) { const h = hash32(7, i); hk.at(-4 + (h % 80) / 10, 0, 0.8 + ((h >> 8) % 40) / 10, () => hk.box(0, -0.1, 0, 0.3 + ((h >> 4) % 9) / 9, 0.2 + ((h >> 6) % 7) / 10, 0.4, 0.05), h % 6); } this.hole = this.mesh(hk, this.group); this.hole.position.set(PEN.hole.x, this.ground(PEN.hole.x, 47.6), 47.72); this.hole.visible = false;
+    this.doors.push({ x: 0, y: this.ground(0, 49) + 5, z: 50, label: 'Visitors’ gate' }, { x: PEN.laundry.x, y: this.ground(-52, -7.4) + 3.4, z: -6, label: 'Laundry hatch', far: 30, when: () => !emptied(this.c) });
     this.later(() => this.folk()); this.patrol(); this.stop = onBreak(() => { this.was = null; this.check = 0; });
   }
   /** What they are allowed to grow. It comes up round whatever they do. */

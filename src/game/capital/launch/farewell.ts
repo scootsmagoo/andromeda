@@ -20,7 +20,7 @@ const MUSEUM = { x: 0, z: STREET.museum.z + STREET.museum.hz + 0.8 }, OFFICE = {
 /** The Street of Farewells: the last street before the ships, which has had to make a living out of it. */
 export class Farewell extends MotorPlace {
   private lookers: Public; private wave = 0;
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c); this.most = c.world.lean ? 9 : 16; this.lookers = new Public(b.lit, c.world.tex.detail, 200, c.world.pipe.depthUniforms); this.group.add(this.lookers.mesh); this.bin.push(this.lookers); this.later(() => this.street()); this.later(() => this.ends()); this.finish(this.kit); this.later(() => this.folk()); }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c); this.most = c.world.lean ? 9 : 16; this.lookers = new Public(b.lit, c.world.tex.detail, 200, c.world.pipe.depthUniforms); this.group.add(this.lookers.mesh); this.bin.push(this.lookers); this.later(() => this.street()); this.later(() => this.ends()); this.doors.push({ x: MUSEUM.x, y: 8, z: MUSEUM.z, label: 'Museum of Journeys' }, ...SHOPS.map((q) => ({ x: q.s * 23, y: 4.6, z: q.z, label: q.name, far: 45 }))); this.finish(this.kit); this.later(() => this.folk()); }
   private street() {
     const k = this.kit, g = this.ground; { const y = g(0, STREET.arch.z); k.mat(DARK).box(0, y + 9, STREET.arch.z, 24, 1.9, 0.3, 0.04); k.text(this.signs, 'The Street of Farewells', 0, y + 9.95, STREET.arch.z + 0.2, 1.15, [1, 0.72, 0.38], 2.6, 22); this.lamp(-16, y + 7.6, STREET.arch.z, WARM, 3, 14, true); this.lamp(16, y + 7.6, STREET.arch.z, WARM, 3, 14, true); }
     // Strings of lamps across it, sagging, and a good many handkerchiefs.

@@ -17,7 +17,7 @@ const BRASS: Rgb = [0.5, 0.33, 0.11], FLOOR = BOX.y + 0.04, DOOR = { x: 0, z: HA
 export class Terminal extends MotorPlace {
   private board: Flap; private lookers: Public; private at: boolean[]; private sticks: THREE.Group[] = []; private due = 0; private rattle = 0; private home = false;
   constructor(s: PlotStead, b: PlanetBody, c: Ctx) {
-    super(s, b, c); this.most = c.world.lean ? 8 : 14; this.at = diaryOf(c).to === FAIR.id ? [false, true, true, false, false, true] : [...ASFOUND]; this.home = nextLaunch(c).home;
+    super(s, b, c); this.doors.push({ x: DOOR.x, y: 5, z: DOOR.z, label: 'Departures', sub: 'The hall' }); this.most = c.world.lean ? 8 : 14; this.at = diaryOf(c).to === FAIR.id ? [false, true, true, false, false, true] : [...ASFOUND]; this.home = nextLaunch(c).home;
     this.board = new Flap(34, 6, HALL.board.w - 1, HALL.board.h - 0.5); this.board.mesh.position.set(0, HALL.board.y + HALL.board.h / 2, HALL.z1 + 6.86); this.group.add(this.board.mesh); this.bin.push(this.board); this.lookers = new Public(b.lit, c.world.tex.detail, 320, c.world.pipe.depthUniforms); this.group.add(this.lookers.mesh); this.bin.push(this.lookers);
     this.later(() => this.front()); this.later(() => this.box()); this.finish(this.kit); this.later(() => this.levers()); this.later(() => this.folk());
   }

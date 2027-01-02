@@ -6,7 +6,7 @@ import { K, Kit, Signs } from '../../../render/stationkit';
 import type { PlanetBody } from '../../../render/planet';
 import { coatOf } from '../../../universe/capital/motor/garage';
 import { vanSeed, type Van } from '../../../universe/vans';
-import type { Act, Ctx } from '../../field';
+import type { Act, Ctx, Sight } from '../../field';
 import { Garage, motorOf } from '../../motor/garage';
 import type { Soul } from '../../places/open';
 import { PlotPlace, type PlotStead } from '../kit';
@@ -15,7 +15,7 @@ import { Mile, type V3 } from './mile';
 
 /** A vehicle that only stands there, patch metres; `y` is what it stands on. */
 export interface Stood { x: number; y: number; z: number; turn: number; seed: number; coat?: number; on?: number; size?: number; d?: Dents | null; tip?: number; roll?: number; gone?: boolean; lift?: number }
-export interface Person { soul: Soul; name: string; title: string; talk(): void; chat?: readonly string[] }
+export interface Person { soul: Soul; name: string; title: string; talk(): void; chat?: readonly string[]; /** One of several: not pointed at from afar. */ quiet?: boolean }
 export type Opt = { label: string; note?: string; off?: string; pick(): void };
 export { V, K, Kit, coatOf, vanSeed };
 export type { Act, Ctx, PlotStead, PlanetBody, Rgb, V3, Van };
@@ -62,7 +62,12 @@ export abstract class MotorPlace extends PlotPlace {
     if (this.far > 110 || !this.ready || this.c.talk.isOpen) return []; const out: Act[] = []; for (const [i, p] of this.who.entries()) { const q = p.soul; if (!q.gone && q.hp > 0 && Math.hypot(q.pos.x - this.me.x, q.pos.z - this.me.z) < 4.5 && Math.abs(q.pos.y - this.me.y) < 2.5) out.push(this.act(`who${i}`, q.pos.x, q.pos.y, q.pos.z, 3, `Talk to ${p.name}`, () => p.talk())); } this.more(out); return out;
   }
   protected more(_out: Act[]) { /* Whatever else E does here. */ }
-  sights() { if (this.far > 75 || this.c.room || this.c.cars.at) return []; return this.who.filter((p) => !p.soul.gone && p.soul.hp > 0 && Math.hypot(p.soul.pos.x - this.me.x, p.soul.pos.z - this.me.z) < 42 && Math.hypot(p.soul.pos.x - this.me.x, p.soul.pos.z - this.me.z) > 4).slice(0, 5).map((p, i) => ({ key: `${this.site.id}/p${i}${p.name}`, pos: this.seat.global(p.soul.pos.x, p.soul.pos.y + 2.25, p.soul.pos.z, V()), label: p.name, sub: p.title })); }
+  /** Ways in, and whatever else one is meant to find, by name. `far` is from how many metres. */ protected doors: { x: number; y: number; z: number; label: string; sub?: string; far?: number; when?(): boolean }[] = [];
+  sights(): Sight[] {
+    if (this.far > 130 || this.c.room || this.c.cars.at) return []; const M = this.me, off = (x: number, z: number) => Math.hypot(x - M.x, z - M.z), all = this.doors.length ? this.doors.filter((d) => { const q = off(d.x, d.z); return q > 6 && q < (d.far ?? 120) && Math.abs(M.y - d.y) < 30 && (!d.when || d.when()); }).map((d): Sight => ({ key: `${this.site.id}/d${d.label}`, pos: this.seat.global(d.x, d.y, d.z, V()), label: d.label, sub: d.sub })) : [];
+    if (this.far < 100) for (const p of this.who.filter((q) => !q.quiet && !q.soul.gone && q.soul.hp > 0 && Math.abs(q.soul.pos.y - M.y) < 14 && off(q.soul.pos.x, q.soul.pos.z) < 45 && off(q.soul.pos.x, q.soul.pos.z) > 4).sort((a, b) => off(a.soul.pos.x, a.soul.pos.z) - off(b.soul.pos.x, b.soul.pos.z)).slice(0, 5 - Math.min(2, all.length))) all.push({ key: `${this.site.id}/p${p.name}`, pos: this.seat.global(p.soul.pos.x, p.soul.pos.y + 2.25, p.soul.pos.z, V()), label: p.name, sub: p.title });
+    return all;
+  }
   /** A place on the street in front for something to be brought to, and the way it points. */
   kerbside(x = 0, z = 88): { pos: V3; fwd: V3 } { return { pos: this.seat.global(x, this.ground(x, z) + 0.1, z, V()), fwd: this.seat.dirGlobal(V(1, 0, 0), V()) }; }
   override dispose() { this.rank?.dispose(); this.rank = null; super.dispose(); }

@@ -140,6 +140,7 @@ export class Throne extends PlotPlace {
   tick(dt: number) {
     const c = this.c, R = this.reign, t = c.time, end = R.end, W = watchAt(t), hang = this.hang; this.clock.value = t % 3600; const day = this.body.sunDir.dot(b.copy(this.stead.dir).applyQuaternion(this.body.quat)), night = smoothstep(0.25, -0.12, day); this.glow.value = 0.35 + 0.75 * night;
     if (this.was !== undefined && this.was !== end && !this.finale) this.dress(); if (!this.told) { this.told = 1; if (this.was !== undefined && !this.finale) this.dress(); }
+    if (this.regalia && end && !R.his) this.regalia.visible = false; /* The moment that it is over, not once everybody has gone home. */
     // The one honest thing in the building: it hangs straight, whatever the building does.
     hang.lean += ((this.S_.wedge && end !== 'straight' ? 1 : 0) - hang.lean) * damp(0.5, dt); if (!hang.hold) hang.swing += ((end === 'free' ? 1 : 0) - hang.swing) * damp(0.2, dt); hang.t += dt; for (const g of [this.weight, this.rope]) { g.rotation.z = -0.0043 * hang.lean + 0.0002 * Math.sin(t * 0.31); g.rotation.x = 0.0155 * hang.swing * Math.sin(hang.t * 0.24); } this.weight.position.y = this.rope.position.y = F - hang.drop; this.line.visible = hang.drop < 1;
     this.table.update(t, 0.55 + 0.5 * night); this.table.points.visible = this.me.y > F - 300 || this.far > 400;

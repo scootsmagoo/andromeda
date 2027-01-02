@@ -20,12 +20,12 @@ import { Jobs } from './jobs';
 import { EV, another, evidence, notice, stacks } from './save';
 import { PASSING, PASSING_FREE, PASSING_HIS } from './words';
 
-type Chunk = { solid: Kit; late: Kit; lamps: Lamp[]; y: number; a: number };
+type Chunk = { solid: Kit; fine?: Kit; late: Kit; lamps: Lamp[]; y: number; a: number };
 const Q = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler(), a = V(), b = V();
 
 /** Stack Forty, lived in. */
 export class Hive extends PlotPlace {
-  readonly tall = new Tall(); readonly signs = new Signs(1024, 1024); readonly rng2: Rng; private late: THREE.Mesh[] = []; private wash: { m: THREE.InstancedMesh; at: Float32Array }[] = []; private swing!: THREE.Group; readonly cage = new THREE.Group(); private ball!: THREE.Mesh;
+  readonly tall = new Tall(); readonly signs = new Signs(1024, 1024); readonly rng2: Rng; private late: THREE.Mesh[] = []; /** Flowerpots and the like, by half floors: shown to whoever is near enough to see one. */ private fine: THREE.Mesh[] = []; private eyed = 0; private wash: { m: THREE.InstancedMesh; at: Float32Array }[] = []; private swing!: THREE.Group; readonly cage = new THREE.Group(); private ball!: THREE.Mesh;
   /** The lift: where it is, where it is going, and how fast. */ readonly lift = { y: 0.12, to: 0.12, v: 0, wait: 0 }; private slab = { x: LIFT.x, z: 0, r: 0, hx: LIFT.half, hz: LIFT.half, y: 0.12 }; private walls = [[0, 1], [0, -1], [-1, 0]].map(([x, z]) => ({ x: LIFT.x + x! * LIFT.half, z: z! * LIFT.half, r: 0, hx: x ? 0.06 : LIFT.half, hz: z ? 0.06 : LIFT.half, y0: 0, y1: 1.2 })); private rails = [[0, 1], [0, -1], [-1, 0]].map(([x, z]) => ({ x: LIFT.x + x! * LIFT.half, z: z! * LIFT.half, r: 0, hx: x ? 0.06 : LIFT.half, hz: z ? 0.06 : LIFT.half, y0: 0, y1: 1.2 })); private lid = { x: LIFT.x, z: 0, r: 0, hx: LIFT.half + 0.1, hz: LIFT.half + 0.1, y: 2.82 }; private gate = { x: LIFT.x + LIFT.half, z: 0, r: 0, hx: 0.06, hz: LIFT.half, y0: -99, y1: -98 };
   private kick = { p: V(0, 0, 0), v: V(), home: [0, 0] as [number, number], cheer: 0 }; readonly jobs: Jobs; readonly band: Band; private din = 1; private tune = 0; readonly cast: { s: Soul; name: string; title: string; talk: () => void; line?: string }[] = []; private strollers: { s: Soul; t: number; d: 1 | -1; u: number }[] = []; private kids: Soul[] = []; private spoke = 0; private sworn = new Set<string>(); private up = false; readonly s;
   constructor(stead: PlotStead, body: PlanetBody, c: Ctx) {
@@ -37,16 +37,16 @@ export class Hive extends PlotPlace {
 
   private *raise(q: number): Generator<void> {
     yield* hiveSolids(this.tall); this.tall.loose.slab(this.slab); this.tall.loose.slab(this.lid); for (const w of this.walls) this.tall.loose.box(w); for (const w of this.rails) this.tall.loose.box(w); this.tall.loose.box(this.gate); this.tall.reach = Math.max(this.tall.reach, 120); this.tall.loose.reach = 120;
-    const r = this.rng2, HALF = 2, chunks: Chunk[] = Array.from({ length: (TURNS + 1) * HALF }, (_, i) => ({ solid: new Kit(), late: new Kit(), lamps: [], y: high(i / HALF), a: 0 })), of = (t: number) => chunks[Math.min(chunks.length - 1, Math.floor(t * HALF))]!, art = (x: Chunk): Art => ({ k: x.solid, b: x.late, signs: this.signs, lamps: x.lamps });
+    const r = this.rng2, HALF = 2, chunks: Chunk[] = Array.from({ length: (TURNS + 1) * HALF }, (_, i) => ({ solid: new Kit(), fine: new Kit(), late: new Kit(), lamps: [], y: high(i / HALF), a: 0 })), of = (t: number) => chunks[Math.min(chunks.length - 1, Math.floor(t * HALF))]!, art = (x: Chunk): Art => ({ k: x.solid, f: x.fine, b: x.late, signs: this.signs, lamps: x.lamps });
     for (let k = 0; k < TURNS; k++) for (let i = 0; i < PIECES; i++) { street(art(of(k + i / PIECES)), k, i, r); if (i % 9 === 8) yield; }
     // Fronts at street level. The doors one may knock at come first and the rest take what room is left.
     const doors = Object.entries(DOORS) as [DoorId, number][], cocks = RISER.cocks; for (let k = 0; k < TURNS; k++) { const n = Math.round((TAU * inner(k + 0.5)) / 5.1); for (let i = 0; i < n; i++) { const t = k + (i + 0.5) / n, w = (TAU * inner(t)) / n, d = doors.find(([, e]) => Math.abs(e - t) < 0.5 / n), off = d ? d[1] : t; if (cocks.some((e) => Math.abs(e - t) * TAU * inner(t) < 2.2)) continue; front(art(of(t)), off, w * 0.97, r.seed(), d ? d[0] : null); } yield; }
     let n = 0; for (const list of cabins(hash32(this.stead.seed, 0xcab), q)) { const x = art(of(list[0] ? Math.max(0, list[0].t - 0.5) : 0)); for (const c of list) cabin(x, c, q < 0.7 && c.seed % 2 === 0); if (++n % 3 === 0) yield; }
     const top = chunks[chunks.length - 1]!; summit(art(top), r); yield; const pk = PEAKS.map(() => ({ solid: new Kit(), late: new Kit(), lamps: [] as Lamp[], y: 0, a: 0 })); for (const [i, p] of PEAKS.entries()) { peakTop(art(pk[i]!), p.id, r); yield; } const fit = { solid: new Kit(), late: new Kit(), lamps: [] as Lamp[], y: 0, a: 0 }; yield* fittings(art(fit), r);
-    const all = [...chunks, ...pk, fit], lamps = all.flatMap((x) => x.lamps); this.lamps.push(...lamps);
+    const all: Chunk[] = [...chunks, ...pk, fit], lamps = all.flatMap((x) => x.lamps); this.lamps.push(...lamps);
     for (const x of all) { // Each corner hears from the lamps of its own floors, and no others.
-      for (const k of [x.solid, x.late]) { if (!k.nv) continue; for (let i = 0; i < k.nv; i += 1200) { let y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const to = Math.min(k.nv, i + 1200); for (let j = i; j < to; j++) { const X = k.pos[j * 3]!, Y = k.pos[j * 3 + 1]!, Z = k.pos[j * 3 + 2]!; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; } lampLight(k, lamps.filter((l) => l.y > y0 - l.r && l.y < y1 + l.r && l.x > x0 - l.r && l.x < x1 + l.r && l.z > z0 - l.r && l.z < z1 + l.r), 0.012, i, to); if (i % 4800 === 0) yield; }
-        const m = this.mesh(k, undefined, this.mat, x !== fit); m.geometry.computeBoundingSphere(); if (k === x.late) { m.castShadow = false; this.late.push(m); } yield; } }
+      for (const k of [x.solid, x.fine, x.late]) { if (!k?.nv) continue; for (let i = 0; i < k.nv; i += 1200) { let y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const to = Math.min(k.nv, i + 1200); for (let j = i; j < to; j++) { const X = k.pos[j * 3]!, Y = k.pos[j * 3 + 1]!, Z = k.pos[j * 3 + 2]!; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; } lampLight(k, lamps.filter((l) => l.y > y0 - l.r && l.y < y1 + l.r && l.x > x0 - l.r && l.x < x1 + l.r && l.z > z0 - l.r && l.z < z1 + l.r), 0.012, i, to); if (i % 4800 === 0) yield; }
+        const m = this.mesh(k, undefined, this.mat, x !== fit); m.geometry.computeBoundingSphere(); if (k === x.late) { m.castShadow = false; this.late.push(m); } if (k === x.fine) { m.visible = false; this.fine.push(m); } yield; } }
     yield; this.movers(); yield; this.laundry(r); yield; this.populate(r); this.lights(); this.clear([{ x: 0, z: 0, r: 86 }]); this.up = true; this.around();
   }
   /** Things that move by themselves: the lift, the crane's load, the bell, the ball. */
@@ -97,12 +97,13 @@ export class Hive extends PlotPlace {
   private was = -1;
   tick(dt: number) {
     if (!this.up) return; const c = this.c, me = this.me, near = this.far < 130 && !c.room; if (this.grip !== this.was) { this.was = this.grip; this.around(); } this.spoke -= dt;
-    this.swing.rotation.set(0.05 * Math.sin(this.t * 0.6), 0.3 * Math.sin(this.t * 0.11), 0.07 * Math.sin(this.t * 0.47)); if (c.room) return; this.jobs.tick(dt); this.ride(dt); this.flap(dt); if (!near) return;
+    this.swing.rotation.set(0.05 * Math.sin(this.t * 0.6), 0.3 * Math.sin(this.t * 0.11), 0.07 * Math.sin(this.t * 0.47)); if (c.room) return; this.eye(dt); this.jobs.tick(dt); this.ride(dt); this.flap(dt); if (!near) return;
     for (const q of this.strollers) if (!q.s.gone && !q.s.goal && Math.abs(q.s.pos.y - me.y) < 40) { if (q.t > TURNS - 0.06) q.d = -1; if (q.t < 0.05) q.d = 1; q.t = clamp(q.t + (q.d * 3.4) / (TAU * outer(q.t)), 0.03, TURNS - 0.03); const p = spot(q.t, clamp(q.u + 0.12 * Math.sin(q.t * 40), 0.2, 0.84)); q.s.goal = V(p.x, p.y, p.z); }
     this.game(dt); this.noise(dt);
     for (const p of this.cast) if (p.line && !this.sworn.has(p.name) && c.free && !p.s.gone && this.spoke <= 0 && p.s.pos.distanceTo(me) < 7) { this.sworn.add(p.name); this.spoke = 6; c.shout(p.name, p.line); }
     if (this.spoke < -14 && c.free) { const s = this.strollers.find((q) => !q.s.gone && !q.s.spared && q.s.pos.distanceTo(me) < 5); if (s) { this.spoke = 0; const free = this.grip < 25, L = free ? PASSING_FREE : this.grip > 60 && Math.random() < 0.3 ? PASSING_HIS : PASSING; c.shout(properName(new Rng(s.s.seed)), L[Math.floor(Math.random() * L.length)]!); } }
   }
+  private eye(dt: number) { if ((this.eyed -= dt) > 0) return; this.eyed = 0.25; const me = this.me; for (const m of this.fine) { const s = m.geometry.boundingSphere!, d = s.center.distanceTo(me) - s.radius; m.visible = d < (m.visible ? 62 : 54); m.castShadow = d < 12; } }
   /** The lift, and whoever is in it. */
   private ride(dt: number) {
     const L = this.lift, w = this.c.walker, me = this.me, on = !!w && !!this.c.feet && Math.abs(me.x - LIFT.x) < LIFT.half + 0.1 && Math.abs(me.z) < LIFT.half + 0.1 && me.y > L.y - 0.4 && me.y < L.y + 1.5; if (!this.jobs.hung) { const d = L.to - L.y; if (Math.abs(d) > 0.02) { const top = Math.min(11, Math.sqrt(2 * 4 * Math.abs(d)) + 0.25); L.v += (Math.sign(d) * top - L.v) * damp(2.4, dt); const step = Math.abs(d) <= Math.abs(L.v * dt) ? d : L.v * dt; L.y += step; if (on) { w!.pos.addScaledVector(a.copy(w!.pos).normalize(), step); } if (Math.abs(L.to - L.y) <= 0.02) { L.y = L.to; L.v = 0; this.c.audio.rap('metal', this.hear(LIFT.x, L.y, 0), 0.7); } } else L.v = 0; }

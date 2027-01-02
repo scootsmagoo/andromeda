@@ -6,58 +6,59 @@ import { K, type Kit, type Signs } from '../stationkit';
 
 /** Stack Forty from close by: what the skyline's drums and boxes cannot show. Each piece goes into whatever kit it is given, in patch metres. */
 type P3 = [number, number, number];
-export interface Art { /** What is always there. */ k: Kit; /** Lights of homes that are empty again once there is room elsewhere. */ b: Kit; signs: Signs; lamps: Lamp[] }
+export interface Art { /** What is always there. */ k: Kit; /** What is too small to see from across the street: pots, rails, goods on a counter. Goes in with the rest if there is no such kit. */ f?: Kit; /** Lights of homes that are empty again once there is room elsewhere. */ b: Kit; signs: Signs; lamps: Lamp[] }
 export const STEEL: Rgb = [0.13, 0.12, 0.115], PLANK: Rgb = [0.23, 0.14, 0.075], CONCRETE: Rgb = [0.3, 0.285, 0.26], BRASS: Rgb = [0.42, 0.27, 0.08], LEAF: Rgb = [0.1, 0.24, 0.05], CREAM: Rgb = [0.62, 0.54, 0.4];
 const GLOW: readonly Rgb[] = [[1, 0.62, 0.26], [1, 0.72, 0.38], [1, 0.5, 0.18], [1, 0.8, 0.52], [0.45, 0.72, 1], [1, 0.42, 0.34], [0.72, 1, 0.5], [1, 0.66, 0.3]];
 const NEON: readonly Rgb[] = [[1, 0.2, 0.3], [0.15, 0.8, 1], [1, 0.65, 0.1], [0.4, 1, 0.35], [0.9, 0.3, 1]];
 export const CLOTHS: readonly Rgb[] = [[0.7, 0.66, 0.56], [0.62, 0.12, 0.09], [0.12, 0.3, 0.46], [0.7, 0.46, 0.1], [0.2, 0.4, 0.22], [0.55, 0.22, 0.42]];
 const dull = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k], flat = (k: Kit, x0: number, y0: number, x1: number, y1: number, z: number) => k.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
+const both2 = (k: Kit, f: Kit, x: number, y: number, z: number, r: number, draw: () => void) => { if (f === k) k.at(x, y, z, draw, r); else k.at(x, y, z, () => f.at(x, y, z, draw, r), r); };
 const both = (k: Kit, a: P3, b: P3, c: P3, d: P3) => { k.quad(a, b, c, d); k.quad(d, c, b, a); };
 
 /** One home's outside: a box out of a wall, with somebody in it. */
 export function cabin(A: Art, c: Cabin, plain: boolean) {
-  const { k } = A, r = new Rng(c.seed), p = spot(c.t, 1), W = c.w / 2, H = c.h, D = c.out, hue = RUST[c.c]!, g = r.pick(GLOW);
-  k.at(p.x, c.y, p.z, () => {
+  const { k } = A, f = A.f ?? k, r = new Rng(c.seed), p = spot(c.t, 1), W = c.w / 2, H = c.h, D = c.out, hue = RUST[c.c]!, g = r.pick(GLOW);
+  both2(k, f, p.x, c.y, p.z, p.r, () => {
     k.mat(dull(hue, r.range(0.55, 1.1)), c.kind % 3 === 0 ? K.hull : c.kind % 3 === 1 ? K.metal : K.wall, c.seed % 31);
     flat(k, -W, 0, W, H, D); k.quad([W, 0, D], [W, 0, -0.6], [W, H, -0.6], [W, H, D]); k.quad([-W, 0, -0.6], [-W, 0, D], [-W, H, D], [-W, H, -0.6]); k.quad([-W, H, D], [W, H, D], [W, H, -0.6], [-W, H, -0.6]); if (D > 0.5) k.quad([-W, 0, -0.6], [W, 0, -0.6], [W, 0, D], [-W, 0, D]);
     const ww = W * r.range(0.3, 0.62), wx = r.range(-1, 1) * (W - ww - 0.25), y0 = 0.85, y1 = Math.min(H - 0.3, r.range(1.75, 2.1)), z = D + 0.03;
     const q = c.lit === 2 ? A.b : k; if (c.lit) { q.glow(g, c.lit === 2 ? 0.95 : 1.15); if (q === k) flat(k, wx - ww, y0, wx + ww, y1, z); else q.at(p.x, c.y, p.z, () => flat(q, wx - ww, y0, wx + ww, y1, z), p.r); }
     if (c.lit !== 1) { k.mat([0.02, 0.025, 0.03], K.glass); flat(k, wx - ww, y0, wx + ww, y1, z - 0.012); }
-    if (plain) return; k.mat(dull(CREAM, 0.5)); k.box(wx, y0 - 0.1, D + 0.07, ww * 2 + 0.2, 0.08, 0.2); flat(k, wx - 0.035, y0, wx + 0.035, y1, z + 0.02);
+    if (plain) return; f.mat(dull(CREAM, 0.5)); f.box(wx, y0 - 0.1, D + 0.07, ww * 2 + 0.2, 0.08, 0.2); flat(f, wx - 0.035, y0, wx + 0.035, y1, z + 0.02);
     switch (c.kind) {
       case 0: case 6: { // A balcony, and a garden in tins.
-        const bw = Math.min(W - 0.1, ww + 0.5); k.mat(STEEL).box(wx, 0.02, D + 0.5, bw * 2, 0.07, 1); for (const y of [0.5, 0.95]) k.box(wx, y, D + 0.98, bw * 2, 0.04, 0.04); for (const s of [-1, 1]) { k.box(wx + s * bw, 0.5, D + 0.5, 0.04, 0.5, 1); } for (let i = 0; i < 4; i++) { const x = wx + (i - 1.5) * bw * 0.45; k.mat(r.pick(RUST)).box(x, 0.09, D + 0.84, 0.24, 0.24, 0.2); k.mat(dull(LEAF, r.range(0.7, 1.9)), K.leaf).ball(x, 0.48, D + 0.84, r.range(0.18, 0.34), 5); } break; }
-      case 1: k.mat([0.55, 0.55, 0.52]); k.at(W * 0.6, H - 0.5, D + 0.5, () => k.lathe([[0.02, 0], [0.3, 0.06], [0.46, 0.2], [0.44, 0.2], [0.02, 0.03]], 8), 0, 1 + r.range(-0.4, 0.4), 0); k.mat(STEEL).box(W * 0.6, H - 0.62, D + 0.22, 0.05, 0.05, 0.5); break;
-      case 2: k.mat([0.5, 0.49, 0.45], K.radiator).box(-wx * 0.9, 0.3, D + 0.22, 0.8, 0.5, 0.42); k.mat(STEEL).box(-wx * 0.9 + 0.3, -1.3, D + 0.1, 0.05, 1.6, 0.05); break;
-      case 3: for (const s of [-1, 1]) { k.mat(dull(r.pick(CLOTHS), 0.6)); k.box(wx + s * (ww + 0.22), y0 - 0.02, D + 0.05, 0.4, y1 - y0 + 0.04, 0.05); } break;
-      case 4: case 9: k.mat(dull(r.pick(CLOTHS), 0.8), K.leaf); k.quad([wx - ww - 0.15, y1 + 0.02, D + 0.75], [wx + ww + 0.15, y1 + 0.02, D + 0.75], [wx + ww + 0.15, y1 + 0.36, D + 0.02], [wx - ww - 0.15, y1 + 0.36, D + 0.02]); break;
-      case 5: k.mat(r.pick([STEEL, BRASS, [0.1, 0.2, 0.26]])).box(W - 0.22, -0.3, D + 0.1, 0.14, H + 0.5, 0.14); k.box(W - 0.7, H * 0.4, D + 0.1, 1, 0.12, 0.12); break;
+        const bw = Math.min(W - 0.1, ww + 0.5); f.mat(STEEL).box(wx, 0.02, D + 0.5, bw * 2, 0.07, 1); for (const y of [0.5, 0.95]) f.box(wx, y, D + 0.98, bw * 2, 0.04, 0.04); for (const s of [-1, 1]) { f.box(wx + s * bw, 0.5, D + 0.5, 0.04, 0.5, 1); } for (let i = 0; i < 4; i++) { const x = wx + (i - 1.5) * bw * 0.45; f.mat(r.pick(RUST)).box(x, 0.09, D + 0.84, 0.24, 0.24, 0.2); f.mat(dull(LEAF, r.range(0.7, 1.9)), K.leaf).ball(x, 0.48, D + 0.84, r.range(0.18, 0.34), 5); } break; }
+      case 1: f.mat([0.55, 0.55, 0.52]); f.at(W * 0.6, H - 0.5, D + 0.5, () => f.lathe([[0.02, 0], [0.3, 0.06], [0.46, 0.2], [0.44, 0.2], [0.02, 0.03]], 8), 0, 1 + r.range(-0.4, 0.4), 0); f.mat(STEEL).box(W * 0.6, H - 0.62, D + 0.22, 0.05, 0.05, 0.5); break;
+      case 2: f.mat([0.5, 0.49, 0.45], K.radiator).box(-wx * 0.9, 0.3, D + 0.22, 0.8, 0.5, 0.42); f.mat(STEEL).box(-wx * 0.9 + 0.3, -1.3, D + 0.1, 0.05, 1.6, 0.05); break;
+      case 3: for (const s of [-1, 1]) { f.mat(dull(r.pick(CLOTHS), 0.6)); f.box(wx + s * (ww + 0.22), y0 - 0.02, D + 0.05, 0.4, y1 - y0 + 0.04, 0.05); } break;
+      case 4: case 9: f.mat(dull(r.pick(CLOTHS), 0.8), K.leaf); f.quad([wx - ww - 0.15, y1 + 0.02, D + 0.75], [wx + ww + 0.15, y1 + 0.02, D + 0.75], [wx + ww + 0.15, y1 + 0.36, D + 0.02], [wx - ww - 0.15, y1 + 0.36, D + 0.02]); break;
+      case 5: f.mat(r.pick([STEEL, BRASS, [0.1, 0.2, 0.26]])).box(W - 0.22, -0.3, D + 0.1, 0.14, H + 0.5, 0.14); f.box(W - 0.7, H * 0.4, D + 0.1, 1, 0.12, 0.12); break;
       case 7: { const a = A.lamps; k.glow(g, 3).box(-W * 0.7, H - 0.5, D + 0.25, 0.16, 0.16, 0.16); void a; break; }
       case 8: { const n = r.pick(NEON); k.glow(n, 1.6); const x = W * 0.72, h = r.range(0.7, 1.5); k.box(x, 0.5, D + 0.14, 0.08, h, 0.1); k.box(x - 0.2, 0.5 + h, D + 0.14, 0.48, 0.08, 0.1); break; }
-      default: if (r.chance(0.5)) { k.mat(dull(LEAF, 1.2), K.leaf); for (let i = 0; i < 3; i++) k.ball(wx + (i - 1) * ww * 0.8, y0 + 0.04 - i * 0.05, D + 0.2, 0.16, 5); }
+      default: if (r.chance(0.5)) { f.mat(dull(LEAF, 1.2), K.leaf); for (let i = 0; i < 3; i++) f.ball(wx + (i - 1) * ww * 0.8, y0 + 0.04 - i * 0.05, D + 0.2, 0.16, 5); }
     }
-  }, p.r);
+  });
 }
 
 /** Ground floors: what stands along the wall of the street at `t`, `w` metres of it. Returns what it is. */
 export function front(A: Art, t: number, w: number, seed: number, door: string | null): string {
-  const { k } = A, r = new Rng(seed), p = spot(t, 0), W = w / 2, H = 3.45, hue = r.pick(RUST), q = r.next(), sort = door ? 'home' : q < 0.3 ? 'home' : q < 0.66 ? 'shop' : q < 0.82 ? 'shutter' : 'works', g = r.pick(GLOW);
-  k.at(p.x, p.y, p.z, () => {
+  const { k } = A, f = A.f ?? k, r = new Rng(seed), p = spot(t, 0), W = w / 2, H = 3.45, hue = r.pick(RUST), q = r.next(), sort = door ? 'home' : q < 0.3 ? 'home' : q < 0.66 ? 'shop' : q < 0.82 ? 'shutter' : 'works', g = r.pick(GLOW);
+  both2(k, f, p.x, p.y, p.z, p.r, () => {
     // Each keeps to its own level, as a house on a hill does, with a plinth to take up the slope.
     k.mat(dull(hue, 0.8), r.chance(0.5) ? K.wall : K.metal, seed % 29); flat(k, -W, -0.6, W, H, 0.02); k.mat(STEEL).box(0, H - 0.1, 0.1, w, 0.16, 0.3);
     if (sort === 'home') {
       const c: Rgb = door ? [0.06, 0.3, 0.33] : r.pick([[0.34, 0.07, 0.05], [0.08, 0.2, 0.28], [0.3, 0.2, 0.05], [0.1, 0.22, 0.1]] as Rgb[]), x = -W * 0.35; k.mat(CREAM).box(x, -0.1, 0.05, 1.2, 2.3, 0.12); k.mat(c).box(x, -0.05, 0.1, 0.96, 2.1, 0.1); k.mat(BRASS).box(x + 0.34, 0.95, 0.17, 0.07, 0.07, 0.06); k.glow([1, 0.7, 0.34], door ? 6 : 2.4).box(x, 2.28, 0.2, door ? 0.4 : 0.22, 0.14, 0.16);
       k.glow(g, 1.1); flat(k, W * 0.16, 0.95, W * 0.8, 2.05, 0.05); k.mat(CREAM); flat(k, W * 0.46, 0.95, W * 0.5, 2.05, 0.07); k.mat(dull(r.pick(CLOTHS), 0.7), K.leaf); both(k, [W * 0.16, 1.2, 0.08], [W * 0.34, 1.2, 0.08], [W * 0.34, 2.05, 0.08], [W * 0.16, 2.05, 0.08]);
-      for (let i = 0; i < 3; i++) { k.mat(r.pick(RUST)).box(W * (0.2 + i * 0.27), 0, 0.28, 0.3, 0.28, 0.3); k.mat(dull(LEAF, r.range(0.8, 2)), K.leaf).ball(W * (0.2 + i * 0.27), 0.5, 0.28, r.range(0.2, 0.36), 6); }
+      for (let i = 0; i < 3; i++) { f.mat(r.pick(RUST)).box(W * (0.2 + i * 0.27), 0, 0.28, 0.3, 0.28, 0.3); f.mat(dull(LEAF, r.range(0.8, 2)), K.leaf).ball(W * (0.2 + i * 0.27), 0.5, 0.28, r.range(0.2, 0.36), 6); }
       if (door) A.lamps.push({ ...at(p, x, 2.2, 0.7), c: [1, 0.7, 0.36], p: 5, r: 9, far: true });
     } else if (sort === 'shop') {
       const n = r.pick(NEON), c = dull(r.pick(CLOTHS), 0.85), c2 = CLOTHS[0]!; k.glow([1, 0.76, 0.46], 1.5); flat(k, -W + 0.25, 0.9, W - 0.25, 2.5, 0.04); k.mat(PLANK).box(0, 0, 0.45, w - 0.4, 0.95, 0.75, 0.02); k.mat(dull(PLANK, 0.7)); for (const y of [1.5, 2.05]) k.box(0, y, 0.2, w - 0.6, 0.05, 0.28);
-      for (let i = 0; i < 9; i++) { const x = -W + 0.5 + ((w - 1) * i) / 8; k.mat(r.pick(RUST), K.leaf).box(x, 0.95, 0.5 + r.range(-0.1, 0.1), 0.34, r.range(0.12, 0.34), 0.34); if (i % 2) k.mat(r.pick(CLOTHS)).box(x, i % 4 === 1 ? 1.55 : 2.1, 0.2, 0.22, 0.26, 0.2); }
+      for (let i = 0; i < 9; i++) { const x = -W + 0.5 + ((w - 1) * i) / 8; f.mat(r.pick(RUST), K.leaf).box(x, 0.95, 0.5 + r.range(-0.1, 0.1), 0.34, r.range(0.12, 0.34), 0.34); if (i % 2) f.mat(r.pick(CLOTHS)).box(x, i % 4 === 1 ? 1.55 : 2.1, 0.2, 0.22, 0.26, 0.2); }
       for (let i = 0; i < 6; i++) { k.mat(i % 2 ? c : c2, K.leaf); const a = -W + (w * i) / 6, b = a + w / 6; both(k, [a, 2.45, 1.45], [b, 2.45, 1.45], [b, 3.05, 0.05], [a, 3.05, 0.05]); both(k, [a, 2.24, 1.47], [b, 2.24, 1.47], [b, 2.45, 1.45], [a, 2.45, 1.45]); }
       k.at(0, 3.42, 0.25, () => { k.mat([0.03, 0.03, 0.035]).box(0, 0, 0, w * 0.8, 0.62, 0.16); k.text(A.signs, r.pick(SHOPS), 0, 0.31, 0.1, 0.42, n, 3, w * 0.74); }); A.lamps.push({ ...at(p, 0, 2.2, 0.9), c: [1, 0.72, 0.4], p: 4.5, r: 8, far: r.chance(0.5) }, { ...at(p, 0, 3.7, 0.9), c: n, p: 2.5, r: 6 });
     } else if (sort === 'shutter') { k.mat([0.24, 0.25, 0.26], K.radiator); flat(k, -W + 0.3, 0, W - 0.3, 2.6, 0.06); k.mat(STEEL).box(0, 2.6, 0.2, w - 0.4, 0.4, 0.34); k.mat(PLANK).box(W * 0.5, 0, 0.5, 0.7, 0.6, 0.6, 0.02); k.box(W * 0.42, 0.6, 0.45, 0.5, 0.44, 0.5, 0.02); }
-    else { k.mat([0.05, 0.05, 0.055]); flat(k, -W + 0.3, 0, W - 0.3, 2.7, 0.04); k.glow([1, 0.5, 0.16], 1.6).box(0, 2.45, 0.1, w * 0.5, 0.07, 0.07); k.mat(BRASS); for (let i = 0; i < 4; i++) k.at(-W + 0.6 + i * 0.55, 0, 0.35, () => k.lathe([[0.2, 0], [0.2, 0.8 + 0.3 * (i % 2)], [0.06, 1.1 + 0.3 * (i % 2)]], 8)); k.mat(STEEL).box(W * 0.45, 0, 0.5, 1.1, 0.9, 0.6, 0.02); A.lamps.push({ ...at(p, 0, 2.3, 0.5), c: [1, 0.5, 0.2], p: 3, r: 6 }); }
-  }, p.r);
+    else { k.mat([0.05, 0.05, 0.055]); flat(k, -W + 0.3, 0, W - 0.3, 2.7, 0.04); k.glow([1, 0.5, 0.16], 1.6).box(0, 2.45, 0.1, w * 0.5, 0.07, 0.07); f.mat(BRASS); for (let i = 0; i < 4; i++) f.at(-W + 0.6 + i * 0.55, 0, 0.35, () => f.lathe([[0.2, 0], [0.2, 0.8 + 0.3 * (i % 2)], [0.06, 1.1 + 0.3 * (i % 2)]], 8)); k.mat(STEEL).box(W * 0.45, 0, 0.5, 1.1, 0.9, 0.6, 0.02); A.lamps.push({ ...at(p, 0, 2.3, 0.5), c: [1, 0.5, 0.2], p: 3, r: 6 }); }
+  });
   return sort;
 }
 const SHOPS = ['Noodles', 'Keys cut', 'Teeth', 'Lamps', 'Hats', 'Third hand', 'Buttons', 'Soup', 'Radios', 'Shoes', 'Bread', 'Hens', 'Batteries', 'Haircuts', 'Dumplings', 'Ladders', 'Beds by the hour', 'Tea', 'String', 'Fish, mostly', 'Knives', 'Kettles'];
@@ -65,13 +66,13 @@ const at = (p: { x: number; y: number; z: number; r: number }, u: number, y: num
 
 /** Ten degrees of street: deck, kerb, rail, a lamp now and then, and the underside that those below look up at. */
 export function street(A: Art, k0: number, i: number, r: Rng) {
-  const { k } = A, t0 = k0 + i / PIECES, t1 = t0 + 1 / PIECES, c = (t: number, u: number, y: number): P3 => { const p = spot(t, u); return [p.x, p.y + y, p.z]; };
+  const { k } = A, f = A.f ?? k, t0 = k0 + i / PIECES, t1 = t0 + 1 / PIECES, c = (t: number, u: number, y: number): P3 => { const p = spot(t, u); return [p.x, p.y + y, p.z]; };
   for (let j = 0; j < 2; j++) { const a = t0 + (j / 2) / PIECES, b = a + 0.5 / PIECES; k.mat(dull(r.chance(0.3) ? PLANK : CONCRETE, r.range(0.75, 1.1)), r.chance(0.4) ? K.tile : K.deck, i); k.quad(c(b, -0.05, 0), c(a, -0.05, 0), c(a, 1.06, 0), c(b, 1.06, 0)); }
   k.mat(dull(STEEL, 1.3), K.hull, 3); k.quad(c(t0, 1.06, -0.55), c(t1, 1.06, -0.55), c(t1, 1.06, 0.02), c(t0, 1.06, 0.02)); k.quad(c(t0, 0.9, -0.55), c(t1, 0.9, -0.55), c(t1, 1.06, -0.55), c(t0, 1.06, -0.55));
   for (let j = 0; j < 4; j++) { const a = t0 + j / 4 / PIECES, b = a + 0.25 / PIECES; if (gapAt((a + b) / 2, outer(a))) continue; k.mat(j % 2 ? STEEL : dull(STEEL, 0.8)); for (const y of [1, 0.55]) { const h = 0.06; k.quad(c(a, 1, y), c(b, 1, y), c(b, 1, y + h), c(a, 1, y + h)); k.quad(c(b, 0.99, y), c(a, 0.99, y), c(a, 0.99, y + h), c(b, 0.99, y + h)); } const p = spot(a, 1); k.at(p.x, p.y, p.z, () => k.box(0, -0.1, 0, 0.07, 1.14, 0.07), p.r);
-    if (r.chance(0.3)) { const q = spot((a + b) / 2, 0.95); k.at(q.x, q.y, q.z, () => { k.mat(r.pick(RUST)).box(0, -0.06, 0, 1.1, 0.4, 0.36); k.mat(dull(LEAF, r.range(0.7, 2)), K.leaf); for (let n = -1; n < 2; n++) k.ball(n * 0.36, 0.5, 0, r.range(0.2, 0.34), 5); }, q.r); } }
+    if (r.chance(0.3)) { const q = spot((a + b) / 2, 0.95); f.at(q.x, q.y, q.z, () => { f.mat(r.pick(RUST)).box(0, -0.06, 0, 1.1, 0.4, 0.36); f.mat(dull(LEAF, r.range(0.7, 2)), K.leaf); for (let n = -1; n < 2; n++) f.ball(n * 0.36, 0.5, 0, r.range(0.2, 0.34), 5); }, q.r); } }
   if (i % 3 === 1) { // A lamp on a pole, and bulbs on a wire from it to the wall.
-    const t = t0 + 0.5 / PIECES, p = spot(t, 0.97), w = spot(t, 0.02); if (!gapAt(t, outer(t))) { k.mat(STEEL); k.rod([p.x, p.y, p.z], [p.x, p.y + 3.6, p.z], 0.06, 5); k.glow([1, 0.7, 0.36], 4); k.ball(p.x, p.y + 3.55, p.z, 0.17, 6); A.lamps.push({ x: p.x, y: p.y + 3.3, z: p.z, c: [1, 0.66, 0.34], p: 7, r: 13, far: true }); const col = r.pick([[1, 0.7, 0.4], [1, 0.35, 0.2], [0.5, 0.9, 1], [1, 0.85, 0.5]] as Rgb[]); for (let n = 1; n < 7; n++) { const f = n / 7, y = p.y + 3.5 - Math.sin(f * Math.PI) * 0.5; k.glow(n % 2 ? col : [1, 0.75, 0.45], 2).box(p.x + (w.x - p.x) * f, y, p.z + (w.z - p.z) * f, 0.1, 0.13, 0.1); } } }
+    const t = t0 + 0.5 / PIECES, p = spot(t, 0.97), w = spot(t, 0.02); if (!gapAt(t, outer(t))) { k.mat(STEEL); k.rod([p.x, p.y, p.z], [p.x, p.y + 3.6, p.z], 0.06, 5); k.glow([1, 0.7, 0.36], 4); k.ball(p.x, p.y + 3.55, p.z, 0.17, 6); A.lamps.push({ x: p.x, y: p.y + 3.3, z: p.z, c: [1, 0.66, 0.34], p: 7, r: 13, far: true }); const col = r.pick([[1, 0.7, 0.4], [1, 0.35, 0.2], [0.5, 0.9, 1], [1, 0.85, 0.5]] as Rgb[]); for (let n = 1; n < 7; n++) { const h = n / 7, y = p.y + 3.5 - Math.sin(h * Math.PI) * 0.5; f.glow(n % 2 ? col : [1, 0.75, 0.45], 2).box(p.x + (w.x - p.x) * h, y, p.z + (w.z - p.z) * h, 0.1, 0.13, 0.1); } } }
   // A bracket underneath, for those who look up.
   if (i % 2 === 0) { const t = t0, a = spot(t, 1), y = a.y; k.mat(dull(STEEL, 0.9)); const q = spot(t, 1.0); k.at(q.x, y, q.z, () => { k.box(0, -0.7, -0.25, 0.16, 0.5, 0.5); }, q.r); }
 }

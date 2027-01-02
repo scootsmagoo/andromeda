@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { Skin, type Block, type Ruin, type Vol } from '../universe/cityvol';
+import { Skin, sidesOf, type Block, type Ruin, type Vol } from '../universe/cityvol';
 import { outOfBlock } from '../universe/hullhit';
 import { How, SITE, heapsAt, height, phase, volume, type Wreck } from '../universe/wreck';
 import type { City } from './city';
@@ -201,9 +201,9 @@ export class Wreckage {
     if (lean || free) {
       const C = Math.cos(q.w.a), S = Math.sin(q.w.a), k = Math.cos(lean), m = Math.sin(lean), turn = (px: number, py: number, pz: number, out: Vec3) => { const l = px * C + pz * S, n = l * k + py * m; out[0] = px + (n - l) * C; out[1] = py * k - l * m; out[2] = pz + (n - l) * S; };
       turn(x - q.x, -q.y, z - q.z, P3); x = P3[0] + q.x + q.vx; y = P3[1] + q.y - drop + q.vy; z = P3[2] + q.z + q.vz;
-      turn(1, 0, 0, X3); turn(0, 0, 1, Z3);
+      const c = Math.cos(v.a ?? 0), s = Math.sin(v.a ?? 0); turn(c, 0, s, X3); turn(-s, 0, c, Z3);
       this.turned(q.o, X3); this.turned(q.o, Z3);
-    } else { X3[0] = eu[0]; X3[1] = eu[1]; X3[2] = eu[2]; Z3[0] = ev[0]; Z3[1] = ev[1]; Z3[2] = ev[2]; }
+    } else if (v.a || v.lean) sidesOf(v, eu, ev, dir, X3, Z3); else { X3[0] = eu[0]; X3[1] = eu[1]; X3[2] = eu[2]; Z3[0] = ev[0]; Z3[1] = ev[1]; Z3[2] = ev[2]; }
     const slim = Math.min(v.hx, v.hz) < 1.6;
     sheet.put(v, eu[0] * x + dir[0] * y + ev[0] * z, eu[1] * x + dir[1] * y + ev[1] * z, eu[2] * x + dir[2] * y + ev[2] * z, X3, Z3, q.tone[i]!, lo > v.b + 0.01 ? lo : y0, hi < v.t - 0.01 ? hi : v.t, burn, slim || v.skin === Skin.Lamp ? 1 : heat * 0.47, y0, v.t);
     return v;

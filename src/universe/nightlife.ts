@@ -60,7 +60,7 @@ export interface Front { x: number; z: number; a: number; wall: boolean; h: numb
 export function frontOf(o: Pick<Block, 'vols' | 'lot' | 'lv' | 'cy'>, free: (x: number, z: number) => boolean = () => true): Front {
   const edge = o.lv / 2 - roadHalf(o.cy + 1) - 3.4; let best: Front | null = null, top = Infinity;
   for (const v of o.vols) {
-    if (v.n !== 4 || v.b > 0.3 || v.t - v.b < 4.5 || v.taper < 0.97) continue;
+    if (v.n !== 4 || v.a || v.b > 0.3 || v.t - v.b < 4.5 || v.taper < 0.97) continue;
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]] as const) {
       const half = nz ? v.hx : v.hz, deep = nz ? v.hz : v.hx; if (half < 3.1) continue;
       for (const q of [0, -0.5, 0.5]) {

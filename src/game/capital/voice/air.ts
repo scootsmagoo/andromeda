@@ -31,6 +31,7 @@ export class Air {
   get page(): string[] { const s = this.s; if (s.pt > this.clock && s.p.length === 3) return s.p.map((i) => SLUGS[i]?.t ?? ''); return this.R.end === 'straight' ? ['IT IS QUITE STRAIGHT', 'NOTHING HAPPENED', 'NOTHING IS PLANNED'] : this.mood === 'free' ? ['LEAN', 'WHAT THE OTHER PAPER SAID, AND WHY', 'FOUND: A BEND'] : ['ALL IS WELL', 'HE WAVED', 'EVERYONE AGREES, SAYS EVERYONE']; }
   says() { return SAYS.map((l, i) => l[this.s.w[i] ?? 0] ?? l[0]!); }
   has(k: string) { return this.s.k.includes(k); }
+  /** Whether anybody can stop following his page: the button has been mended, or there is no him. */ get left() { return this.has('left') || this.R.end === 'free'; }
   know(k: string) { if (!this.has(k)) { this.s.k.push(k); this.c.keep(); } }
   count(k: string, by = 0) { const n = (this.s.n[k] ?? 0) + by; if (by) { this.s.n[k] = n; this.c.keep(); } return n; }
   /** What is on a screen this moment. */

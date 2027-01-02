@@ -86,6 +86,8 @@ export const PAD_RADIUS = 19;
 const KEPT = 48;
 const S60 = Math.sqrt(3) / 2;
 
+/** Paint for the tanks at the ports of city worlds, which people stand right beside. */
+const TANK: readonly [number, number, number][] = [[0.5, 0.42, 0.28], [0.36, 0.12, 0.07], [0.1, 0.24, 0.24], [0.44, 0.27, 0.06]];
 export class CityLayout {
   readonly N: number;
   readonly R: number;
@@ -456,7 +458,7 @@ export class CityLayout {
       const w = Math.min(4.4, hx - qx - 12);
       add(s * (hx - w - 0.8), 0, w, 6.5, 0, t + rng.range(4.5, 6.5), 4, 1, Skin.Industrial);
       if (hz - 11 > 0) {
-        add(-5.5, s * (hz - 4.5), 3, 3, 0, t + 5.4, 20, 0.97, Skin.Metal);
+        add(-5.5, s * (hz - 4.5), 3, 3, 0, t + 5.4, 20, 0.97, Skin.Metal); if (this.world) o.vols[o.vols.length - 1]!.hue = TANK[(o.cx + 3 * o.cy) & 3]!;
         add(2.5, s * (hz - 4), 3.2, 1.3, 0, t + 2.6, 4, 1, Skin.Industrial);
         if (rng.chance(0.6)) add(2.5 + rng.range(-0.4, 0.4), s * (hz - 4), 3.2, 1.3, t + 2.6, t + 5.2, 4, 1, Skin.Industrial);
       }

@@ -6,6 +6,7 @@ import { LAMPS, WORDS } from '../../../universe/capital/folk/feasts';
 import { TIDE, terrace } from '../../../universe/capital/folk/forms';
 import { BOOSTS, kinSave, type BoostId } from '../../../universe/enclave-life';
 import type { Ctx } from '../../field';
+import { TASK } from '../guide/ways';
 import type { PlotStead } from '../kit';
 import { FolkPlace, POSE, V, deed, type Soul } from '../folk/base';
 
@@ -66,6 +67,7 @@ export class Tidestair extends FolkPlace {
   }
   private soak() { if (this.shut()) return; this.c.audio.splash(0.4); this.c.rest(240, true); this.c.armed.kit.heal(); const p = this.c.deals.p; kinSave(p).boosts.quick = p.clock + BOOSTS.quick.secs; this.c.say('You sat in the top pool', `You are repaired. ${BOOSTS.quick.does}`); this.c.shout('Somebody up to the chin', SOAK[Math.floor(this.t) % SOAK.length]!); }
   protected live(dt: number, t: number) {
+    if (this.job) TASK.at = this.c.time;
     const pace = 0.95, gap = END / COUNT, near = this.far < 130; this.flow += dt * pace; if (!near && Math.floor(t * 4) % 4) return; const m = this.m, v = this.v, me = this.me; let best = 1.9, pick = -1;
     for (let i = 0; i < COUNT; i++) { const s = (this.flow + i * gap) % END, back = this.taken.get(i); on(s, v); if (back !== undefined) { if (t > back && s < 2) this.taken.delete(i); m.makeScale(0, 0, 0); } else { m.makeRotationY(s * 0.7 + i); m.setPosition(v.x + 0.28 * Math.sin(s * 0.9 + i), v.y + 0.02 * Math.sin(t * 3 + i), v.z + 0.2 * Math.cos(s * 1.1 + i)); const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < best && Math.abs(v.y - me.y) < 1.5) { best = d; pick = i; this.taker.x = v.x; this.taker.y = me.y; this.taker.z = v.z; } } this.bowls.setMatrixAt(i, m); } this.bowls.instanceMatrix.needsUpdate = true; this.pick = pick;
     for (let i = 0; i < 90; i++) { on((this.flow * 1.6 + (i * END) / 90) % END, v); const q = 0.5 + 0.5 * Math.sin(i * 7.3 + t); m.makeScale(q, 1, q); m.setPosition(v.x + 0.55 * Math.sin(i * 3.1), v.y - 0.03, v.z + 0.5 * Math.cos(i * 4.7)); this.foam.setMatrixAt(i, m); } this.foam.instanceMatrix.needsUpdate = true;

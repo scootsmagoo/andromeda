@@ -429,7 +429,7 @@ export class Game {
       housed: (b, s, name) => { const S = this.save, star = encodeAddress(this.world.sys.star), key = this.atlas.mark(b, s).key, what = 'Your house', world = b.def.name; S.pins = [{ star, system: this.world.sys.star.name, key, name, what, world }, ...S.pins.filter((p) => p.star !== star || (p.key !== key && (p.what !== what || p.world !== world)))].slice(0, 30); storeSave(S); },
       get snug() { return g.field.snug; }, get past() { return g.save; },
     };
-    WAYS.at = { c: this.outdoors, go: (k, how, star) => this.travel(k, how, star), mark: (at, name) => this.way.send(at, name), streets: () => this.openTown(), galaxy: () => this.openMap(), places: () => this.openDesk('places'), stuck: () => (this.mode === 'warp' || this.mode === 'dead' ? 'You cannot travel just now' : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null) };
+    WAYS.at = { c: this.outdoors, go: (k, how, star) => this.travel(k, how, star), mark: (at, name) => this.way.send(at, name), land: (b, at, name) => this.cab(b, at, name), streets: () => this.openTown(), galaxy: () => this.openMap(), places: () => this.openDesk('places'), stuck: () => (this.mode === 'warp' || this.mode === 'dead' ? 'You cannot travel just now' : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null) };
     this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
       walker: () => (this.mode === 'foot' && !this.strange.inside && !this.cars.at && !this.mount ? this.walker : null), force: (t, l) => this.hud.setForce(t, l), pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
       layout: () => (this.near && this.locals.city && this.locals.city.body === this.near.body && !this.locals.city.layout.empty ? this.locals.city.layout : null),
@@ -1187,6 +1187,12 @@ export class Game {
       if (key) this.tell('That place no longer exists. Pick another in the Places list');
     }
     this.persist();
+  }
+  /** To a port that is on nobody's list: see guide/ways.ts. */
+  private cab(b: PlanetBody, at: THREE.Vector3, name: string) {
+    if (this.mode === 'helm') this.mode = 'foot';
+    if (this.mode === 'foot') this.board(); if (this.mode === 'foot') this.board(); if (this.mode !== 'ship') return; const d = at.clone().normalize(), h = b.heightAt(d);
+    this.put({ key: 'port', name, kind: 'Port', pos: d.clone().multiplyScalar(b.def.radius + h).applyQuaternion(b.quat).add(b.pos), radius: 0, body: b, city: { index: -1, wild: true, seed: 1, name, faction: -1, radius: 120, dome: false, x: d.x, y: d.y, z: d.z, h } }, true);
   }
   /** The command ship, and the player at the helm of it, somewhere else at once. However near or far that is. */
   private shift(key: string, away: StarRef | null, m: Mark | null) {

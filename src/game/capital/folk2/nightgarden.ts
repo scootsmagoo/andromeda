@@ -6,6 +6,7 @@ import { clothOf, dim, glyphs, lantern, lightOf, mosaic, mural, swag } from '../
 import { K, Kit } from '../../../render/stationkit';
 import { CAPS } from '../../../universe/capital/folk/forms';
 import type { Ctx } from '../../field';
+import { TASK } from '../guide/ways';
 import type { PlotStead } from '../kit';
 import { FolkPlace, POSE, V, deed, type Soul } from '../folk/base';
 
@@ -51,6 +52,7 @@ export class NightGarden extends FolkPlace {
   private lead() { this.shutUp(); this.led = { s: this.guest, seen: 0, t: 0, said: 0 }; this.guest.act = null; this.c.shout('Somebody in a borrowed coat', 'I shall be right behind you. If you stop, I stop. If you run, I shall simply die.'); this.c.say('Go to the far gate', 'Stand still when a light comes near, or keep under the big caps. Chimes draw them off'); }
   private caughtOut() { this.led = null; this.guest.goal = null; this.guest.pos.set(FROM[0], 0, FROM[1]); this.c.audio.deny(); this.hold(FROM[0] + 2, 0.1, FROM[1]); const fine = Math.min(40, this.c.deals.p.credits); this.c.deals.earn(-fine); this.c.announce('You were seen', `You were both walked back to the near gate and told that the garden is shut. It is not shut. ${fine} cr for the light. Talk to Ilun to try again`); this.c.shout('Somebody in a borrowed coat', 'They asked me what I was doing. I said gardening. They said, in the dark? I said, have you SEEN it?'); }
   protected live(dt: number, t: number) {
+    if (this.led) TASK.at = this.c.time;
     const me = this.me, c = this.c, feet = !!c.feet, night = this.night, moved = Math.hypot(me.x - this.was.x, me.z - this.was.z) / Math.max(dt, 1e-3); this.was.copy(me); const here = feet && Math.hypot(me.x, me.z) < 66; if (here && moved < 0.35) this.still += dt; else this.still = Math.max(0, this.still - dt * (moved > 3 ? 6 : 1.6)); const want = (night ? 1 : 0.28) * Math.min(1, Math.max(0, (this.still - 1.2) / 2.2)); this.wake += (want - this.wake) * Math.min(1, dt * (want > this.wake ? 0.9 : 2.2));
     if (this.still > 1.2 && this.still - dt <= 1.2 && night && here) { const q = this.tune.band.now; [69, 76, 81, 84].forEach((n, i) => this.tune.ring(n, 0.4, 3, 'sine', q + i * 0.3)); }
     // Flowers open from the player's feet outwards, and only so many are looked at in one frame.

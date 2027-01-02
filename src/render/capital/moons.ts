@@ -47,8 +47,8 @@ float lamps(vec2 p, vec2 cell, float px, float busy) {
 }
 /** The Dominion's three chevrons in a diamond, painted: 1 where there is paint. */
 float badge(vec2 q, float px) {
-  float d = abs(q.x) + abs(q.y), s = 0.006 + px, ring = smoothstep(1.0 + s, 1.0 - s, d) * smoothstep(0.86 - s, 0.86 + s, d), body = smoothstep(0.76 + s, 0.76 - s, d), y = -q.y, a = abs(q.x);
-  for (int i = 0; i < 3; i++) { vec2 k = i == 0 ? vec2(-0.24, 0.34) : i == 1 ? vec2(0.03, 0.34) : vec2(0.3, 0.24); float t = k.x + 0.12 * k.y - 0.67 * a, b = t + 0.16 * (1.25 - 0.25 * a / k.y); body *= 1.0 - smoothstep(-s, s, y - t) * smoothstep(s, -s, y - b) * smoothstep(s, -s, a - k.y); }
+  float d = abs(q.x) + abs(q.y), s = 0.006 + px, ring = smoothstep(1.0 + s, 1.0 - s, d) * smoothstep(0.86 - s, 0.86 + s, d), body = 0.0, y = -q.y, a = abs(q.x);
+  for (int i = 0; i < 3; i++) { vec2 k = i == 0 ? vec2(-0.24, 0.34) : i == 1 ? vec2(0.03, 0.34) : vec2(0.3, 0.24); float t = k.x + 0.12 * k.y - 0.67 * a, b = t + 0.16 * (1.25 - 0.25 * a / k.y); body = max(body, smoothstep(-s, s, y - t) * smoothstep(s, -s, y - b) * smoothstep(s, -s, a - k.y)); }
   return max(ring, body);
 }`;
 const COLOR = /* glsl */ `

@@ -55,14 +55,14 @@ export function* layout(f: Field, ward: WardId, seed: number, most: number, wish
   yield; let centre = false, left = Math.min(most, wish.most ?? most); const used = new Map<RoomKind, number>();
   const pick = (w: number, d: number, low: boolean): RoomKind => {
     const a = Math.min(w, d), b = Math.max(w, d); if (a < 9) return 'row';
-    if (!centre && a >= 12 && b < 34) { centre = true; return 'centre'; }
+    if (!centre && a >= 11 && b < 34) { centre = true; return 'centre'; }
     const from = Y.rooms.filter(([k]) => (!low || !TALL.has(k)) && a >= (LEAST[k] ?? 9) && b >= (LONG[k] ?? 0)); if (!from.length) return 'row';
     const k = r.weighted(from.map(([q, n]) => [q, n / (1 + 2.4 * (used.get(q) ?? 0))] as const)); used.set(k, (used.get(k) ?? 0) + 1); return k;
   };
   for (let turn = 0; turn < 24 && left > 0; turn++) {
     const q = f.biggest(formal ? HALF : 0); if (!q || Math.min(q.w, q.d) < 7 || q.w * q.d < 84) break;
     // Cut into spaces somebody could cross a hall of, all alike, with lanes between them.
-    const SPAN = Y.span ?? 21, nx = Math.max(1, Math.round((q.w + LANE) / (SPAN + LANE))), nz = Math.max(1, Math.round((q.d + LANE) / (SPAN + LANE))), w = (q.w - (nx - 1) * LANE) / nx, d = (q.d - (nz - 1) * LANE) / nz;
+    const SPAN = (Y.span ?? 21) * 0.76, nx = Math.max(1, Math.round((q.w + LANE) / (SPAN + LANE))), nz = Math.max(1, Math.round((q.d + LANE) / (SPAN + LANE))), w = (q.w - (nx - 1) * LANE) / nx, d = (q.d - (nz - 1) * LANE) / nz;
     const all = Array.from({ length: nx * nz }, (_, i) => i), mid = (i: number) => Math.hypot((i % nx) - (nx - 1) / 2, Math.floor(i / nx) - (nz - 1) / 2); all.sort((a, b) => mid(a) - mid(b)); const kinds = new Map<string, [RoomKind, number]>();
     for (const i of all) {
       if (left <= 0) break; const a = i % nx, b = Math.floor(i / nx), x = q.i - HALF + a * (w + LANE) + w / 2, z = q.j - HALF + b * (d + LANE) + d / 2, low = z > 0 && Math.abs(x) - w / 2 < view * z + 9 && view > 0;
@@ -78,4 +78,4 @@ export function* layout(f: Field, ward: WardId, seed: number, most: number, wish
 }
 /** What would hide a front. */
 const TALL = new Set<RoomKind>(['grove', 'market', 'play', 'wash']);
-const LEAST: Partial<Record<RoomKind, number>> = { parked: 10, market: 11, basin: 10, play: 11 }, LONG: Partial<Record<RoomKind, number>> = { parked: 13, queue: 12 };
+const LEAST: Partial<Record<RoomKind, number>> = { parked: 10, market: 11, basin: 10, play: 11, steps: 10 }, LONG: Partial<Record<RoomKind, number>> = { parked: 13, queue: 12 };

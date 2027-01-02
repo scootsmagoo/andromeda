@@ -15,8 +15,12 @@ const shape = (g: G, fill: string, ...p: number[]) => { g.fillStyle = fill; g.be
 const stroke = (g: G, c: string, w: number, ...p: number[]) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i]!, p[i + 1]!); g.stroke(); };
 const disc = (g: G, c: string, x: number, y: number, r: number, ry = r) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r, ry, 0, 0, 6.2832); g.fill(); };
 
-/** The mark, in a square of side `2r` about x, y. */
-export function mark(g: G, x: number, y: number, r: number, ink: string, ground: string) {
+/** What the light part of the mark is made of, on anything: never white. */
+export const BRASS = '#c9963a';
+const pale = (c: string) => /^#[0-9a-f]{6}$/i.test(c) && parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11 > 168;
+/** The mark, in a square of side `2r` about x, y: brass on something dark, or, with the ground it lies on for its `ink`, woven into that. A pale field is not to be had: whoever asks for one gets it the right way round. */
+export function mark(g: G, x: number, y: number, r: number, ink: string, ground: string, mask = false) {
+  if (!mask) { if (pale(ink)) ink = pale(ground) ? '#141216' : ground; if (pale(ground) || ground === ink) ground = BRASS; }
   shape(g, ink, x, y - r, x + r, y, x, y + r, x - r, y); shape(g, ground, x, y - r * 0.86, x + r * 0.86, y, x, y + r * 0.86, x - r * 0.86, y); shape(g, ink, x, y - r * 0.76, x + r * 0.76, y, x, y + r * 0.76, x - r * 0.76, y);
   for (const [k, w] of [[-0.24, 0.34], [0.03, 0.34], [0.3, 0.24]] as const) { const Y = y + k * r, W = w * r, T = r * 0.16; shape(g, ground, x - W, Y - W * 0.55, x, Y + W * 0.12, x + W, Y - W * 0.55, x + W, Y - W * 0.55 + T, x, Y + W * 0.12 + T * 1.25, x - W, Y - W * 0.55 + T); }
 }
@@ -84,7 +88,7 @@ export function bill(g: G, n: number, w: number, h: number, k: Inks = PAPER, fon
   const words = (t: string, y: number, px: number, c = k.trim) => { g.font = `700 ${px}px ${font}`; g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, y, w * 0.92); }, u = w / 100;
   if (n === 0) { strutt(g, w * 0.04, h * 0.17, u * 0.92, k, 'profile', 'proud', 0.6); g.fillStyle = k.dark; g.fillRect(0, h * 0.84, w, h * 0.16); words('CHINS UP', h * 0.925, h * 0.125); }
   else if (n === 1) { g.fillStyle = k.dark; g.fillRect(0, 0, w, h); strutt(g, w * 0.1, h * 0.14, u * 0.8, { ...k, back: k.dark, red: k.back }, 'front'); g.fillStyle = k.back; g.fillRect(0, h * 0.82, w, h * 0.18); words('HE NOTICED', h * 0.915, h * 0.12); }
-  else if (n === 2) { mark(g, w / 2, h * 0.42, w * 0.42, k.dark, k.trim); words('STRAIGHT', h * 0.9, h * 0.13); }
+  else if (n === 2) { mark(g, w / 2, h * 0.42, w * 0.42, k.back, k.trim); words('STRAIGHT', h * 0.9, h * 0.13); }
   else if (n === 3) {
     // Everybody, all looking the same way, which is up.
     for (let r = 0; r < 4; r++) for (let i = 0; i < 4 + r; i++) { const s = 0.12 + r * 0.05, X = w * ((i + 0.5 + (r & 1) * 0.2) / (4 + r)) - 50 * u * s * 2.2, Y = h * (0.04 + r * 0.17); strutt(g, X, Y, u * s * 2.2, k, 'profile', 'proud', 0); } g.fillStyle = k.dark; g.fillRect(0, h * 0.84, w, h * 0.16); words('ALL OF US', h * 0.925, h * 0.125);

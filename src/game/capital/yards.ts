@@ -24,7 +24,7 @@ export class Yard extends SteadPlace {
   readonly spaces: Room[] = []; private set: YardSet; private k = new Kit(); private signs = new Signs(1024, 256); private spots: { what: 'seat' | 'counter'; at: THREE.Vector3; a: number; snack?: Snack }[] = []; private trees: TreeSpot[] = []; private cars: { x: number; y: number; z: number; a: number; v: number }[] = [];
   private city: City | null = null; private rank: ReturnType<CityTraffic['rank']> | null = null; private of: CityTraffic | null = null; private field!: Field; private laid = false; /** For scripts: what was free, before. */ open = 0;
   constructor(readonly plot: PlotStead, b: PlanetBody, c: Ctx, private inner: Place | null, wish: YardWish) {
-    super(plot, b, c); this.set = YARDS[wish.as ?? plot.plot.ward]; const rich = this.rich; this.most = rich > 1 ? 9 : rich ? 7 : 3; this.cover.k = 0.02; this.recover(); this.bin.push(this.signs); this.u.uSign!.value = this.signs.tex;
+    super(plot, b, c); this.set = YARDS[wish.as ?? plot.plot.ward]; const rich = this.rich; this.most = rich > 1 ? 12 : rich ? 9 : 3; this.cover.k = 0.02; this.recover(); this.bin.push(this.signs); this.u.uSign!.value = this.signs.tex;
     const on = (g: Generator<void, void>) => { const go = () => { if (!g.next().done) this.soon(go); }; this.later(go); };
     on(this.survey(wish)); on(this.plan(wish)); this.later(() => { for (const q of this.spaces) this.later(() => this.room(q)); this.finish(this.k, 0.03); this.later(() => { this.laid = true; this.lend(); }); });
   }
@@ -52,7 +52,7 @@ export class Yard extends SteadPlace {
       yield;
     }
   }
-  private *plan(wish: YardWish): Generator<void, void> { const g = layout(this.field, this.plot.plot.ward, hash32(this.stead.seed, 0x9a2d), [6, 14, 18][this.rich]!, wish); let q = g.next(); while (!q.done) { yield; q = g.next(); } this.spaces.push(...q.value); }
+  private *plan(wish: YardWish): Generator<void, void> { const g = layout(this.field, this.plot.plot.ward, hash32(this.stead.seed, 0x9a2d), [8, 20, 28][this.rich]!, wish); let q = g.next(); while (!q.done) { yield; q = g.next(); } this.spaces.push(...q.value); }
   /** One of them: drawn flat, then let down onto the ground. */
   private room(q: Room) {
     const k = this.k, from = k.nv, r = new Rng(q.seed), g = this.ground, L0 = this.lamps.length, to = (x: number, z: number) => outOf({ x: q.x, z: q.z, r: q.a }, x, z);

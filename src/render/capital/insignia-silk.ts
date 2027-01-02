@@ -69,7 +69,7 @@ void silk() {
     }
     sRo = 0.8;
   } else {
-    vec3 ink = INK, pale = BONE, brd = INK, thr = GOLD;
+    vec3 ink = RED * 0.5, pale = GOLD * 1.25, brd = RED * 0.32, thr = GOLD; /* Woven in, and never a pale field. */
     if (m == 1) { a = vec3(0.016, 0.014, 0.018); ink = vec3(0.07, 0.04, 0.008); pale = GOLD * 1.5; brd = GOLD * 0.9; sRo = 0.38; }
     if (m == 2) { a = vec3(0.07, 0.008, 0.05); ink = vec3(0.012, 0.004, 0.02); pale = vTwo; brd = vec3(0.012, 0.004, 0.02); thr = vTwo; glow = vTwo * (mk.y * (1.1 + 0.9 * sin(uClock * 2.2 + q.y * 5.0)) + thread * 0.9) * mix(0.35, 1.6, night); }
     if (m == 3) { a = vec3(0.3, 0.245, 0.165); brd = a * 0.8; thr = a; pale = a; ink = vec3(0.3, 0.02, 0.015) * (0.5 + 0.9 * d.g); mk *= vec3(1.0, 1.0, 1.0) * smoothstep(0.3, 0.52, texture2D(uDetail, p * 0.7 + sd * 3.0).r + 0.25); sRo = 0.95; }

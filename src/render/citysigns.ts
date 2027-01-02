@@ -110,7 +110,7 @@ export class CitySigns {
     // The town's own emblem: spokes, rings, or something like a leaf.
     g.save(); g.translate(128, 896); g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 7;
     const n = r.int(3, 8), rim = r.range(26, 40), iron = this.style === 'iron';
-    if (iron) { mark(g, 0, 0, 60, BLACK, INK); } else {
+    if (iron) { mark(g, 0, 0, 60, BLACK, INK, true); } else {
     g.beginPath(); g.arc(0, 0, rim, 0, 6.3); g.stroke();
     for (let i = 0; i < n; i++) { g.rotate(6.2832 / n); g.beginPath(); if (n % 2) { g.moveTo(0, -10); g.lineTo(9, -rim + 2); g.lineTo(-9, -rim + 2); } else g.arc(0, -rim - 8, 7, 0, 6.3); g.fill(); } }
     g.restore();

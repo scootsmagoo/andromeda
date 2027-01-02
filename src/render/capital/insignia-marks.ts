@@ -36,7 +36,7 @@ void mark() {
     float k = max((mk.x - mk.y) * worn, run * step(0.985, 1.0 - abs(fract(g.x * 3.0) - 0.5) * 0.06)); if (k < 0.35 + 0.3 * (speck - 0.5) && vM.z < 0.02) discard; sAlb = vInk * grain * 0.9; if (k < 0.35) { chalk = -1.0; } sEmit = sAlb * lamp * 0.25;
   } else if (m == 4) {
     // Marble let into the street: black, bone and a line of brass, worn where people walk round it.
-    float l = abs(p.x) + abs(p.y); if (l > 1.0) discard; float vein = smoothstep(0.47, 0.5, d.r) * smoothstep(0.56, 0.5, d.r); vec3 blk = vec3(0.022, 0.021, 0.024) + vein * 0.12, bone = vec3(0.5, 0.45, 0.35) * (0.85 + 0.3 * d.g), red = vec3(0.2, 0.018, 0.016) * (0.8 + 0.4 * d.r);
+    float l = abs(p.x) + abs(p.y); if (l > 1.0) discard; float vein = smoothstep(0.47, 0.5, d.r) * smoothstep(0.56, 0.5, d.r); vec3 blk = vec3(0.022, 0.021, 0.024) + vein * 0.12, bone = vec3(0.5, 0.31, 0.1) * (0.85 + 0.3 * d.g), red = vec3(0.2, 0.018, 0.016) * (0.8 + 0.4 * d.r);
     vec2 j = abs(fract((p * mat2(0.7071, 0.7071, -0.7071, 0.7071)) * 3.5359 * 2.0) - 0.5); float joint = smoothstep(0.49 - px * 4.0, 0.5, max(j.x, j.y)) * (1.0 - smoothstep(0.02, 0.1, px)); vec3 q = markAt(p / 0.84, soft); sAlb = mix(red, mix(blk, bone, q.y), q.x); float br = smoothstep(0.012 + soft, 0.012, abs(l - 0.9)) + smoothstep(0.012 + soft, 0.012, abs(l - 0.98)); sAlb = mix(sAlb, vec3(0.5, 0.32, 0.1), min(br, 1.0)); sMe = 0.8 * min(br, 1.0);
     sAlb *= 1.0 - 0.45 * joint; sRo = 0.3 + 0.35 * e.g; sEmit = sAlb * lamp * 0.22;
   } else if (m == 5) {

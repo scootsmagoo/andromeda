@@ -17,7 +17,7 @@ export function drape(d: Draw, S: CitySigns, x: number, top: number, foot: numbe
   // It ends in a point, or rather in a chin.
   const a = g.v(x - w, foot + w * 0.7, z + 0.06, 0, 0, 1), b = g.v(x + w, foot + w * 0.7, z + 0.06, 0, 0, 1), c = g.v(x, foot, z + 0.06, 0, 0, 1); g.tri(a, c, b);
   g.use(Mat.Cloth, INK, INK); for (const s of [-1, 1]) g.quad(x + s * w - 0.11 * w, top, z + 0.03, x + s * w + 0.11 * w, top, z + 0.03, x + s * w + 0.11 * w, foot + w * 0.7, z + 0.09, x + s * w - 0.11 * w, foot + w * 0.7, z + 0.09);
-  g.use(Mat.Painted, CRIMSON, BONE, 2.4); const n = Math.max(1, Math.floor((top - foot) / (w * 7))); for (let i = 0; i < n; i++) g.sign(x, n === 1 ? mid + w * 0.3 : top - (top - foot) * ((i + 0.5) / n), z + 0.09, e, e, S.emblem);
+  g.use(Mat.Painted, CRIMSON, [0.72, 0.43, 0.1], 2.4); const n = Math.max(1, Math.floor((top - foot) / (w * 7))); for (let i = 0; i < n; i++) g.sign(x, n === 1 ? mid + w * 0.3 : top - (top - foot) * ((i + 0.5) / n), z + 0.09, e, e, S.emblem);
 }
 /** Paper on a wall at the height of an eye. One: whoever is going to read it will have read it. */
 export function bills(d: Draw, S: CitySigns, r: Rng) {

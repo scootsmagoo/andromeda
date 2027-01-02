@@ -40,8 +40,9 @@ export class Kit {
   regard(P: Pave | null) { const id = P?.ward ? `ward:${P.ward}` : 'ward:else', name = P?.ward ? WARDS[P.ward].name : 'The streets of Venar Prime'; return regardOf(this.c, { id, name } as never, this.body); }
   /** Something has been done. `pay` and `sway` are worth less each time, `like` is what the street thinks of it. */
   done(P: Pave | null, deed: string, o: { title: string; sub?: string; pay?: number; sway?: number; like?: number; why?: string; bad?: boolean }) {
-    const c = this.c, n = this.R.do(`crowds.${deed}`), pay = o.pay ? Math.max(5, Math.round((o.pay * 1.5) / (1.5 + 0.12 * (n - 1)))) : 0; if (pay) { c.deals.earn(pay); c.audio.coin(); } else if (!o.bad) c.audio.confirm(); if (o.like) this.regard(P).add(o.like / (1 + 0.1 * (n - 1))); if (o.sway && P?.ward) this.R.sway(P.ward, o.sway / (1 + 0.35 * (n - 1)), o.why); c.say(o.title, [o.sub, pay ? `+${pay} cr` : ''].filter(Boolean).join('. '), o.bad);
+    this.mine = null; const c = this.c, n = this.R.do(`crowds.${deed}`), pay = o.pay ? Math.max(5, Math.round((o.pay * 1.5) / (1.5 + 0.12 * (n - 1)))) : 0; if (pay) { c.deals.earn(pay); c.audio.coin(); } else if (!o.bad) c.audio.confirm(); if (o.like) this.regard(P).add(o.like / (1 + 0.1 * (n - 1))); if (o.sway && P?.ward) this.R.sway(P.ward, o.sway / (1 + 0.35 * (n - 1)), o.why); c.say(o.title, [o.sub, pay ? `+${pay} cr` : ''].filter(Boolean).join('. '), o.bad);
   }
+  /** What the player has a hand in just now: strangers with something to say wait until it is over. */ mine: Hap | null = null; since = 0;
   ask(name: string, title: string, line: string, opts: readonly (readonly [label: string, note: string, pick: () => void, off?: string])[], bye = 'Nothing. Good day') { const T = this.c.talk; T.open({ name, title, line, options: [...opts.map(([label, note, pick, off]) => ({ label, note: note || undefined, off, pick: () => { T.close(); pick(); } })), { label: bye, pick: () => T.close() }] }); }
   /** A mark that runs to and fro, and E when it is in the light: so many times out of a few more. */
   play(name: string, sub: string, at: V3, need: number, end: (ok: boolean) => void, wide = 0.2, speed = 0.75) { this.bar = { name, sub, need, hits: '', wide, speed, t: 0, z: this.rng.range(0.15, 0.65), at, end }; }
@@ -63,7 +64,7 @@ export abstract class Hap {
   protected put(kind: Kind, u: number, q: number, clip: ClipId, face: 'in' | 'out' | 'on' | 'back' | V3 = 'out', over: Over = {}): Actor { const S = this.S, f = face === 'out' ? S.away.clone() : face === 'in' ? S.away.clone().negate() : face === 'on' ? S.along.clone() : face === 'back' ? S.along.clone().negate() : face, A = this.K.cast(kind, this.seed + this.who.length * 7919, S.pt(u, q), f, clip, over); if (!A) throw NOBODY; this.who.push(A); return A; }
   protected look(A: Actor, p: V3) { A.face.copy(p).sub(A.p).normalize(); }
   protected thing(u: number, q: number, parts: readonly Part[], solid = 0) { const s = this.S.stuff(u, q, parts); s.solid = solid; this.things.push(s); return s; }
-  protected act(key: string, pos: V3, label: string, go: () => void, o: Partial<Act> = {}): Act { return { key: `crowds:${this.id}:${key}`, pos, reach: 2.7, label, first: true, do: go, ...o }; }
+  protected act(key: string, pos: V3, label: string, go: () => void, o: Partial<Act> = {}): Act { return { key: `crowds:${this.id}:${key}`, pos, reach: 2.7, label, first: true, do: () => { this.K.mine = this; this.K.since = this.t; go(); }, ...o }; }
   protected says(A: Actor, name: string, ...lines: string[]) { let n = 0; A.line = () => ({ name, line: lines[n++ % lines.length]! }); }
   abstract step(dt: number): void;
   acts(_feet: V3): Act[] { return []; }

@@ -4,6 +4,7 @@ import { HOUR_EVERY, HOUR_LONG, happening, possible, type HapId, type Kind } fro
 import type { Act, Ctx, Sight } from '../../field';
 import { sky } from '../../shelter';
 import { fools } from '../disguise';
+import { TASK } from '../guide/ways';
 import { reignOf } from '../reign';
 import type { Actor, Flow, Greet } from './flow';
 import { MAKE } from './happen';
@@ -107,7 +108,7 @@ export class Street {
     const h = Math.floor(F.hour / HOUR_EVERY); if (this.hour < 0) this.hour = h; if (h !== this.hour) { this.hour = h; this.strike(); } this.stood(dt); this.curfew(dt); if (on && (this.wait -= dt) <= 0) { this.wait = 1.6; if (F.stats0 > 40 || F.curfew) this.look(); }
     for (let i = this.haps.length - 1; i >= 0; i--) { const H = this.haps[i]!; H.t += dt; if (!H.over) H.step(dt); const d = K.d(H.at); if (H.who.some((A) => A.down) && H.id !== 'painter') { H.over = true; } if (H.over || d > 190 || (H.t > 420 && d > 50) || (sky.rain > 0.85 && d > 60)) { H.end(); this.haps.splice(i, 1); } }
     for (const [k, H] of this.hirers) { if (H.job && H.job !== this.job) H.job = null; if (K.d(H.at) > 200 || F.curfew || H.who.some((A) => A.down)) { H.end(); this.hirers.delete(k); } }
-    const J = this.job; AT_WORK.on = !!J; if (J) { J.t += dt; if (!J.over) J.step(dt); if (!J.over && K.d(J.at) > 420) { J.over = true; c.say('You walked away from the work', 'There are other boards', true); } if (J.over) { this.job = null; J.end(); } }
+    const J = this.job; AT_WORK.on = !!J; const M = K.mine; if (M && (M.over || K.d(M.at) > 80 || M.t - K.since > 90)) K.mine = null; if (c.feet && (J || K.mine || K.playing || (this.run && !this.run.over) || this.haps.some((H) => H.hint && K.d(H.at) < 12))) TASK.at = c.time; if (J) { J.t += dt; if (!J.over) J.step(dt); if (!J.over && K.d(J.at) > 420) { J.over = true; c.say('You walked away from the work', 'There are other boards', true); } if (J.over) { this.job = null; J.end(); } }
   }
   acts(feet: V3): Act[] {
     if (this.K.playing) return this.K.acts(); const l: Act[] = []; for (const H of this.haps) if (!H.over && H.at.distanceToSquared(feet) < 9000) l.push(...H.acts(feet)); for (const H of this.hirers.values()) if (H.at.distanceToSquared(feet) < 100) l.push(...(H as Hap).acts(feet)); if (this.job && !this.job.over) l.push(...this.job.acts(feet));

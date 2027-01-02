@@ -109,7 +109,7 @@ export async function play(page, shot, base) {
     };
     /** Seat metres of the current site to planet axes. */
     window.at = async (x, y, z) => { const { Seat } = await import('/src/render/seat.ts'); return new Seat(w.nearest, S.dir, S.h, S.turn).global(x, y, z, new V()); };
-    g.start?.(true);
+    g.start?.(!window.__had);
   });
   const go = async (name, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg).catch((e) => { bad++; return `FAILED ${e.message.split('\n').slice(0, 5).join(' ')}`; }); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
   /** A picture; with COUNT=1, also what was drawn for it (thousand triangles, calls), and in a room, which of its parts took them. */

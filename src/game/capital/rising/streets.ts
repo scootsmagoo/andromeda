@@ -74,7 +74,7 @@ export class Chalk extends Scene {
   }
   acts(): Act[] { if (this.far > 50) return []; const o: Act[] = []; for (let i = 0; i < 3; i++) { if (this.bent[i]) continue; const [x, z] = BENDS[i]!; if (Math.hypot(this.me.x - x, this.me.z - z) < 4) o.push({ ...this.act(`b${i}`, x, this.ground(x, z), z, 2.4, 'Hold to bend the line', () => this.bend(i), { hold: 2.2, off: this.caught > 0 ? 'The warden is still looking at you' : this.lit(i) ? 'A warden is looking this way' : null }), first: true }); } return o; }
   private bend(i: number) {
-    const c = this.c, t = taleOf(c), R = reignOf(c); this.bent[i] = true; this.show(); c.audio.scrape(0.5); tune(c, 1); t.chalk[this.ward] = (t.chalk[this.ward] ?? 0) + 1; did(c, 'chalk', { [this.ward]: -7 }, 0, 'People have been seen walking in a curve, and smiling.'); this.done_++;
+    const c = this.c, t = taleOf(c), R = reignOf(c); this.bent[i] = true; this.show(); c.audio.scrape(0.5); tune(c, 1); const n = (t.chalk[this.ward] ?? 0) + 1; t.chalk[this.ward] = n; /* The first corner of a ward is a wonder. After that it is a corner. */ did(c, 'chalk', { [this.ward]: n > 3 ? -3 : -7 }, 0, 'People have been seen walking in a curve, and smiling.'); this.done_++;
     if (this.done_ === 1) c.say('The line has a bend in it', 'Watch them come to it'); if (this.bent.every(Boolean)) c.say('The whole corner goes round', R.grip(this.ward) < 25 ? 'The wardens have given up and gone home' : 'They will paint it straight again by and by, and you can come back');
   }
 }

@@ -1,9 +1,7 @@
 // The Rising, played. SHOTS=shots node tools/shot.mjs tools/prime-rising.mjs hello join chalk air raid van desk train curtain eve after usurped look:...
 import { play } from './lib/play.mjs';
-export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base);
-  const bare = () => page.evaluate(() => { document.querySelectorAll('[class^=hud],.minimap,canvas.map,.talk').forEach((e) => (e.style.visibility = 'hidden')); if (G.walker) G.save.third = G.walker.third = false; }), back = () => page.evaluate(() => document.querySelectorAll('[class^=hud],.minimap,canvas.map,.talk').forEach((e) => (e.style.visibility = '')));
-  await page.evaluate(() => {
+/** What a script of the story needs in the page: prime-story.mjs uses it as well. */
+export const helpers = (page) => page.evaluate(() => {
     Object.assign(window, {
       T: () => G.field.c.bag('prime-rising', () => ({})), line: () => (G.talk.isOpen ? `${G.talk.view.name}: ${G.talk.view.line}` : ''), opts: () => (G.talk.isOpen ? G.talk.view.options.map((o) => o.label + (o.off ? ` (${o.off})` : '')) : []), cash: () => G.field.c.deals.p.credits,
       // The layer, wherever it is, and one of its corners by name.
@@ -24,7 +22,12 @@ export default async (page, shot, base, args) => {
       goal: () => lay()?.goal(), SIX: ['stacks', 'strip', 'folk1', 'lowlights', 'pleasure', 'motor'],
     });
   });
-  const state = (did, ch, more = {}) => go('as if', async ([did, ch, m]) => { if (!window.S?.plot) await prime('curtains', { sun: 0.5 }); await until(() => lay(), 20); return set({ side: 'rising', t: { seen: 1, met: ['odile', 'bram'], did, ch, air: did.includes('air') ? [0, 1, 0, 1] : [], nibb: did.includes('desk') ? 'kept' : '', train: did.includes('train') ? 'all' : '', chalk: { stacks: 2 } }, loose: m.loose ?? [], moon: m.moon }); }, [did, ch, more]);
+/** `on`: somebody else's game, already running, and as it is: nothing is made up for it (prime-story.mjs). */
+export default async (page, shot, base, args, on) => {
+  const { go, look, ok, done } = on ?? (await play(page, shot, base));
+  const bare = () => page.evaluate(() => { document.querySelectorAll('[class^=hud],.minimap,canvas.map,.talk').forEach((e) => (e.style.visibility = 'hidden')); if (G.walker) G.save.third = G.walker.third = false; }), back = () => page.evaluate(() => document.querySelectorAll('[class^=hud],.minimap,canvas.map,.talk').forEach((e) => (e.style.visibility = '')));
+  if (!on) await helpers(page);
+  const state = (did, ch, more = {}) => on ? go('as it is', async () => { if (!window.S?.plot) await prime('curtains', { sun: 0.5 }); await until(() => lay(), 20); await run(1.2); return { ch: T().ch, next: lay()?.next?.step }; }) : go('as if', async ([did, ch, m]) => { if (!window.S?.plot) await prime('curtains', { sun: 0.5 }); await until(() => lay(), 20); return set({ side: 'rising', t: { seen: 1, met: ['odile', 'bram'], did, ch, air: did.includes('air') ? [0, 1, 0, 1] : [], nibb: did.includes('desk') ? 'kept' : '', train: did.includes('train') ? 'all' : '', chalk: { stacks: 2 } }, loose: m.loose ?? [], moon: m.moon }); }, [did, ch, more]);
   const parts = {
     /** Somebody runs up. Waits the whole time it takes, walking about. */
     hello: async (how = 'keep') => {
@@ -65,5 +68,5 @@ export default async (page, shot, base, args) => {
     corner: async (id, sun = '0.5', from = '0,-5', to = '14,2,9', name = id) => { await go(name, async ([id, sun, f, t]) => { const c = await corner(id.replace('_', ':'), f[0], f[1], sun); face(sat(t[0], t[2], t[1])); await run(1.5); return c; }, [id, +sun, from.split(',').map(Number), to.split(',').map(Number)]); await bare(); await look(name); await back(); },
   };
   for (const a of args.length ? args : ['hello', 'join']) { const [p, ...r] = a.split(':'); if (!parts[p]) { console.log('no part', p); continue; } await parts[p](...r); }
-  done();
+  if (!on) done();
 };

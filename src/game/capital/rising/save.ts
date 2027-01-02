@@ -1,9 +1,9 @@
-import { WARD_IDS, wardOf, type WardId } from '../../../universe/capital';
+import { WARDS, WARD_IDS, wardOf, type WardId } from '../../../universe/capital';
 import { CHAPTERS, chapterOf, freshTale, has, mendTale, nextOf, type City, type Job, type Next, type Tale } from '../../../universe/capital/rising/tale';
 import { WHO, type Who } from '../../../universe/capital/rising/words';
 import type { TalkOption } from '../../../ui/talk';
 import type { Ctx } from '../../field';
-import { reignOf } from '../reign';
+import { gripWord, reignOf } from '../reign';
 
 /** What the Rising remember of the player. */
 const mended = new WeakSet<object>();
@@ -13,7 +13,7 @@ export const hereOf = (c: Ctx): WardId | null => (c.city?.layout && !c.city.layo
 export const nextFor = (c: Ctx): Next | null => nextOf(cityOf(c), taleOf(c), hereOf(c));
 /** Something of ours has been done: written down, counted with everybody else's, and felt in the wards. */
 export function did(c: Ctx, j: Job, sway: Partial<Record<WardId, number>> = {}, all = 0, why?: string) {
-  const t = taleOf(c), R = reignOf(c), first = !has(t, j); if (first) t.did.push(j); if (['air', 'van', 'train', 'curtain', 'chalk'].includes(j)) R.do(`rising.${j}`); if (all) for (const w of WARD_IDS) R.sway(w, all, why); for (const [w, n] of Object.entries(sway)) R.sway(w as WardId, n, why); c.keep(); turnPage(c); return first;
+  const t = taleOf(c), R = reignOf(c), first = !has(t, j); if (first) t.did.push(j); if (['air', 'van', 'train', 'curtain', 'chalk'].includes(j)) R.do(`rising.${j}`); /* Everywhere at once is said once, and not by each of them. */ if (all) { const was = WARD_IDS.map((w) => gripWord(R.grip(w))); for (const w of WARD_IDS) R.sway(w, all + (sway[w] ?? 0), why, true); const L = WARD_IDS.filter((w, i) => gripWord(R.grip(w)) !== was[i]).map((w) => WARDS[w].name.replace(/^The /, 'the ')); c.say(L.length ? `His hold is weaker in ${L.length > 3 ? `${L.length} wards` : L.join(' and ').replace(/ and (?=.* and )/, ', ')}` : 'His hold is weaker everywhere', why); } else for (const [w, n] of Object.entries(sway)) R.sway(w as WardId, n, why); c.keep(); turnPage(c); return first;
 }
 /** Goes on to the next chapter if it is time. Says so once. */
 export function turnPage(c: Ctx, quiet = false): boolean {

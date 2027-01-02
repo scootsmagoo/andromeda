@@ -1,4 +1,4 @@
-// The guide to Venar Prime: finding it, its map, arriving. Parts: page (the map, from the street), travel (the door of every plot in PLOTS, or all), from (to a door from a room, a station, another star), find (the Places list: N, typed words, Enter), down (what the radio says on the way in), port (the planet by name: coming down, the stand, what they say, a taxi), posts (a signpost between wards, by day and by night), steps (the leaflet of the first minutes)
+// The guide to Venar Prime: finding it, its map, arriving. Parts: page (the map, from the street), travel (the door of every plot in PLOTS; FAST=1 without pictures), from (to a door from a room, a station, another star), find (the Places list: N, typed words, Enter), down (what the radio says on the way in), port (the planet by name: coming down, the stand, what they say, a taxi), posts (a signpost between wards, by day and by night), steps (the leaflet of the first minutes)
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, parts) => {
   const { go, look, ok, done } = await play(page, shot, base), want = (p) => parts.includes(p), arg = (process.env.PLOTS ?? '').split(',').filter(Boolean);
@@ -7,8 +7,8 @@ export default async (page, shot, base, parts) => {
   const door = (id, how = 'appear') => page.evaluate(async ([id, how]) => {
     const { primeOf } = await import('/src/game/capital/guide/relief.ts'), { WAYS } = await import('/src/game/capital/guide/ways.ts'), { rollOf } = await import('/src/game/steads/roll.ts'), { Seat } = await import('/src/render/seat.ts'), P = primeOf(), t0 = performance.now();
     WAYS.at.go(`f${P.def.id}:sward${id}`, how, P.star); let t = await until(() => G.mode === 'foot' || (how === 'warp' && G.mode === 'ship' && G.flight.mode === 'landed'), 90); if (G.mode !== 'foot') { await tap('KeyE'); await until(() => G.mode === 'foot', 12); } await run(1); const b = G.near?.body, s = b && rollOf(b).finish().find((q) => q.plot?.def.id === id); if (!s || !G.walker) return { id, mode: G.mode, fly: G.flight.mode, star: w().name };
-    function w() { return G.world.sys.star; } const S2 = new Seat(b, s.dir, s.h, s.turn), me = S2.local(G.walker.pos, new V()), mid = s.dir.clone().multiplyScalar(b.def.radius + s.h).sub(G.walker.pos), up = G.walker.pos.clone().normalize(); mid.addScaledVector(up, -mid.dot(up)).normalize(); window.S = s; window.R = (await import('/src/game/capital/reign.ts')).reignOf(G.field.c);
-    return { id, mode: G.mode, at: [F(me.x, 0), F(me.y, 1), F(me.z, 0)], faces: F(mid.dot(G.walker.facing)), took: F(t, 1), prompt: prompts().slice(0, 60), doors: [...G.field.places.values()].filter((q) => q.stead?.plot?.def.id === id).flatMap((q) => [...(q.sights?.(G.walker.pos) ?? [])].map((z) => { const l = S2.local(z.pos, new V()); return `${z.label} ${F(l.x, 0)},${F(l.y, 0)},${F(l.z, 0)}`; })).slice(0, 8), ms: Math.round(performance.now() - t0) };
+    function w() { return G.world.sys.star; } const S2 = new Seat(b, s.dir, s.h, s.turn), me = S2.local(G.walker.pos, new V()), door = (await import('/src/game/capital/guide/door.ts')).doorOf(b, s); window.S = s; window.R = (await import('/src/game/capital/reign.ts')).reignOf(G.field.c);
+    return { id, mode: G.mode, at: [F(me.x, 0), F(me.y, 1), F(me.z, 0)], faces: F(door.look.dot(G.walker.facing)), off: F(door.pos.distanceTo(G.walker.pos), 1), took: F(t, 1), prompt: prompts().slice(0, 60), doors: [...G.field.places.values()].filter((q) => q.stead?.plot?.def.id === id).flatMap((q) => [...(q.sights?.(G.walker.pos) ?? [])].map((z) => { const l = S2.local(z.pos, new V()); return `${z.label} ${F(l.x, 0)},${F(l.y, 0)},${F(l.z, 0)}`; })).slice(0, 8), ms: Math.round(performance.now() - t0) };
   }, [id, how]);
   const settle = (sun) => page.evaluate(async (sun) => { const b = G.near.body; if (sun !== null) hour(b, S.dir, sun); await until(() => !G.locals.city?.busy && !G.world.pool.pending, 20); await run(1); }, sun);
   if (want('page')) {
@@ -24,7 +24,7 @@ export default async (page, shot, base, parts) => {
     ok('M closes it', await page.evaluate(async () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' })); return !G.sheet.isOpen; }));
   }
   async function tapKey(k) { await page.evaluate((k) => tap(k), k); await page.waitForFunction(() => document.querySelector('.vp'), null, { timeout: 20000 }); }
-  if (want('travel')) for (const id of arg) { const r = await door(id); console.log(JSON.stringify(r)); ok(`${id} on foot, facing it`, r.mode === 'foot' && r.faces > 0.9); await settle(+(process.env.SUN ?? 0.5)); await page.evaluate(() => { document.querySelectorAll('[class^=hud],.minimap').forEach((e) => (e.style.visibility = 'hidden')); G.save.third = G.walker.third = false; }); await look(`door-${id}`); }
+  if (want('travel')) for (const id of arg) { const r = await door(id); console.log(JSON.stringify(r)); ok(`${id} on foot, facing it`, r.mode === 'foot' && r.faces > 0.9 && r.off < 6); if (process.env.FAST) continue; await settle(+(process.env.SUN ?? 0.5)); await page.evaluate(() => { document.querySelectorAll('[class^=hud],.minimap').forEach((e) => (e.style.visibility = 'hidden')); G.save.third = G.walker.third = false; }); await look(`door-${id}`); }
   const list = () => page.evaluate(() => { const A = document.querySelector('.atlas,[class*=atlas]'); return A ? A.innerText.split('\n').filter(Boolean).slice(0, 14) : null; });
   if (want('from')) {
     for (const [what, set] of [['the start, another star', null], ['a room', 'velvet'], ['a station', 'dock'], ['a car', 'car']]) {
@@ -33,9 +33,9 @@ export default async (page, shot, base, parts) => {
         if (set === 'velvet') { const a = G.field.c; const acts = () => [...G.field.places.values()].flatMap((p) => p.acts?.(G.walker.pos) ?? []); await until(() => acts().length > 0, 10); const q = acts().find((x) => /in|door|go/i.test(x.label)); q?.do(); await run(2); return { room: !!a.room, act: q?.label, mode: G.mode }; }
         if (set === 'car') { const q = G.cars; await run(1); return { car: !!q, mode: G.mode }; } return { mode: G.mode, fly: G.flight.mode, star: G.world.sys.star.name };
       }, set);
-      const r = await door({ velvet: 'grandcasino', dock: 'galleria', car: 'bazaar' }[set] ?? 'velvet'); console.log(what, JSON.stringify(at), JSON.stringify(r)); ok(`from ${what}`, r.mode === 'foot' && r.faces > 0.9);
+      const r = await door({ velvet: 'grandcasino', dock: 'galleria', car: 'bazaar' }[set] ?? 'velvet'); console.log(what, JSON.stringify(at), JSON.stringify(r)); ok(`from ${what}`, r.mode === 'foot' && r.faces > 0.9 && r.off < 6);
     }
-    const r = await door('teahouse', 'warp'); console.log('by warp', JSON.stringify(r)); ok('by warp, on foot', r.mode === 'foot' && r.faces > 0.9);
+    const r = await door('teahouse', 'warp'); console.log('by warp', JSON.stringify(r)); ok('by warp, on foot', r.mode === 'foot' && r.faces > 0.9 && r.off < 6);
   }
   if (want('find')) {
     await page.evaluate(() => tap('KeyN')); await page.waitForTimeout(900); await shot('find-open'); console.log('list', JSON.stringify(await list()));

@@ -7,7 +7,7 @@ import { fools } from '../disguise';
 import { reignOf } from '../reign';
 import type { Actor, Flow, Greet } from './flow';
 import { MAKE } from './happen';
-import { Glass, Hirer, Lamps, Parcel, Queueing, wallAt, type Job, type JobId } from './jobs';
+import { AT_WORK, Glass, Hirer, Lamps, Parcel, Queueing, wallAt, type Job, type JobId } from './jobs';
 import { Hap, Kit, NOBODY, Spot, V, type V3 } from './kit';
 import type { Pave } from './paving';
 import { AFTER, BY, DISLIKED, KNOWN, LOOSE, MUTTER, SERVANT, STRAIGHT, TIGHT, WHISPER, WORD } from './words';
@@ -107,7 +107,7 @@ export class Street {
     const h = Math.floor(F.hour / HOUR_EVERY); if (this.hour < 0) this.hour = h; if (h !== this.hour) { this.hour = h; this.strike(); } this.stood(dt); this.curfew(dt); if (on && (this.wait -= dt) <= 0) { this.wait = 1.6; if (F.stats0 > 40 || F.curfew) this.look(); }
     for (let i = this.haps.length - 1; i >= 0; i--) { const H = this.haps[i]!; H.t += dt; if (!H.over) H.step(dt); const d = K.d(H.at); if (H.who.some((A) => A.down) && H.id !== 'painter') { H.over = true; } if (H.over || d > 190 || (H.t > 420 && d > 50) || (sky.rain > 0.85 && d > 60)) { H.end(); this.haps.splice(i, 1); } }
     for (const [k, H] of this.hirers) { if (H.job && H.job !== this.job) H.job = null; if (K.d(H.at) > 200 || F.curfew || H.who.some((A) => A.down)) { H.end(); this.hirers.delete(k); } }
-    const J = this.job; if (J) { J.t += dt; if (!J.over) J.step(dt); if (!J.over && K.d(J.at) > 420) { J.over = true; c.say('You walked away from the work', 'There are other boards', true); } if (J.over) { this.job = null; J.end(); } }
+    const J = this.job; AT_WORK.on = !!J; if (J) { J.t += dt; if (!J.over) J.step(dt); if (!J.over && K.d(J.at) > 420) { J.over = true; c.say('You walked away from the work', 'There are other boards', true); } if (J.over) { this.job = null; J.end(); } }
   }
   acts(feet: V3): Act[] {
     if (this.K.playing) return this.K.acts(); const l: Act[] = []; for (const H of this.haps) if (!H.over && H.at.distanceToSquared(feet) < 9000) l.push(...H.acts(feet)); for (const H of this.hirers.values()) if (H.at.distanceToSquared(feet) < 100) l.push(...(H as Hap).acts(feet)); if (this.job && !this.job.over) l.push(...this.job.acts(feet));
@@ -119,5 +119,5 @@ export class Street {
   sights(feet: V3): Sight[] { const l: Sight[] = []; for (const H of this.haps) if (!H.over) { const d = H.at.distanceTo(feet); if (H.hint && d < 42) l.push({ key: `crowds:${H.id}`, pos: a.copy(H.at).multiplyScalar(1 + 2.9 / H.at.length()).clone(), label: H.hint, sub: d > 12 ? `${Math.round(d)} m` : undefined, job: d < 12 }); l.push(...H.sights(feet)); } for (const H of this.hirers.values()) l.push(...H.sights(feet)); if (this.job && !this.job.over) l.push(...this.job.sights(feet)); const Q = this.run; if (Q && !Q.over) { l.push({ key: 'crowds:door', pos: Q.door.clone().multiplyScalar(1 + 2.4 / Q.door.length()), label: 'A back door', sub: `${Math.round(Q.door.distanceTo(feet))} m`, job: true, edge: true }); for (const w of Q.watch) if (w.eye > 0.2) l.push({ key: `crowds:w${w.A.i}`, pos: w.A.p.clone().multiplyScalar(1 + 2.3 / w.A.p.length()), label: 'A lantern has seen something', css: '#ff8a5c' }); } return l; }
   goal(): { title: string; step: string } | null { if (this.job && !this.job.over) return { title: this.job.title, step: this.job.step2 }; const Q = this.run; if (Q && !Q.over) return { title: 'Out after curfew', step: 'Get to the back door without being seen. Roofs count' }; return null; }
   collide(p: V3, r: number) { for (const H of this.haps) for (const s of H.things) if (s.solid && s.at.distanceToSquared(p) < 16) s.collide(p, r); }
-  dispose() { for (const H of this.haps) H.end(); for (const H of this.hirers.values()) H.end(); if (this.job) { this.job.over = true; this.job.end(); } this.close(); this.haps.length = 0; this.hirers.clear(); this.job = null; this.K.dispose(); }
+  dispose() { AT_WORK.on = false; for (const H of this.haps) H.end(); for (const H of this.hirers.values()) H.end(); if (this.job) { this.job.over = true; this.job.end(); } this.close(); this.haps.length = 0; this.hirers.clear(); this.job = null; this.K.dispose(); }
 }

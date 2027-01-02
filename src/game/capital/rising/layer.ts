@@ -17,6 +17,7 @@ import { Curtain } from './curtain';
 import { ring } from './people';
 import { cityOf, has, nextFor, taleOf, turnPage } from './save';
 import { V, type Scene, type Spot } from './scene';
+import { AT_WORK } from '../crowds/jobs';
 import { Box, Chalk, Gate, Halt, Hello, Home, Mast, Screen, Sky, Van, tune } from './streets';
 
 /** Seconds on foot in the open before somebody runs into the player. */ const SOON = 200, NEAR = 300, DROP = 420;
@@ -57,7 +58,7 @@ export class Rising implements Layer {
   }
   /** Somebody runs into the player: sooner if they have already done something that the Rising would have heard about. */
   private meet(dt: number) {
-    const c = this.c, R = reignOf(c), t = taleOf(c); if (R.side === 'rising' || R.end || t.seen === 1 || this.hello || !c.feet || c.room || c.snug || !this.ward) return; if (!c.free) return; this.walked += dt; const busy = Object.keys(R.s.deeds).some((k) => !k.startsWith('rising.') && R.did(k)), need = t.seen === 2 ? 1500 * (1 + this.tries) : R.side === 'regime' ? 900 : busy ? 45 : SOON; if (this.walked < need || c.law.hot) return; this.walked = 0; this.tries++;
+    const c = this.c, R = reignOf(c), t = taleOf(c); if (R.side === 'rising' || R.end || t.seen === 1 || this.hello || !c.feet || c.room || c.snug || !this.ward) return; if (!c.free || AT_WORK.on) return; this.walked += dt; const busy = Object.keys(R.s.deeds).some((k) => !k.startsWith('rising.') && R.did(k)), need = t.seen === 2 ? 1500 * (1 + this.tries) : R.side === 'regime' ? 900 : busy ? 45 : SOON; if (this.walked < need || c.law.hot) return; this.walked = 0; this.tries++;
     const d = c.feet.clone().normalize(); this.hello = new Hello(this.body, c, { dir: d, turn: 0, h: c.feet.length() - this.body.def.radius });
   }
   /** What the loudspeakers say about it, and what people say when he is not listening. */

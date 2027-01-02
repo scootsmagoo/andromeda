@@ -34,6 +34,7 @@ export abstract class Job extends Hap {
   protected paid(k: number, title: string, sub: string) { this.over = true; this.K.done(this.P, `job.${this.job}`, { title, sub, pay: Math.round(PAY[this.job] * k), like: 2 }); }
   protected lost(title: string, sub: string) { this.over = true; this.c.say(title, sub, true); }
 }
+/** Whether the player has work by the hour just now. Who would stop them in the street lets them finish. */ export const AT_WORK = { on: false };
 const mark = (key: string, p: V3, h: number, label: string, sub?: string): Sight => ({ key: `crowds:${key}`, pos: p.clone().multiplyScalar(1 + h / p.length()), label, sub, job: true, edge: true });
 
 export class Parcel extends Job {

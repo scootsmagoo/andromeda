@@ -17,7 +17,7 @@ export const SPEECH_SECS = 75;
 export function speech(seed: number) {
   const r = new Rng(hash32(seed, 0x5bee)), all = Object.keys(TROUBLES) as Trouble[], up = new Map<Trouble, number>();
   const G = { t: 0, tall: 78, up, mended: 0, missed: 0, over: null as null | 'well' | 'badly', wait: 3, last: 'box' as Trouble, fresh: null as Trouble | null,
-    step(dt: number) { if (G.over) return; G.fresh = null; G.t += dt; for (const [k, v] of up) up.set(k, v + dt); G.tall = Math.min(100, G.tall + (up.size ? -2.1 * up.size - 0.9 * [...up.values()].filter((v) => v > 6).length : 1.5) * dt); if ((G.wait -= dt) <= 0 && G.t < SPEECH_SECS - 4) { G.wait = r.range(4.2, 6) - 2 * (G.t / SPEECH_SECS); const free = all.filter((k) => !up.has(k) && k !== G.last); if (free.length) { const k = r.pick(free); up.set(k, 0); G.fresh = G.last = k; } } if (G.tall <= 0) { G.tall = 0; G.over = 'badly'; } else if (G.t >= SPEECH_SECS) G.over = G.tall >= 45 ? 'well' : 'badly'; },
+    step(dt: number) { if (G.over) return; G.fresh = null; G.t += dt; for (const [k, v] of up) up.set(k, v + dt); G.tall = Math.min(100, G.tall + (up.size ? -1.7 * up.size - 0.8 * [...up.values()].filter((v) => v > 6).length : 1.5) * dt); if ((G.wait -= dt) <= 0 && G.t < SPEECH_SECS - 4) { G.wait = r.range(4.4, 6.2) - 1.4 * (G.t / SPEECH_SECS); const free = all.filter((k) => !up.has(k) && k !== G.last); if (free.length) { const k = r.pick(free); up.set(k, 0); G.fresh = G.last = k; } } if (G.tall <= 0) { G.tall = 0; G.over = 'badly'; } else if (G.t >= SPEECH_SECS) G.over = G.tall >= 45 ? 'well' : 'badly'; },
     mend(k: Trouble) { if (!up.delete(k)) return false; G.mended++; G.tall = Math.min(100, G.tall + 5); return true; } };
   return G;
 }

@@ -51,7 +51,7 @@ export class Riders {
 /** Anything here that carries the player, whichever way up. Patch metres throughout. */
 export interface Car {
   id: string; name: string; /** The eye over the seat, and how far behind to look from in the view from outside. */ eye: number; back?: number; fov?: number; keys?: [string, string][]; parting?: string;
-  step(dt: number, k: Reins, r: FrameRide): boolean; /** Where the seat is, which way it faces, which way is up. */ frame(p: V3, f: V3, u: V3): void; speed(): number; off(): P2; held?(): string | null; gone?(): void; /** 0 sits, 1 stands. */ stands?: boolean;
+  step(dt: number, k: Reins, r: FrameRide): boolean; /** Where the seat is, which way it faces, which way is up. */ frame(p: V3, f: V3, u: V3): void; speed(): number; off(): P2; held?(): string | null; gone?(): void; /** 0 sits, 1 stands. */ stands?: boolean; /** How the player holds themselves, if not just sat there. */ pose?(q: AndroidPose): void;
 }
 export class FrameRide implements Mount {
   readonly carried = true; readonly id: string; readonly name: string; readonly pos = V(); readonly parting?: string; over = false; out = false; readonly p = V(); readonly f = V(0, 0, 1); readonly u = V(0, 1, 0); look = { yaw: 0, pitch: -0.04 }; private F = V(); private U = V(); private R = V(); private sf = V(); private su = V(); private first = true;
@@ -65,7 +65,7 @@ export class FrameRide implements Mount {
   }
   fov() { return this.car.fov ?? 72; }
   view(out?: boolean) { this.out = out ?? !this.out; return this.out; }
-  seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) { const f = this.at.seat.dirGlobal(this.f, V()), u = this.at.seat.dirGlobal(this.u, V()); lookQuat(f, u, quat); pos.copy(this.pos).applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat); pose.sit = this.car.stands ? 0 : 1; return this.out; }
+  seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) { const f = this.at.seat.dirGlobal(this.f, V()), u = this.at.seat.dirGlobal(this.u, V()); lookQuat(f, u, quat); pos.copy(this.pos).applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat); pose.sit = this.car.stands ? 0 : 1; this.car.pose?.(pose); return this.out; }
   off(on: Footing) { const q = this.car.off(), p = this.at.seat.global(q[0], this.at.Y(0.1), q[1], V()); on.setHeight(p, Math.max(on.floor(p), this.at.stead.h + this.at.Y(0)) + 0.05); return p; }
   stuck() { return this.over ? null : this.car.held?.() ?? null; }
   taken(by: boolean) { if (!by) { this.over = true; this.car.gone?.(); this.at.on = null; } else this.at.on = this; }

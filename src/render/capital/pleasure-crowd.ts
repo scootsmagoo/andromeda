@@ -27,7 +27,7 @@ export class Stands {
       }`, { u: this.u }); m.transparent = false; m.depthWrite = true; m.blending = THREE.NoBlending; put(g, o, m).frustumCulled = true;
   }
   /** What the cards say, when they are up. */
-  words(t: string) { if (t === this.was) return; this.was = t; const g = this.c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 62; g.font = `800 ${px}px "Barlow Semi Condensed", sans-serif`; const w = g.measureText(t).width; if (w > 470) { g.save(); g.translate(256, 34); g.scale(470 / w, 1); g.fillText(t, 0, 0); g.restore(); } else g.fillText(t, 256, 34); this.tex.needsUpdate = true; void px; px = 0; }
+  words(t: string) { if (t === this.was) return; this.was = t; const g = this.c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 56px "Barlow Semi Condensed", sans-serif'; const w = g.measureText(t).width; g.save(); g.translate(256, 27); g.scale(Math.min(1.25, 372 / w), 1); g.fillText(t, 0, 0); g.restore(); this.tex.needsUpdate = true; }
 }
 /** Where a blow is about to fall: a wedge on the sand that fills. */
 export function wedge(g: THREE.Object3D, w: Works, u: { uHalf: { value: number }; uFill: { value: number }; uLow: { value: number } }) { const o = new THREE.PlaneGeometry(2, 2); o.rotateX(-Math.PI / 2); return put(g, w.own(o), w.shader(`varying vec2 vQ; void main() { vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}`, `varying vec2 vQ; uniform float uHalf, uFill, uLow; void main() {

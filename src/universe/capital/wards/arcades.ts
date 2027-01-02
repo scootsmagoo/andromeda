@@ -5,8 +5,8 @@ const ward: WardDef = {
   id: 'arcades', name: 'The Arcades', about: 'Eleven thousand shops under one glass roof, near enough.', grip: 65,
   look: { temper: 'market', lively: 1 },
   plots: [
-    { id: 'galleria', name: 'The Great Galleria', what: 'Three floors of shops under a glass roof, each with somebody behind the counter who knows what they are selling.', todo: 'Buy clothes, food, toys, paint, pets and things you did not know you wanted. Work a day at Halloran’s, or look for the thief who works there too.', gain: 'Anything you can carry', risk: 0, at: [3, 3], form: galleria, radius: 80 },
-    { id: 'bazaar', name: 'Umbrella Market', what: 'The market for everything the Galleria will not sell, roofed with umbrellas.', todo: 'Haggle. Ask Ma Tansy what she needs carried.', gain: 'Bargains', risk: 1, at: [5, 5], form: bazaar, radius: 78 },
+    { id: 'galleria', door: [0, 72, 0, 49], name: 'The Great Galleria', what: 'Three floors of shops under a glass roof, each with somebody behind the counter who knows what they are selling.', todo: 'Buy clothes, food, toys, paint, pets and things you did not know you wanted. Work a day at Halloran’s, or look for the thief who works there too.', gain: 'Anything you can carry', risk: 0, at: [3, 3], form: galleria, radius: 80 },
+    { id: 'bazaar', door: [0, 76, 0, 50], name: 'Umbrella Market', what: 'The market for everything the Galleria will not sell, roofed with umbrellas.', todo: 'Haggle. Ask Ma Tansy what she needs carried.', gain: 'Bargains', risk: 1, at: [5, 5], form: bazaar, radius: 78 },
   ],
   deeds: [
     { key: 'arcades.list', side: 'rising', name: 'Make the list longer', todo: 'The Ministry keeps a list of what may be sold. Ask Ferris Blot at Loose Pages, in the Umbrella Market, for his version, and hang it in the office on the second floor of the Galleria while nobody is looking.', plot: 'bazaar', sway: -14 },

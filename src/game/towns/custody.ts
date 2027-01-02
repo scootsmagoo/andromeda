@@ -35,6 +35,8 @@ export class Custody {
     // Downed by officers comes to the same thing as going quietly, only with more bruises.
     c.law.taken = () => { const L = c.law; if (!L.level && !(c.room instanceof Station)) return false; if (!this.town()) return false; this.arrest(c, true); return true; };
   }
+  /** Somewhere else that takes whoever is caught on this world, set by whoever owns it: true if they have been taken in there. By then nothing is held against them and their things are in their pockets. */
+  static sent: ((c: Ctx, charge: { what: string; fine: number }) => boolean) | null = null;
   private get book() { return (this.c.deals.p.law ??= freshLaw()); }
 
   // ---- Every frame
@@ -85,6 +87,7 @@ export class Custody {
     // On file at once, so that somebody who stops playing here has not got away with it, nor lost anything.
     B.warrants[T.key] = { name: T.name, owed: 3, fine: this.sentence.fine, what: this.sentence.what, at: c.deals.p.clock };
     kit.owned = []; kit.current = null; Object.assign(c.deals.p.arms, kit.save()); B.served++;
+    if (Custody.sent) { const charge = { what: say(this.sentence.what), fine: this.sentence.fine }; c.law.clear(); this.was = null; this.reclaim(c); if (Custody.sent(c, charge)) return; c.law.seize(); }
     this.go(true);
   }
   /** In at the front, or in at the back. */

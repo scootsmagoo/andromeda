@@ -26,7 +26,7 @@ export class Floor {
     this.band = new Band(c); h.camera = (pos, quat) => { if (!this.seat) return null; film(c, pos, quat, this.eye, this.to); return this.fov; };
     h.each((dt) => this.tick(dt)); h.after(() => { if (this.on) c.deals.earn(this.on); this.on = 0; this.band.dispose(); });
   }
-  private tick(dt: number) { for (const j of [...this.jobs]) if ((j.t -= dt) <= 0) { this.jobs.splice(this.jobs.indexOf(j), 1); j.fn(); } const s = this.seat; this.cheer.value = Math.max(0, this.cheer.value - dt * 0.35); if (!s) return; if (!this.c.talk.isOpen && !this.busy) return this.rise(); const k = 1 - Math.exp(-dt * 4.5); this.eye.lerp(s.eye, k); this.to.lerp(s.to, k); this.fov += (s.fov - this.fov) * k; }
+  private tick(dt: number) { for (const j of [...this.jobs]) if ((j.t -= dt) <= 0) { this.jobs.splice(this.jobs.indexOf(j), 1); j.fn(); } const s = this.seat; this.cheer.value = Math.max(0, this.cheer.value - dt * 0.35); if (!s) return; if (!this.c.talk.isOpen && !this.busy) { const n = this.on; if (n) { this.on = 0; tally(this.c, n, 0); this.c.say(`You left ${cr(n)} on the table`, 'Whoever walks away from a round has lost it.'); } return this.rise(); } const k = 1 - Math.exp(-dt * 4.5); this.eye.lerp(s.eye, k); this.to.lerp(s.to, k); this.fov += (s.fov - this.fov) * k; }
   /** Later, in seconds: dropped if the room is. */ then(t: number, fn: () => void) { this.jobs.push({ t, fn }); }
   sit(eye: THREE.Vector3, to: THREE.Vector3, fov = 50) { const w = this.c.walker; if (!this.seat && w) { this.eye.copy(w.pos).add(V(0, 1.62, 0)); this.to.copy(this.eye).addScaledVector(w.look, 2); this.fov = 62; } this.seat = { eye, to, fov }; this.h.busy = true; this.h.unseen = true; }
   rise() { this.seat = null; this.h.busy = false; this.h.unseen = false; }

@@ -8,8 +8,8 @@ export default ({ page, go, look, ok, E }) => { void page; const sun = +(E.SUN ?
     },
   async home() {
     await go('back at the garden', async (sun) => { await there('terraces', { sun }); tape(); const q = P.cast.widow.pos; await put(q.x + 6, 238, q.z + 5, q.x, 239.4, q.z); await run(4); return [P.cast.tell.gone, P.leg, P.cast.tell.pos.toArray()]; }, sun); await look('g-lift');
-    const r = await go('he walks', async () => { const t = await until(() => C().bag('prime-heights', () => ({ k: [] })).k.includes('ambrose:home'), 60); const A = P.cast.tell; await put(A.pos.x - 1, 238, A.pos.z + 3.4, A.pos.x, 239.3, A.pos.z); await run(1); return [t, A.pos.toArray(), A.gone, P.boot.visible, LOG, hud()]; }); ok('home', r && typeof r[0] === 'number'); await look('g-home');
-    await go('talk', async () => { const o = [await e('Ambrose'), line()]; for (const q of ['Pier Nine', 'boot', 'something else', 'got out', 'something else', 'letter', 'something else']) o.push(await pick(q)); await tap('Escape'); return o; });
+    const r = await go('he walks', async () => { const t = await until(() => C().bag('prime-heights', () => ({ k: [] })).k.includes('ambrose:home'), 60); const A = P.cast.tell; await put(A.pos.x - 0.6, 238, A.pos.z + 1.6, A.pos.x, 239.3, A.pos.z); await run(1); return [t, A.pos.toArray(), A.gone, P.boot.visible, LOG, hud()]; }); ok('home', r && typeof r[0] === 'number'); await look('g-home');
+    await go('talk', async () => { const o = [await e('Ambrose'), line()]; for (const q of ['Pier Nine', 'boot', 'something else', 'got out', 'something else', 'letter', 'something else']) o.push(await pick(q)); if (G.talk.isOpen) await tap('Escape'); return o; });
   },
   /** Home because the ward is rid of him, with her never spoken to. */
   /** One look at each ward with the city held a certain way: `wards:free|straight|usurped|his:<ward,ward>`, SUN for the hour. */

@@ -1,8 +1,8 @@
 .rs .desk-box { width: min(1180px, 100%); height: min(820px, 100%); background: rgb(24 12 9 / 0.97); }
 .rs header h2 { flex: 1; margin: 0; font-size: 24px; font-weight: 600; }
 .rs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 1.1fr) minmax(320px, 1fr); }
-.rs-map { position: relative; min-height: 0; overflow: hidden; background: radial-gradient(circle at 50% 50%, rgb(70 34 20 / 0.7), rgb(12 7 7)); display: grid; place-items: center; }
-.rs-disc { position: relative; width: min(100%, 620px); aspect-ratio: 1; }
+.rs-map { position: relative; min-height: 0; overflow: hidden; background: radial-gradient(circle at 50% 50%, rgb(70 34 20 / 0.7), rgb(12 7 7)); display: grid; place-items: center; padding: 8px; }
+.rs-disc { position: relative; height: 100%; max-width: 100%; aspect-ratio: 1; }
 .rs-disc > canvas { width: 100%; height: 100%; display: block; }
 .rs-disc .rs-at { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
 .rs-disc .rs-at i { width: 11px; height: 11px; rotate: 45deg; background: var(--gold); outline: 2px solid rgb(18 9 8); }
@@ -22,6 +22,7 @@
 .rs-foot div span { display: block; font-size: 14px; color: var(--dim); }
 .rs-foot div b { font-size: 18px; color: var(--gold); }
 .rs-foot button { justify-self: end; }
+.rs-foot button { display: flex; gap: 14px; }
 .rs-foot .rs-hate { width: 120px; height: 6px; margin-top: 7px; background: var(--faint); border-radius: 3px; overflow: hidden; }
 .rs-foot .rs-hate i { display: block; height: 100%; background: #ff6a50; }
 .rs-laws { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; padding: 14px 24px 24px; overflow-y: auto; }

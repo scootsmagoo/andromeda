@@ -102,14 +102,14 @@ export function regalia(o: Block, way: Way, ground: Ground, stood: (x: number, z
 }
 
 /** Masts with long cloth at the kerbs of a block with something famous on it: put up once he is in for good, and left up, without the mark, by whoever sits down in his chair. */
-export function masts(o: Block, way: Way, ground: Ground, stood: (x: number, z: number, r: number) => boolean): Fitting[] {
+export function masts(o: Block, ground: Ground, stood: (x: number, z: number, r: number) => boolean): Fitting[] {
   const out: Fitting[] = []; if (!o.plot) return out; const r = new Rng(hash32(o.key, 0x3a57));
   for (let side = 0; side < 4; side++) {
     const along = side < 2, e = side & 1 ? 1 : -1, len = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rw = roadHalf((along ? o.cx : o.cy) + (e > 0 ? 1 : 0)), off = e * (W / 2 - rw - 1.3);
     for (const q of [-0.34, -0.2, -0.09, 0.09, 0.2, 0.34]) {
       const p = q * len, x = along ? off : p, z = along ? p : off; if (stood(x, z, 0.5)) continue;
       // The two in the middle look across the road, and the others look along it.
-      const a = (along ? Math.atan2(-e, 0) : Math.atan2(0, e)) + (Math.abs(q) < 0.1 ? 0 : (Math.PI / 2) * Math.sign(q)), g = ground(x, z); out.push({ id: `${o.key}:m${side}${q}`, k: 'silk', x, y: g + 9.6, z, a, w: 0.85, h: 6.4, base: g, rank: r.next(), seed: r.next(), hand: way.hand, more: true, free: true });
+      const a = (along ? Math.atan2(-e, 0) : Math.atan2(0, e)) + (Math.abs(q) < 0.1 ? 0 : (Math.PI / 2) * Math.sign(q)), g = ground(x, z); out.push({ id: `${o.key}:m${side}${q}`, k: 'silk', x, y: g + 9.6, z, a, w: 0.85, h: 6.4, base: g, rank: r.next(), seed: r.next(), /* His own weave, in every ward: by now he need not ask. */ hand: 'state', more: true, free: true });
     }
   }
   return out;

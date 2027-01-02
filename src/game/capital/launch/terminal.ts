@@ -53,7 +53,7 @@ export class Terminal extends MotorPlace {
   }
   private scr = 0; private stir() { this.scr = 1.6; }
   protected override more(out: Act[]) {
-    const m = this.me, h = nextLaunch(this.c).home; if (Math.abs(m.x) < 9 && Math.abs(m.z - DOOR.z) < 5) out.push(this.act('door', m.x, m.y, DOOR.z, 4.5, h ? 'Go into Arrivals' : 'Go into Departures', () => { enter(this.c, this, 'hall', 'Departures', hall); })); const lx = BOX.x + 5.5, lz = BOX.z - 0.5, g = this.ground(lx, lz);
+    const m = this.me, h = nextLaunch(this.c).home; if (Math.abs(m.x) < 9 && Math.abs(m.z - DOOR.z) < 5) out.push(this.act('door', m.x, m.y, DOOR.z, 5.4, h ? 'Go into Arrivals' : 'Go into Departures', () => { enter(this.c, this, 'hall', 'Departures', hall); })); const lx = BOX.x + 5.5, lz = BOX.z - 0.5, g = this.ground(lx, lz);
     if (Math.hypot(m.x - lx, m.z - lz) < 2.6) { const up = m.y < 4; out.push(this.act('ladder', lx, up ? g : FLOOR, lz, 2.6, up ? 'Climb up to the signal box' : 'Climb down', () => { const W = this.c.walker; if (!W) return; this.seat.global(up ? BOX.x + 3.6 : lx + 1.3, up ? FLOOR + 0.05 : this.ground(lx + 1.3, lz) + 0.05, lz, W.pos); W.vel.set(0, 0, 0); this.c.audio.rap('metal', 1, 0.6); })); }
     if (m.y > FLOOR - 1 && !this.home && Math.hypot(m.x - BOX.x, m.z - BOX.z) < 6) { const q = this.faced(LEVERS.map((_, i) => ({ x: BOX.x + (i - 2.5) * 1.15, z: BOX.z - 2.5, i })), 2.3); if (q) out.push(this.act(`lev${q.i}`, q.x, FLOOR + 1, q.z, 2.3, `${this.at[q.i] ? 'Push back' : 'Pull'} lever ${q.i + 1}${LEVERS[q.i] ? `, ${LEVERS[q.i]}` : ', which has no plate'}`, () => this.tug(q.i))); }
   }

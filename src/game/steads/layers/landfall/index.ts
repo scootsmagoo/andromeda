@@ -60,17 +60,18 @@ class Fair extends MotorPlace {
 
 /** Finds it ground beside the village, and puts it up while anybody is near. */
 class Landfall implements Layer {
-  private at: PlotStead | null | undefined; private p: Fair | null = null; private d = 1e9;
+  private at: PlotStead | null | undefined; private p: Fair | null = null; private d = 1e9; private look: Generator<void, PlotStead | null> | null = null;
   constructor(private body: PlanetBody, private c: Ctx) {}
   private get on() { const D = diaryOf(this.c); return D.to === 'fairweather' || had(this.c, 'board') > 0 || had(this.c, 'went') > 0; }
   /** The flattest place a short walk from the last house. */
-  private find(s: Stead): PlotStead | null {
-    const B = this.body, S = new Seat(B, s.dir, s.h, s.turn), at = V(); let best = 1e9, got: PlotStead | null = null; const sea = B.def.ocean ? 2.5 : -1e9;
-    for (let i = 0; i < 24; i++) for (const r of [190, 240, 290]) { const a = (i / 24) * 6.2832, x = Math.cos(a) * r, z = Math.sin(a) * r; let lo = 1e9, hi = -1e9; for (let j = 0; j < 12; j++) { const q = j < 8 ? 52 : 26, g = S.ground(x + Math.cos(j * 0.785) * q, z + Math.sin(j * 0.785) * q); lo = Math.min(lo, g); hi = Math.max(hi, g); } S.global(x, 0, z, at); const dir = at.clone().normalize(), h = B.heightAt(dir); if (h < sea) continue; const cost = hi - lo + r * 0.015; if (cost < best) { best = cost; let turn = 0, far = -1e9; for (let t = 0; t < 32; t++) { const w = (t / 32) * 6.2832, q = new Seat(B, dir, h, w).local(S.global(0, 0, 0, V()), V()); if (q.z > far) { far = q.z; turn = w; } } got = { ...s, id: 'sfairfield', seed: hash32(s.seed, 0xfa), name: 'The new field', hint: 'The new field', radius: 60, people: null, dir, h, turn, plot: { ward: 'launch' } as unknown as PlotStead['plot'] }; } }
-    return got;
+  private *find(s: Stead): Generator<void, PlotStead | null> {
+    const B = this.body, S = new Seat(B, s.dir, s.h, s.turn), at = V(), sea = B.def.ocean ? 2.5 : -1e9; let best = 1e9, dir = V(), h = 0;
+    for (let i = 0; i < 24; i++) for (const r of [190, 240, 290]) { const a = (i / 24) * 6.2832, x = Math.cos(a) * r, z = Math.sin(a) * r; let lo = 1e9, hi = -1e9; for (let j = 0; j < 12; j++) { const q = j < 8 ? 52 : 26, g = S.ground(x + Math.cos(j * 0.785) * q, z + Math.sin(j * 0.785) * q); lo = Math.min(lo, g); hi = Math.max(hi, g); } S.global(x, 0, z, at).normalize(); const e = B.heightAt(at), cost = hi - lo + r * 0.015; if (e > sea && cost < best) { best = cost; dir = at.clone(); h = e; } yield; }
+    if (best > 1e8) return null; let turn = 0, far = -1e9; for (let t = 0; t < 32; t++) { const w = (t / 32) * 6.2832, q = new Seat(B, dir, h, w).local(S.global(0, 0, 0, V()), V()); if (q.z > far) { far = q.z; turn = w; } }
+    return { ...s, id: 'sfairfield', seed: hash32(s.seed, 0xfa), name: 'The new field', hint: 'The new field', radius: 60, people: null, dir, h, turn, plot: { ward: 'launch' } as unknown as PlotStead['plot'] };
   }
   update(dt: number, c: Ctx) {
-    this.c = c; if (!this.on) return; if (this.at === undefined) { const R = rollOf(this.body); if (!R.step()) return; const s = R.all!.find((q) => q.id === HOME); if (!s) { this.at = null; return; } if (s.dir.distanceTo(V().copy(c.near).normalize()) * this.body.def.radius > 9000) return; this.at = this.find(s); } const s = this.at; if (!s) return;
+    this.c = c; if (!this.on) return; if (this.at === undefined) { const R = rollOf(this.body); if (!R.step()) return; const s = R.all!.find((q) => q.id === HOME); if (!s) { this.at = null; return; } if (s.dir.distanceTo(V().copy(c.near).normalize()) * this.body.def.radius > 9000) return; this.look ??= this.find(s); const q = this.look.next(); if (!q.done) return; this.at = q.value; } const s = this.at; if (!s) return;
     this.d = V().copy(s.dir).multiplyScalar(this.body.def.radius + s.h).distanceTo(c.near); if (!this.p && this.d < 2600) this.p = new Fair(s, this.body, c); else if (this.p && this.d > 3400) { this.p.dispose(); this.p = null; } this.p?.update(dt, c);
   }
   acts(f: Parameters<NonNullable<Layer['acts']>>[0]) { return this.p?.acts(f) ?? []; }

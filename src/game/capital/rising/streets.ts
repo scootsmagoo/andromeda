@@ -132,7 +132,7 @@ export class Mast extends Scene {
   private up() { enterBooth(this.c, this.body, this.seat.global(14.5, 0, 7.6, V())); }
 }
 
-/** The settler train, at the stop where it fills up. It has only ever gone one way. */
+/** The settler tram, at the stop where it fills up. It has only ever gone one way. */
 export class Halt extends Scene {
   override readonly mark: [number, number, number] = [9.5, 3.6, 3]; private tam: Soul; private home: Soul[] = [];
   constructor(b: PlanetBody, c: Ctx, q: Spot) {

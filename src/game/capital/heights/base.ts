@@ -103,7 +103,7 @@ export abstract class High extends PlotPlace {
 
   tick(dt: number) {
     const u = this.sun.copy(this.stead.dir).applyQuaternion(this.body.quat).dot(this.body.sunDir); this.night = Math.max(0, Math.min(1, 0.5 - u * 4)); this.w.u.uTime.value = this.c.time % 3600; this.w.u.uNight.value = this.night; this.dim1.value = (this.u.uDim!.value as THREE.Color).r;
-    if (this.flying !== this.his) { this.flying = this.his; for (const f of this.flags) f.visible = this.flying; } const fr = this.grip < 25 || !this.his; if (this.freed !== fr && this.banner) { this.freed = fr; this.banner.visible = !fr; for (const q of this.loose) q.visible = fr; for (const f of this.flags) f.visible = this.his; } if (this.far < 420) this.go(dt);
+    if (this.flying !== this.his) { this.flying = this.his; for (const f of this.flags) f.visible = this.flying; } const fr = this.grip < 25; if (this.freed !== fr && this.banner) { this.freed = fr; this.banner.visible = !fr; for (const q of this.loose) q.visible = fr; for (const f of this.flags) f.visible = this.his; } if (this.far < 420) this.go(dt);
   }
   protected abstract go(dt: number): void;
 }

@@ -37,7 +37,7 @@ export class Reign {
   /** Whether the Paramount is still Paramount here. */ get his() { return this.s.end !== 'free' && this.s.end !== 'usurped'; }
   grip(w: WardId): number { const s = this.s; return s.end === 'free' ? 0 : s.end === 'straight' ? 100 : s.grip[w] ?? WARDS[w].grip; }
   /** Whether his flags still fly in a ward; outside the Metropole (null), whether they fly on the planet at all. */
-  flies(w: WardId | null) { return w ? this.grip(w) >= LOOSE : this.his; }
+  flies(w: WardId | null) { return this.his && (!w || this.grip(w) >= LOOSE); }
   /** All sixteen together, 0 to 100. */ get hold() { return WARD_IDS.reduce((n, w) => n + this.grip(w), 0) / WARD_IDS.length; }
   get loose(): WardId[] { return WARD_IDS.filter((w) => this.grip(w) < LOOSE); }
   /** Something has been done in a ward. Less than nothing is against him. Says so when the word for it changes, and in one line, unless it is `quiet`: whoever moves many at once says it once. */

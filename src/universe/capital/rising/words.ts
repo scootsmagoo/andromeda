@@ -3,7 +3,7 @@ import type { WardId } from '..';
 /** Who they are. Each has a reason, and not one of them is the same. */
 export const WHO = {
   odile: { name: 'Odile Fray', title: 'Curtains', css: '#ffb27a' }, bram: { name: 'Bram Hoist', title: 'Mends lifts', css: '#9fd0ff' }, nibb: { name: 'Peregrine Nibb', title: 'Ministry of Angles, third floor', css: '#c9c3b0' },
-  juno: { name: 'Juno Tack', title: 'Prompter, Studio Three', css: '#ff9fd0' }, plank: { name: 'Hester Plank', title: 'Guard of the Mile, struck off', css: '#a8e08a' }, tam: { name: 'Tam Wend', title: 'Drives the train to the spaceport', css: '#ffe08a' }, pip: { name: 'Pip Lorry', title: 'Runs across roofs', css: '#8affd8' },
+  juno: { name: 'Juno Tack', title: 'Prompter, Studio Three', css: '#ff9fd0' }, plank: { name: 'Hester Plank', title: 'Guard of the Mile, struck off', css: '#a8e08a' }, tam: { name: 'Tam Wend', title: 'Drives the tram to the spaceport', css: '#ffe08a' }, pip: { name: 'Pip Lorry', title: 'Runs across roofs', css: '#8affd8' },
 } as const;
 export type Who = keyof typeof WHO;
 

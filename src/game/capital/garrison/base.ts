@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { clamp, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
-import { glowMat, sees } from '../../../render/strange/office-kit';
 import type { PlanetBody } from '../../../render/planet';
 import { K, Kit } from '../../../render/stationkit';
 import { properName } from '../../../universe/names';
@@ -16,10 +15,12 @@ export type { Ctx, Opt, Person, PlanetBody, PlotStead, Rgb, Soul, V3 };
 export const UNIFORM: Rgb = [0.055, 0.055, 0.065], TRIM: Rgb = [0.42, 0.03, 0.03], DRAB: Rgb = [0.42, 0.38, 0.3], LAMP: Rgb = [1, 0.66, 0.34], COLD: Rgb = [0.85, 0.92, 1], IRON: Rgb = [0.1, 0.1, 0.11], STEEL: Rgb = [0.26, 0.27, 0.29], STONE: Rgb = [0.4, 0.38, 0.34], WOOD: Rgb = [0.2, 0.11, 0.055], CANVAS: Rgb = [0.3, 0.27, 0.18], BRASS: Rgb = [0.55, 0.36, 0.11], LEAF: Rgb = [0.055, 0.12, 0.035], RED: Rgb = [0.4, 0.03, 0.028], WHITE: Rgb = [0.72, 0.7, 0.64], TAR: Rgb = [0.05, 0.05, 0.055];
 export const CIVIL: readonly Rgb[] = [[0.3, 0.1, 0.07], [0.09, 0.16, 0.25], [0.34, 0.27, 0.14], [0.13, 0.2, 0.12], [0.26, 0.12, 0.24], [0.4, 0.34, 0.26], [0.14, 0.13, 0.16]];
 
+/** Light in the air, added to the picture as it is drawn. */
+const beamMat = (uniforms: Record<string, THREE.IUniform>, vp: string, v: string, fp: string, f: string) => new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\n${vp}\nvoid main() { ${v}\n#include <logdepthbuf_vertex>\n}`, fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\n${fp}\nvoid main() {\n#include <logdepthbuf_fragment>\n${f}\n}` });
 /** What the five plots of the Garrison have in common: uniforms, yard things, lights that sweep, people who pass the time, and what the ward has come to. */
 export abstract class Post extends MotorPlace {
   /** 0 by day to 1 after dark. */ night = 0; private sun = V(); private beams: { m: THREE.Mesh; u: Record<string, THREE.IUniform>; x: number; y: number; z: number; a: number; w: number; v: number }[] = []; private passing: { s: Soul; spots: readonly (readonly [number, number])[]; wait: number; r: Rng; pace: number }[] = []; protected after: { t: number; f(): void }[] = [];
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx, people = 24, rooms = 10) { super(s, b, c, rooms); const q = c.world.pipe.spec ? c.world.lean : c.world.lean * 0.7; this.most = Math.round(people * (0.5 + 0.5 * clamp(q, 0, 1))); sees(c.world.pipe.depthUniforms); }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx, people = 24, rooms = 10) { super(s, b, c, rooms); const q = c.world.pipe.spec ? c.world.lean : c.world.lean * 0.7; this.most = Math.round(people * (0.5 + 0.5 * clamp(q, 0, 1))); }
   get g() { return garrison(this.c); }
   /** The third file has made up its mind, or the whole ward has. */ get slack() { return !this.his || this.g.file === 1; }
   /** In so many seconds, if anybody is still here. */ soonest(t: number, f: () => void) { this.after.push({ t, f }); }
@@ -32,7 +33,7 @@ export abstract class Post extends MotorPlace {
   /** A light on a pole that looks about after dark: `a` the middle of its sweep and `w` half of it. */
   protected sweep(x: number, y: number, z: number, a: number, w: number, long = 62, rgb: Rgb = [1, 0.9, 0.72]) {
     const g = new THREE.BufferGeometry(), P: number[] = [], Q: number[] = [], I: number[] = [], n = 14; for (let i = 0; i <= n; i++) { const t = (i / n) * Math.PI * 2; P.push(Math.cos(t) * 0.35, Math.sin(t) * 0.35, 0, Math.cos(t) * long * 0.1, Math.sin(t) * long * 0.1, long); Q.push(i / n, 0, i / n, 1); if (i) I.push(i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 2)); g.setIndex(I);
-    const u = { uK: { value: 0 }, uC: { value: new THREE.Vector3(...rgb) } }, m = new THREE.Mesh(g, glowMat(u, 'attribute vec2 aQ; varying vec2 vQ; varying float vF;', 'vQ = aQ; vec4 v = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * vec3(position.xy + vec2(1e-4), -0.1 * length(position.xy))); vF = abs(dot(n, normalize(-v.xyz + vec3(1e-5)))); gl_Position = projectionMatrix * v;', 'varying vec2 vQ; varying float vF; uniform float uK; uniform vec3 uC;', 'float a = 1.0 - clamp(vQ.y, 0.0, 1.0); gl_FragColor = vec4(uC * uK * (0.035 + 0.3 * a * a * a) * smoothstep(0.0, 0.75, vF) * smoothstep(0.0, 0.25, a), 1.0);')); m.frustumCulled = false; m.renderOrder = 5; m.visible = false; this.group.add(m); this.bin.push(g, m.material as THREE.Material); this.beams.push({ m, u, x, y, z, a, w, v: 0.2 + (this.beams.length % 3) * 0.06 });
+    const u = { uK: { value: 0 }, uC: { value: new THREE.Vector3(...rgb) } }, m = new THREE.Mesh(g, beamMat(u, 'attribute vec2 aQ; varying vec2 vQ; varying float vF;', 'vQ = aQ; vec4 v = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * vec3(position.xy + vec2(1e-4), -0.1 * length(position.xy))); vF = abs(dot(n, normalize(-v.xyz + vec3(1e-5)))); gl_Position = projectionMatrix * v;', 'varying vec2 vQ; varying float vF; uniform float uK; uniform vec3 uC;', 'float a = 1.0 - clamp(vQ.y, 0.0, 1.0); gl_FragColor = vec4(uC * uK * (0.035 + 0.3 * a * a * a) * smoothstep(0.0, 0.75, vF) * smoothstep(0.0, 0.25, a), 1.0);')); m.frustumCulled = false; m.renderOrder = 5; m.visible = false; this.group.add(m); this.bin.push(g, m.material as THREE.Material); this.beams.push({ m, u, x, y, z, a, w, v: 0.2 + (this.beams.length % 3) * 0.06 });
   }
   /** What the lights follow, when they follow something. */ protected hunt: V3 | null = null;
 

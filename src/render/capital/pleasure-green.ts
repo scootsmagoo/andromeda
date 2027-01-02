@@ -7,7 +7,7 @@ const TAU = Math.PI * 2; type P = [number, number, number];
 export const PETALS: readonly Rgb[] = [[0.75, 0.1, 0.3], [0.85, 0.4, 0.05], [0.5, 0.16, 0.7], [0.9, 0.7, 0.16], [0.16, 0.4, 0.8], [0.85, 0.5, 0.6]]; export const LEAVES: readonly Rgb[] = [[0.06, 0.18, 0.03], [0.1, 0.24, 0.05], [0.04, 0.15, 0.08], [0.16, 0.22, 0.04]];
 /** A big flower facing along a direction, and a little light of its own after dark. */
 export function bloom(k: Kit, p: P, r: number, c: Rgb, tilt: number, turn: number, glow = 0) {
-  k.at(p[0], p[1], p[2], () => { const n = 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, b = a + 0.52, q = (an: number, l: number, y: number): P => [Math.sin(an) * l, y, Math.cos(an) * l]; if (glow) k.glow(c, glow, K.leaf); else k.mat(i % 2 ? c : [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], K.leaf); const A: P = [0, 0.02, 0], B = q(a - 0.3, r * 0.7, r * 0.22), C = q(a, r, r * 0.12), D = q(b - 0.3, r * 0.7, r * 0.24); k.quad(A, B, C, D); k.quad(A, D, C, B); } k.mat([0.8, 0.55, 0.1], K.leaf).ball(0, r * 0.08, 0, r * 0.2, 7); }, turn, tilt);
+  k.at(p[0], p[1], p[2], () => { const n = 7; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, b = a + 0.52, q = (an: number, l: number, y: number): P => [Math.sin(an) * l, y, Math.cos(an) * l]; if (glow) k.glow(c, glow * 1.6); else k.mat(i % 2 ? c : [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], K.leaf); const A: P = [0, 0.02, 0], B = q(a - 0.3, r * 0.7, r * 0.22), C = q(a, r, r * 0.12), D = q(b - 0.3, r * 0.7, r * 0.24); k.quad(A, B, C, D); k.quad(A, D, C, B); } k.mat([0.8, 0.55, 0.1], K.leaf).ball(0, r * 0.08, 0, r * 0.2, 7); }, turn, tilt);
 }
 /** A tree that has gone its own way. */
 export function crooked(k: Kit, r: Rng, h: number, flowers = 7) {

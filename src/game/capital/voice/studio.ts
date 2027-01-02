@@ -16,7 +16,7 @@ import studioRoom from './studio-room';
 const SAID: readonly { label: string; note?: string; line: string; back: string; true?: boolean }[] = [
   { label: '“I like his posture”', line: 'I like his posture.', back: 'Lovely. Everybody says posture. I have nine hundred postures.' },
   { label: '“I like that he cannot hear us”', line: 'What I like best about him is that he cannot hear us.', back: 'Ha! I mean, oh dear. I mean, that is going out at ten past.', true: true },
-  { label: '“I have a friend who went for a walk”', line: 'I had a friend who went for a walk, and I would like her back.', back: 'I — right. Yes. Is that rolling? It is. What was her name? No, tell me when it is off. No. Tell me now.', true: true },
+  { label: '“I have a friend who went for a walk”', line: 'I had a friend who went for a walk, and I would like her back.', back: 'I... right. Yes. Is that rolling? It is. What was her name? No, tell me when it is off. No. Tell me now.', true: true },
   { label: '“No comment”', line: 'No comment.', back: 'That is the boldest thing that I have had all week.' },
 ];
 /** Studio One from the street: the pile of film cans, the glass, the little studio anybody can look into, and the queue. */

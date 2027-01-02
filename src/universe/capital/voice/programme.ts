@@ -113,7 +113,7 @@ export const SHEET: readonly Item[] = [
 
 // ---- His speech, line by line, and the real recordings
 export const SPEECH: readonly string[] = ['CITIZENS! I stand before you! On the floor! With nothing under me!', 'They said that there was no room! I say, there is room, and somebody is IN it!', 'I have seen a river that went round a hill! It had been doing it for YEARS! Nobody had said a word!', 'Chins! Up! More! You at the back, that is a neck!', 'I do not ask you to love me! I have it here in writing that you do!', 'Straight on! Over the neighbours! Through the soup! Into the future, which is ahead, where I have PUT it!', 'And when it is all quite straight we shall look along it, you and I, and see right to the end!', 'I thank me!'];
-export const FLUFFS: readonly string[] = ['Is it on? Is it — who is that? Is that a BEE?', 'Why am I going down? I am going DOWN!', 'It says “pause here”. Pause here! Pause — oh.', 'There is a light on my head! Everyone can see my HEAD!', 'What is that noise? It is coming from ME!', 'My cape! It is on my FACE! Long live — somebody get it OFF!'];
+export const FLUFFS: readonly string[] = ['Is it on? Is it... who is that? Is that a BEE?', 'Why am I going down? I am going DOWN!', 'It says “pause here”. Pause here! Pause... oh.', 'There is a light on my head! Everyone can see my HEAD!', 'What is that noise? It is coming from ME!', 'My cape! It is on my FACE! Long live... somebody get it OFF!'];
 /** What the sound man keeps in a biscuit tin. */
 export const TAPES: readonly { name: string; line: string }[] = [
   { name: 'Take nineteen', line: 'Do I have to say “all of them”? It is a lot of them. Could it not be, “some of them, who will not mind”? ...No. No, all right. Nobody is writing that down, are they?' },

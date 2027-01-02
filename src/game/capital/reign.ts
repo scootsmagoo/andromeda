@@ -40,10 +40,10 @@ export class Reign {
   flies(w: WardId | null) { return w ? this.grip(w) >= LOOSE : this.his; }
   /** All sixteen together, 0 to 100. */ get hold() { return WARD_IDS.reduce((n, w) => n + this.grip(w), 0) / WARD_IDS.length; }
   get loose(): WardId[] { return WARD_IDS.filter((w) => this.grip(w) < LOOSE); }
-  /** Something has been done in a ward. Less than nothing is against him. Says so when the word for it changes, and in one line. */
-  sway(w: WardId, by: number, why?: string) {
+  /** Something has been done in a ward. Less than nothing is against him. Says so when the word for it changes, and in one line, unless it is `quiet`: whoever moves many at once says it once. */
+  sway(w: WardId, by: number, why?: string, quiet = false) {
     const s = this.s; if (s.end || !by) return; const was = this.grip(w), now = Math.min(100, Math.max(0, Math.round((was + by) * 10) / 10)); if (now === was) return; s.grip[w] = now; this.c.keep();
-    const t = gripWord(now); if (t !== gripWord(was)) this.c.say(`${WARDS[w].name}: ${t.toLowerCase()}`, why ?? (by < 0 ? 'People here are less afraid of the Paramount.' : 'The Paramount’s hold on this ward has tightened.')); for (const f of ears) f(w, was, now);
+    const t = gripWord(now); if (!quiet && t !== gripWord(was)) this.c.say(`${WARDS[w].name}: ${t.toLowerCase()}`, why ?? (by < 0 ? 'People here are less afraid of the Paramount.' : 'The Paramount’s hold on this ward has tightened.')); for (const f of ears) f(w, was, now);
   }
   did(k: string) { return this.s.deeds[k] ?? 0; }
   /** Counts a deed, and returns how often it has been done now. */

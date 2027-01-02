@@ -10,9 +10,9 @@ import { DOMINION } from '../../../universe/civ';
 import { chat, cityOf, did, has, hereOf, join, nextFor, taleOf, turnPage, type Opt } from './save';
 
 /** What they have to say, each of them, wherever they are met. Indoors, `again` puts the room right when something has changed. */
-const met = (c: Ctx, w: string) => { const t = taleOf(c); if (!t.met.includes(w)) { t.met.push(w); c.keep(); return true; } return false; };
+const stop = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`), met = (c: Ctx, w: string) => { const t = taleOf(c); if (!t.met.includes(w)) { t.met.push(w); c.keep(); return true; } return false; };
 const turn = new Map<string, number>(), nth = (w: string, L: readonly string[]) => { const n = turn.get(w) ?? 0; turn.set(w, n + 1); return L[n % L.length]!; };
-const next = (c: Ctx, who: Who, line = ''): Opt => ({ label: 'What is next?', pick: () => chat(c, who, `${line}${nextFor(c)?.step ?? 'Nothing. Sit down. There is soup'}.`, [], 'Right') });
+const next = (c: Ctx, who: Who, line = ''): Opt => ({ label: 'What is next?', pick: () => chat(c, who, stop(`${line}${nextFor(c)?.step ?? 'Nothing. Sit down. There is soup'}`), [], 'Right') });
 
 /** What it costs to come over from his side: everything he gave, some of what he paid, and being looked at. */
 export const TOLL = 2500; export const toll = (c: Ctx) => Math.min(TOLL, Math.round(c.deals.p.credits * 0.4));
@@ -102,7 +102,7 @@ function usurped(c: Ctx, again: () => void) {
 }
 /** Over the air, when one whistles. */
 export function ring(c: Ctx) {
-  const R = reignOf(c), t = taleOf(c), who: Who = 'juno', here = hereOf(c), n = nextFor(c), o: Opt[] = []; if (n) o.push({ label: 'What is next?', pick: () => chat(c, who, n.step + '.', [], 'Out', true) });
+  const R = reignOf(c), t = taleOf(c), who: Who = 'juno', here = hereOf(c), n = nextFor(c), o: Opt[] = []; if (n) o.push({ label: 'What is next?', pick: () => chat(c, who, stop(n.step), [], 'Out', true) });
   if (!R.end && c.law.hot) { const weak = here && R.grip(here) < 60; o.push({ label: 'Get me out of sight', note: weak ? 'Somebody will open a door' : 'Not in this ward. They are still afraid of him here', off: weak ? undefined : 'Nobody here dares to open a door yet', pick: () => { c.talk.close(); if (c.law.hide()) { c.audio.lid(0.5, false); c.shout('Somebody at a door', nth('hide', ['In here! Mind the cat! ...They have gone. Do you want a biscuit?', 'Quick, behind the washing! ...There. They looked straight at you. You make a very good sheet.'])); } } }); }
   if (!R.end && t.ch >= 1) o.push({ label: 'How are we doing?', pick: () => { const C = cityOf(c), l = loose(C); chat(c, who, `${l.length ? `${cap(count(l.length))} ${l.length === 1 ? 'ward' : 'wards'} rid of him: ${l.map((w) => WARDS[w].name).join(', ')}. ` : 'Not a ward yet. But the corners are going. '}${cap(count(moonsOut(C)))} of the three moons. ${ready(C) ? 'Plank says it is enough. She said it out LOUD.' : 'Plank says six and a moon, or nine without. Plank has a CHART.'}`, [], 'Out', true); } });
   chat(c, who, nth('ring', R.end ? ['You do not have to whistle any more! You can SHOUT! Hello!', 'Studio Three, where it is raining and nobody minds!'] : ['Studio Three. This is a wrong number. ...It is you! Go on, quick, he is on in a minute.', 'I can hear you. Do not say where you are. I can hear the trams.', 'If somebody asks, you are ordering curtains.']), o, 'Out', true);

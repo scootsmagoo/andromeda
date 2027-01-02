@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlanetBody } from '../../../render/planet';
 import { WARD_IDS, wardOf, type WardId } from '../../../universe/capital';
 import { CAME, CUE, DRAUGHT, STREETS } from '../../../universe/capital/rising/words';
-import { LAST, loose, type Next, type Where } from '../../../universe/capital/rising/tale';
+import { CHAPTERS, LAST, loose, type Next, type Where } from '../../../universe/capital/rising/tale';
 import { sceneSpot, type SceneId } from '../../../universe/capital/rising/spots';
 import { DOMINION } from '../../../universe/civ';
 import { tellNews } from '../../../universe/war';
@@ -11,9 +11,10 @@ import { rollOf } from '../../steads/roll';
 import { roar } from '../../strange/office/sound';
 import { away } from '../palace/cast';
 import { EXTRA, awaited, beginCoup, finaleNow, onFinale } from '../palace/finale';
-import { onReign, reignOf } from '../reign';
+import { LOOSE, onReign, reignOf } from '../reign';
 import { DECK } from '../../../universe/capital/palace/forms';
 import { Curtain } from './curtain';
+import { Meter } from './meter';
 import { ring } from './people';
 import { cityOf, has, nextFor, taleOf, turnPage } from './save';
 import { V, type Scene, type Spot } from './scene';
@@ -24,8 +25,8 @@ import { Box, Chalk, Gate, Halt, Hello, Home, Mast, Screen, Sky, Van, tune } fro
 const a = V();
 /** The story itself: which corners have something going on at them, what comes next and where, what the city says, and who turns up. */
 export class Rising implements Layer {
-  private up = new Map<string, Scene>(); private wait = 0; private walked = 0; private hello: Hello | null = null; private sky: Sky | null = null; private offs: (() => void)[] = []; private next: Next | null = null; private at: THREE.Vector3 | null = null; private atKey = ''; private talkT = 90; private tries = 0; private begun = 0; private said = 0; private plots: Map<string, { dir: THREE.Vector3; h: number; turn: number }> | null = null; private quiet = 0; private cries: { t: number; f: () => void }[] = []; private stirred = true; private party = 0; private hour = 0;
-  constructor(private body: PlanetBody, private c: Ctx) { this.offs.push(onReign(() => { this.stirred = true; }), onFinale((w, q) => this.turn(w, q))); this.fill(); }
+  private up = new Map<string, Scene>(); private wait = 0; private walked = 0; private hello: Hello | null = null; private sky: Sky | null = null; private offs: (() => void)[] = []; private next: Next | null = null; private at: THREE.Vector3 | null = null; private atKey = ''; private talkT = 90; private tries = 0; private begun = 0; private said = 0; private plots: Map<string, { dir: THREE.Vector3; h: number; turn: number }> | null = null; private quiet = 0; private cries: { t: number; f: () => void }[] = []; private stirred = true; private meter: Meter; private freed: { w: WardId; left: number; said: boolean } | null = null; private party = 0; private hour = 0;
+  constructor(private body: PlanetBody, private c: Ctx) { this.meter = new Meter(c); this.offs.push(onReign((w, was, now) => { this.stirred = true; if (w && was >= LOOSE && now < LOOSE && reignOf(c).side !== 'regime') this.freed = { w, left: 50, said: false }; }), onFinale((w, q) => this.turn(w, q))); this.fill(); }
   /** What the crowd shouts on the day, and what comes back at him out of his own loudspeakers. */
   private fill() { const c = this.c, t = taleOf(c); EXTRA.coup.length = 0; for (const w of loose(cityOf(c))) EXTRA.coup.push(CAME[w].cry); if (reignOf(c).side !== 'rising') return; EXTRA.climb.length = 0; if (has(t, 'curtain')) EXTRA.climb.push('Somebody has hung something in front of me. I can hear you all. I cannot SEE you. Are you still there? What are you wearing?'); if (t.air.length === 4) EXTRA.climb.push(`They keep shouting it back at me. “${CUE[0]!.put[t.air[0]!]!.split('.')[0]}.” I never wrote that! I never wrote ANY of it!`); if (has(t, 'train')) EXTRA.climb.push('The train came BACK. It is not meant to come back. It has not got a BACK.'); }
   private plot(id: string) { if (!this.plots) { this.plots = new Map(); for (const s of rollOf(this.body).finish()) { const p = s.plot; if (p) this.plots.set(p.def.id, { dir: V(s.dir.x, s.dir.y, s.dir.z), h: s.h, turn: s.turn }); } } return this.plots.get(id) ?? null; }
@@ -51,7 +52,7 @@ export class Rising implements Layer {
 
   // ---- Every frame
   update(dt: number, c: Ctx) {
-    this.c = c; const R = reignOf(c), t = taleOf(c); for (const s of this.up.values()) s.update(dt, c); if (this.hello) { this.hello.update(dt, c); if (this.hello.over) { this.hello.dispose(); this.hello = null; } } if (this.sky) this.sky.update(dt, c);
+    this.c = c; this.meter.update(dt); const R = reignOf(c), t = taleOf(c); for (const s of this.up.values()) s.update(dt, c); if (this.hello) { this.hello.update(dt, c); if (this.hello.over) { this.hello.dispose(); this.hello = null; } } if (this.sky) this.sky.update(dt, c);
     for (const q of this.cries) q.t -= dt; while (this.cries[0] && this.cries[0].t < 0) this.cries.shift()!.f(); if ((this.wait -= dt) < 0) { this.wait = 0.45; if (this.stirred) { this.stirred = false; this.fill(); } if (!c.room) turnPage(c); this.place(); this.next = nextFor(c); this.at = this.where(this.next?.at ?? null); this.atKey = this.next?.key ?? ''; }
     if (R.side === 'rising' && !R.end && t.ch === 6 && !c.room && !finaleNow() && !awaited() && (this.begun -= dt) < 0) { this.begun = 25; beginCoup(c); }
     this.meet(dt); this.street(dt); this.fire(dt); if ((R.side === 'rising' || R.end === 'free') && c.free && !c.room && c.input.struck('KeyY') && !c.riding) { c.input.eat('KeyY'); tune(c); this.cries.push({ t: 1, f: () => { tune(c, 0.35, 5); } }, { t: 1.9, f: () => { if (c.free) ring(c); } }); this.cries.sort((p, q) => p.t - q.t); }
@@ -67,14 +68,16 @@ export class Rising implements Layer {
   }
   /** An evening of it, and as often after that as people can afford the rockets. */
   private fire(dt: number) {
-    const c = this.c, R = reignOf(c), on = R.end === 'free' && !!this.ward && !c.room && !!c.feet, since = c.deals.p.clock - R.s.at; this.hour += dt; const now = on && (since < 1500 || (Math.floor(this.hour / 240) % 3 === 0)); if (!now) { if (this.sky && (!on || !now)) { this.sky.dispose(); this.sky = null; } return; } const d = a.copy(c.near).normalize(); if (this.sky && d.angleTo(this.sky.site.dir as unknown as THREE.Vector3) * c.near.length() > 700) { this.sky.dispose(); this.sky = null; } if (!this.sky) this.sky = new Sky(this.body, c, { dir: d.clone(), turn: 0 }); if ((this.party -= dt) < 0 && c.free) { this.party = 45 + Math.random() * 40; roar(c.audio.desk, 0.3); c.shout('Somebody at a window', ['There is ROOM! Come UP! There is so much ROOM!', 'Is it still going on? I went to bed and I got UP again!', 'They are dancing on the white line! On the actual LINE!', 'I have opened all my windows! It is FREEZING! It is LOVELY!'][Math.floor(Math.random() * 4)]!); }
+    const c = this.c, R = reignOf(c), out = !!this.ward && !c.room && !!c.feet, on = R.end === 'free' && out, since = c.deals.p.clock - R.s.at, F = this.freed; this.hour += dt;
+    /* A ward that has just got rid of him has a party of its own, as soon as whoever did it is outside to see it, and somebody from there says thank you. */ if (F && R.end) this.freed = null; else if (F && out && this.ward === F.w) { F.left -= dt; if (!F.said && F.left < 46 && c.free) { F.said = true; roar(c.audio.desk, 0.5); tune(c); c.shout(CAME[F.w].name, CAME[F.w].says); this.talkT = Math.max(this.talkT, 30); } if (F.left < 0) this.freed = null; }
+    const now = (on && (since < 1500 || (Math.floor(this.hour / 240) % 3 === 0))) || (!!this.freed && out && this.ward === this.freed.w && this.freed.left < 47); if (!now) { if (this.sky) { this.sky.dispose(); this.sky = null; } return; } const d = a.copy(c.near).normalize(); if (this.sky && d.angleTo(this.sky.site.dir as unknown as THREE.Vector3) * c.near.length() > 700) { this.sky.dispose(); this.sky = null; } if (!this.sky) this.sky = new Sky(this.body, c, { dir: d.clone(), turn: 0 }); if (on && (this.party -= dt) < 0 && c.free) { this.party = 45 + Math.random() * 40; roar(c.audio.desk, 0.3); c.shout('Somebody at a window', ['There is ROOM! Come UP! There is so much ROOM!', 'Is it still going on? I went to bed and I got UP again!', 'They are dancing on the white line! On the actual LINE!', 'I have opened all my windows! It is FREEZING! It is LOVELY!'][Math.floor(Math.random() * 4)]!); }
   }
   /** The day, as it goes: who comes, and when, and the curtain at the right moment. */
   private turn(w: string, c: Ctx) {
     const t = taleOf(c), R = reignOf(c), cur = this.up.get('curtain') as Curtain | undefined, ours = R.side === 'rising' || t.ch >= 5, L = loose(cityOf(c));
     if (w === 'coup' && ours) { this.fill(); const order = t.first === 'plank' ? ['garrison', 'palace'] : t.first === 'tam' ? ['launch', 'stacks'] : t.first === 'juno' ? ['voice', 'lowlights'] : [], come = [...order.filter((x) => L.includes(x as WardId)), ...L.filter((x) => !order.includes(x))] as WardId[]; come.slice(0, 7).forEach((x, i) => this.cries.push({ t: 7 + i * 6.5, f: () => { if (!finaleNow()) return; c.shout(CAME[x].name, CAME[x].cry); roar(c.audio.desk, 0.5); } })); this.cries.push({ t: 4, f: () => c.shout(...(t.first === 'plank' ? ['Hester Plank', 'I have walked up these steps eleven years. I have never once been asked IN.'] : t.first === 'tam' ? ['Tam Wend', 'End of the line! Everybody OFF! Mind the... mind HIM!'] : ['Juno Tack', 'We are LIVE! Wave! Everybody WAVE! No, do not wave in TIME!']) as [string, string]) }); if (t.first === 'plank' && finaleNow()) { const F = finaleNow()! as unknown as { stand: number }; F.stand = Math.max(3, F.stand - 3); } this.cries.sort((p, q) => p.t - q.t); }
     if ((w === 'through' || w === 'line') && cur) { cur.partTo = w === 'through' ? 1 : 0.18; c.audio.whoosh(1); if (w === 'through') this.cries.push({ t: 2, f: () => c.shout('Odile Fray', 'There. That is how you draw a curtain, Cassius. From the MIDDLE.') }); }
-    if (w === 'end' && R.end === 'free') { t.ch = LAST; c.keep(); tellNews('The Paramount is out. The Dominion has sent nine different people to say who is in charge, and they have all brought chairs.', DOMINION); this.party = 12; this.cries.push({ t: 14, f: () => c.say('The morning after', 'They are at Fray’s. All of them, and all talking') }); }
+    if (w === 'end' && R.end === 'free') { t.ch = LAST; c.keep(); c.law.clear(); /* Whoever wanted one for it has gone home. */ tellNews('The Paramount is out. The Dominion has sent nine different people to say who is in charge, and they have all brought chairs.', DOMINION); this.party = 12; this.cries.push({ t: 14, f: () => c.say('The morning after', 'They are at Fray’s. All of them, and all talking') }); }
     if (w === 'end' && R.end === 'usurped') this.cries.push({ t: 8, f: () => c.shout('Bram Hoist', 'You can get UP now. ...You can get up. ...Oh.') }); if (w === 'broken') this.begun = 12;
   }
 
@@ -86,7 +89,8 @@ export class Rising implements Layer {
   floor(p: THREE.Vector3) { let f = -Infinity; for (const s of this.up.values()) if (s.far < 120) f = Math.max(f, s.floor(p)); return f; }
   blocked(p: THREE.Vector3) { for (const s of this.up.values()) if (s.far < 120 && s.blocked(p)) return true; return false; }
   readonly quarry: NonNullable<Layer['quarry']> = { line: (f, d, m) => { let best: ReturnType<NonNullable<Layer['quarry']>['line']> = null; for (const s of this.up.values()) if (s.far < 200) best = s.quarry.line(f, d, best ? best.d : m) ?? best; return best; }, near: (p, r, o) => { for (const s of this.up.values()) if (s.far < 200) s.quarry.near(p, r, o); } };
-  prompts(): [string, string][] { const R = reignOf(this.c); return (R.side === 'rising' || R.end === 'free') && !this.c.room && this.quiet++ >= 0 ? [['Y', R.end ? 'Whistle' : 'Whistle for the Rising']] : []; }
-  goal() { if (finaleNow()) return null; const n = this.next; if (!n) return null; let s = n.step; for (const q of this.up.values()) if (q.far < 130) { const w = q.step(); if (w && (q.key === n.key || (n.at && 'plot' in n.at && q.key === 'curtain' && n.key === 'curtain') || q.key === 'van' || q.key.startsWith('chalk'))) s = w; } return { title: n.title, step: s }; }
-  dispose() { for (const f of this.offs) f(); for (const s of this.up.values()) s.dispose(); this.up.clear(); this.hello?.dispose(); this.sky?.dispose(); this.hello = this.sky = null; EXTRA.coup.length = EXTRA.climb.length = 0; }
+  prompts(): [string, string][] { const R = reignOf(this.c); return (R.side === 'rising' || R.end === 'free') && !this.c.room && !finaleNow() && this.quiet++ >= 0 ? [['Y', R.end ? 'Whistle' : 'Whistle for the Rising']] : []; }
+  get only() { return finaleNow() && !this.c.room ? 'palf' : undefined; }
+  goal() { const F = finaleNow(); if (F) { const g = F.goal(); return g ? { title: F.kind === 'coup' ? CHAPTERS[6]!.name : 'The great ruler', step: g } : null; } const n = this.next; if (!n) return null; let s = n.step; for (const q of this.up.values()) if (q.far < 130) { const w = q.step(); if (w && (q.key === n.key || (n.at && 'plot' in n.at && q.key === 'curtain' && n.key === 'curtain') || q.key === 'van' || q.key.startsWith('chalk'))) s = w; } return { title: n.title, step: s }; }
+  dispose() { this.meter.dispose(); for (const f of this.offs) f(); for (const s of this.up.values()) s.dispose(); this.up.clear(); this.hello?.dispose(); this.sky?.dispose(); this.hello = this.sky = null; EXTRA.coup.length = EXTRA.climb.length = 0; }
 }

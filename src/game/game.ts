@@ -298,7 +298,7 @@ export class Game {
       star: () => world.sys.star, sys: () => world.sys, say, announce: (t, s = '', secs) => this.hud.announce(t, s, secs), store: () => storeSave(this.save), changed: () => this.owned(), cheer: (won) => (won ? this.audio.discover() : this.audio.alarm()),
     });
     this.empire = new Empire(this.deals, this.war, {
-      fans: () => this.save.fans, parade: () => this.save.strange.parade, whose: () => (this.mode === 'warp' || this.mode === 'title' ? -1 : world.sys.civ.faction?.id ?? -1), store: () => storeSave(this.save), say,
+      fans: () => this.save.fans, parade: () => this.save.strange.parade, out: () => !!this.outdoors && !reignOf(this.outdoors).his, whose: () => (this.mode === 'warp' || this.mode === 'title' ? -1 : world.sys.civ.faction?.id ?? -1), store: () => storeSave(this.save), say,
       quiet: () => !this.talk.isOpen && !this.strange.inside && !this.saga.vault?.inside && !this.combat.foe?.hostile && !this.armed.fight?.alarmed && !this.law.martial && this.fade > 0.9 && !this.slate && !this.wild.bare,
       shout: (n, l) => this.hud.shout(n, l), loose: () => { const t = this.locals.traffic, f = this.flight; return t && this.mode === 'ship' && f.mode === 'fly' && f.clear > 6000 && f.stationGap() > 8000 ? { pos: f.pos, traffic: t } : null; },
     });
@@ -3211,7 +3211,7 @@ export class Game {
     const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
     this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
-    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || (/* Errands on other stars can wait while one walks about the Metropole. */ this.walker && !this.strange.inside && this.near?.body.def.prime && (this.saga.s.ch === 1 || this.told.g?.star?.seed !== this.world.sys.star.seed) ? null : goal), !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
+    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || (this.mode === 'ship' && this.field.prime && this.field.goal()) || (/* Errands on other stars can wait while one walks about the Metropole. */ this.walker && !this.strange.inside && this.near?.body.def.prime && (this.saga.s.ch === 1 || this.told.g?.star?.seed !== this.world.sys.star.seed) ? null : goal), !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
     if (this.walker && this.strange.inside) this.showStrange(marks);
     else if (this.walker && this.cabin.inside) this.showHome(marks);
     else if (this.walker && this.saga.vault?.inside) this.showVault(marks);
@@ -3383,6 +3383,7 @@ export class Game {
     if (this.mode === 'ship' && this.wild.held()) for (let k = marks.length; k--;) if (!marks[k]!.key.startsWith('wild:')) marks.splice(k, 1);
     this.gunnery.quiet(marks, f1.copy(f.pos), f2.set(0, 0, -1).applyQuaternion(f.quat), this.mode === 'ship' && f.mode === 'fly');
     h.root.classList.toggle('bare', this.wild.bare && this.mode === 'ship'); h.root.classList.toggle('aside', this.wild.beside && this.mode === 'ship');
+    const only = this.walker && this.field.only; if (only) marks.splice(0, marks.length, ...marks.filter((m) => m.key.startsWith(only)));
     if (this.wild.bare && this.mode === 'ship') { const s = new Set(this.wild.sights().map((q) => q.key)); marks.splice(0, marks.length, ...marks.filter((m) => s.has(m.key))); }
     h.setMarkers(marks, this.world.camera, this.camPos);
 

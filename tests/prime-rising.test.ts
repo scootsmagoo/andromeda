@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
-import { DEEDS, WARDS, WARD_IDS, metropole, type WardId } from '../src/universe/capital';
+import { DEEDS, WARDS, WARD_IDS, metropole, type PlotAt, type WardId } from '../src/universe/capital';
 import { CITY_SCENES, sceneSpot } from '../src/universe/capital/rising/spots';
 import { CHAPTERS, GATES, LAST, SOAP, STAND, chapterOf, freshTale, has, loose, mendTale, nextOf, poll, ready, weight, type City, type Job, type Tale } from '../src/universe/capital/rising/tale';
 import { CAME, CUE } from '../src/universe/capital/rising/words';
+import { TOLD_AFTER, asNow } from '../src/universe/capital/rising/after';
 import { CityLayout } from '../src/universe/citylayout';
 import { DOMINION, capitalStars } from '../src/universe/civ';
 import { generateSystem } from '../src/universe/system';
+import { netOf, trammed } from '../src/universe/transit';
 import { Terrain } from '../src/universe/terrain';
 
 interface State { side: City['side']; end: string | null; g: Record<WardId, number>; d: Record<string, number>; m: [number, number, number] }
@@ -51,4 +53,19 @@ describe('where it happens', () => {
   const d = generateSystem(capitalStars()[DOMINION]!.star).planets.find((p) => p.prime)!, L = new CityLayout(new Terrain(d), 'iron');
   it('has a real crossing for every scene, and no two at the same', () => { const at = CITY_SCENES.map((k) => sceneSpot(L, k)); for (const q of at) { expect(q).toBeTruthy(); for (const v of [...q!.dir, q!.turn]) expect(Number.isFinite(v)).toBe(true); } expect(new Set(at.map((q) => q!.dir.map((v) => v.toFixed(6)).join())).size).toBe(at.length); });
   it('has the curtain shop on a block of its own', () => { const P = metropole(L)!.plots.find((p) => p.def.id === 'curtains')!; expect(P).toBeTruthy(); const o = L.block(4, P.cx, P.cy)!; expect(o.vols.length).toBeGreaterThan(20); for (const v of o.vols) { expect(Math.abs(v.x) + v.hx).toBeLessThan(95); expect(Math.abs(v.z) + v.hz).toBeLessThan(95); } });
+});
+
+describe('the palace square', () => {
+  it('has no tram through the middle of it, where everybody is going to stand', () => {
+    const d = generateSystem(capitalStars()[DOMINION]!.star).planets.find((p) => p.prime)!, L = new CityLayout(new Terrain(d), 'iron'), M = metropole(L)!, [C, T] = ['court', 'throne'].map((id) => M.plots.find((p) => p.def.id === id)!) as [PlotAt, PlotAt];
+    const n = netOf(L, { face: M.face, cx: C.cx, cy: C.cy, site: null }), row = C.cx === T.cx, line = row ? Math.max(C.cy, T.cy) : Math.max(C.cx, T.cx), at = row ? C.cx : C.cy;
+    expect(n.lines.length).toBeGreaterThan(2); expect(trammed(L, M.face, row ? 1 : 0, line, at)).toBe(false); expect(n.stations.some((s) => (s.mode === 'tram' || s.mode === 'rail') && s.axis === (row ? 1 : 0) && s.street === line && s.at === at)).toBe(false);
+  });
+});
+
+describe('the city once he is out of it', () => {
+  it('describes places that exist, in new words, and only once he is gone', () => {
+    const all = WARD_IDS.flatMap((w) => WARDS[w].plots);
+    for (const id of TOLD_AFTER) { const p = all.find((q) => q.id === id); expect(p, id).toBeTruthy(); expect(asNow(p!, null)).toBe(p); expect(asNow(p!, 'straight')).toBe(p); const q = asNow(p!, 'free'); expect(q.what + q.todo, id).not.toBe(p!.what + p!.todo); }
+  });
 });

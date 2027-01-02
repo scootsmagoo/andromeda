@@ -74,8 +74,8 @@ export abstract class OpenPlace implements Place {
     this.group.position.copy(this.seat.origin); this.group.quaternion.copy(this.seat.quat);
     body.group.add(this.group);
     // Asked for the same few thousand spots over and over while things are laid out.
-    const memo = new Map<number, number>();
-    this.ground = (x, z) => { const k = Math.round(x * 8) * 8192 + Math.round(z * 8); let h = memo.get(k); if (h === undefined) memo.set(k, (h = this.seat.ground(x, z))); return h; };
+    const memo = new Map<number, number>(), aloft = !!(site as { aloft?: boolean }).aloft; // On a roof, the roof is the ground.
+    this.ground = (x, z) => { const k = Math.round(x * 8) * 8192 + Math.round(z * 8); if (aloft) return 0; let h = memo.get(k); if (h === undefined) memo.set(k, (h = this.seat.ground(x, z))); return h; };
     const out = this.soil(), lum = out[0] * 0.3 + out[1] * 0.6 + out[2] * 0.1, type = body.def.type, wet = !!body.def.ocean && type !== 'ice' && type !== 'molten';
     this.cover = type === 'ice' ? { rgb: [0.78, 0.83, 0.88], k: 0.5 } : wet ? { rgb: [out[0] * 0.8, out[1] * 0.95, out[2] * 0.7], k: 0.12 } : { rgb: [out[0] * 1.02, out[1], out[2]], k: type === 'desert' ? 0.36 : lum > 0.5 ? 0.45 : 0.28 };
     this.look = lookOf(site.seed, out, [out[0] * 0.6 + 0.04, out[1] * 0.6 + 0.04, out[2] * 0.6 + 0.045], look);

@@ -21,6 +21,7 @@ import { rollOf } from '../../roll';
 import { fishFrom } from '../seaways/api';
 import { seas } from '../seaways/sealife';
 import { Album } from './album';
+import { LODGINGS, type Lodging } from './addresses';
 import { HomePlace, curios } from './house';
 import { Player } from './music';
 import { AT_HEAD } from '../../../../ui/atlas';
@@ -61,12 +62,12 @@ export class HomeLayer implements Layer {
     for (const t of [-Math.PI / 2, -Math.PI / 2 + 0.55, -Math.PI / 2 - 0.55]) { const off = Math.abs(Math.atan2(Math.sin(t - toward), Math.cos(t - toward))), k = Math.min(off, 1.2) - Math.abs(t + Math.PI / 2) * 0.5; if (k > best.k) { best.k = k; best.t = t; } } const P = { dir, h, turn: best.t }; this.plots.set(s.id, P); return P;
   }
   private look() {
-    const c = this.c, b = this.body, roll = rollOf(b); if (!roll.all) return; const n = c.near, R = b.def.radius; if (n.length() - R > 1500) { this.nearest = null; this.take(null); return; } const s = roll.near(n).find((q) => HOMES.has(q.kind)) ?? null; this.nearest = s; const d = s ? s.dir.distanceTo(a.copy(n).normalize()) * R - s.radius : 1e9;
-    if (this.place && (this.place.stead !== s ? true : d > REACH + 300)) this.take(null); if (s && !this.place && d < REACH) { const T = tracksOf(b); if (T && !T.done) { T.work(1); return; } const p = this.plot(s); if (p) this.take(new HomePlace(s, p.dir, p.h, p.turn, b, c, this)); }
+    const c = this.c, b = this.body, roll = rollOf(b); if (!roll.all) return; const n = c.near, R = b.def.radius; if (n.length() - R > 1500) { this.nearest = null; this.take(null); return; } const lodging = LODGINGS.get(b)?.(a.copy(n).normalize()) ?? null, s = lodging?.stead ?? roll.near(n).find((q) => HOMES.has(q.kind)) ?? null; this.lodging = lodging; this.nearest = s; const d = s ? s.dir.distanceTo(a.copy(n).normalize()) * R - s.radius : 1e9;
+    if (this.place && (this.place.stead !== s ? true : d > REACH + 300)) this.take(null); if (s && !this.place && d < REACH) { const T = tracksOf(b); if (lodging) { this.take(lodging.make(b, c, this)); return; } if (T && !T.done) { T.work(1); return; } const p = this.plot(s); if (p) this.take(new HomePlace(s, p.dir, p.h, p.turn, b, c, this)); }
   }
-  private take(p: HomePlace | null) { const o = this.place; this.place = p; if (o) { this.c.touch.loose.clear(o); o.dispose(); } }
+  private lodging: Lodging | null = null; private take(p: HomePlace | null) { const o = this.place; this.place = p; if (o) { this.c.touch.loose.clear(o); o.dispose(); } }
   /** The same house, put up again with something about it changed. The old one stands until the new one does. */
-  rebuild() { const o = this.place; if (!o) return; if (this.old) this.old.dispose(); this.old = o; this.place = new HomePlace(o.stead, o.site.dir, o.site.h, o.site.turn, this.body, this.c, this); this.place.group.visible = false; }
+  rebuild() { const o = this.place; if (!o) return; if (this.old) this.old.dispose(); this.old = o; this.place = this.lodging?.stead === o.stead ? this.lodging.make(this.body, this.c, this) : new HomePlace(o.stead, o.site.dir, o.site.h, o.site.turn, this.body, this.c, this); this.place.group.visible = false; }
 
   // ---- Every frame
 
@@ -92,9 +93,9 @@ export class HomeLayer implements Layer {
   // ---- Buying it
 
   offer(H: HomePlace) {
-    const c = this.c, L = this.life, n = H.price, had = L.home, C = this.culture, who = { name: H.stead.name, title: 'The board by the gate' }, warm = this.regard(H.stead), line = n ? `This house is empty. Hearth, larder, porch, six beds, and the evening sun. ${warm >= 25 ? `For you, ${n.toLocaleString('en')} credits.` : `${n.toLocaleString('en')} credits, and less for people we know.`}` : 'This house is empty, and that is silly, because you have no house. Take it. We are not discussing it.';
+    const c = this.c, L = this.life, n = H.price, had = L.home, C = this.culture, who = { name: H.stead.name, title: 'The board by the gate' }, warm = this.regard(H.stead), line = H.ad ?? (n ? `This house is empty. Hearth, larder, porch, six beds, and the evening sun. ${warm >= 25 ? `For you, ${n.toLocaleString('en')} credits.` : `${n.toLocaleString('en')} credits, and less for people we know.`}` : 'This house is empty, and that is silly, because you have no house. Take it. We are not discussing it.');
     c.talk.open({ ...who, line: had ? `${line} You have a house on this world already. If you move, your things come with you.` : line, options: [{ label: n ? 'Buy it' : 'Say yes', note: n ? `${n.toLocaleString('en')} credits` : `From everybody in ${H.stead.name}`, off: c.deals.p.credits < n ? `You have ${Math.floor(c.deals.p.credits).toLocaleString('en')} credits` : undefined, pick: () => {
-      c.talk.close(); if (n) c.deals.earn(-n); c.audio.coin(); L.home = { s: H.stead.id, at: Math.round(c.deals.p.clock), f: had ? had.f : START.map((p) => ({ ...p })), g: Array.from({ length: BEDS }, () => null) }; regardOf(c, H.stead, this.body).add(n ? 4 : 2); c.housed(this.body, H.stead, `Home, by ${H.stead.name}`); c.keep(); this.rebuild(); c.audio.chime(67, 0.8, 3); c.announce('You live here now', `A house by ${H.stead.name}, on ${C.home}. It is under Places, among yours.`, 7);
+      c.talk.close(); if (n) c.deals.earn(-n); c.audio.coin(); L.home = { s: H.stead.id, at: Math.round(c.deals.p.clock), f: had ? had.f : START.map((p) => ({ ...p })), g: Array.from({ length: BEDS }, () => null) }; regardOf(c, H.stead, this.body).add(n ? 4 : 2); c.housed(this.body, H.stead, H.called); c.keep(); this.rebuild(); c.audio.chime(67, 0.8, 3); c.announce('You live here now', `${H.what}, on ${C.home}. It is under Places, among yours.`, 7);
     } }, { label: 'Look round first', pick: () => c.talk.close() }] });
   }
   shop(H: HomePlace) { this.c.sheet.open(shop(this, H)); } letters() { this.c.sheet.open(letterbox(this)); } open() { this.c.sheet.open(thisWorld(this)); }

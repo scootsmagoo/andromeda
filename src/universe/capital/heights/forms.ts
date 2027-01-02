@@ -54,7 +54,7 @@ const terraces: PlotForm = (o, rng) => {
 };
 
 // ---- The Stalks: four houses that did not want neighbours, and then wanted bridges
-export const STALKS = { club: { x: 0, z: -8, r: 25, y: 168 }, villa: { x: 50, z: -46, r: 17, y: 198 }, cable: { x: -48, z: 24, r: 14, y: 150 }, tea: { x: -50, z: -50, r: 13, y: 186 }, wait: { x: 48, z: 34, r: 12, y: 132 } } as const;
+export const STALKS = { club: { x: 0, z: -8, r: 25, y: 168 }, villa: { x: 50, z: -46, r: 17, y: 176 }, cable: { x: -48, z: 24, r: 14, y: 161 }, tea: { x: -50, z: -50, r: 13, y: 174 }, wait: { x: 48, z: 34, r: 12, y: 162 } } as const;
 export type Stalk = keyof typeof STALKS;
 /** Bridges: which two, and how wide. */
 export const SPANS: readonly (readonly [Stalk, Stalk])[] = [['club', 'villa'], ['club', 'cable'], ['club', 'tea'], ['club', 'wait']];

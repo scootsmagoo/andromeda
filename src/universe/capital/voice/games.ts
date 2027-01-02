@@ -35,12 +35,12 @@ export function seize(seed: number) {
   const r = new Rng(hash32(seed, 0x5e12)), d = [0, 1, 2].map((i) => ({ /** Off its mark. */ a: r.range(0.9, 2.6) * (r.chance(0.5) ? 1 : -1), w: (0.42 + i * 0.1) * (r.chance(0.5) ? 1 : -1), set: false, jam: 0, slip: 0 }));
   const G = { phase: 'aim' as 'aim' | 'hold' | 'won' | 'lost', d, t: 0, sig: 60, cut: false, wait: 5, last: -1, fresh: null as null | 'slip' | 'cut',
     /** Trying to stop a dish: true if it was lined up. */ stop(i: number) { const q = d[i]!; if (G.phase !== 'aim' || q.set || q.jam > 0) return false; if (Math.abs(q.a) <= NEAR) { q.set = true; q.a = 0; if (d.every((e) => e.set)) { G.phase = 'hold'; G.t = 0; G.sig = 60; G.wait = 5; } return true; } q.jam = 1.4; return false; },
-    /** Wound back to where it was. */ fix(i: number) { const q = d[i]!; if (!q.slip) return false; q.slip = 0; q.a = 0; G.sig = Math.min(100, G.sig + 6); return true; },
+    /** Wound back to where it was. */ fix(i: number) { const q = d[i]!; if (!q.slip) return false; q.slip = 0; q.a = 0; G.sig = Math.min(100, G.sig + 9); return true; },
     trip() { if (G.phase === 'hold' && !G.cut) { G.cut = true; G.fresh = 'cut'; } }, mend() { if (!G.cut) return false; G.cut = false; return true; },
     step(dt: number) {
       G.fresh = null; if (G.phase === 'aim') { for (const q of d) if (q.jam > 0) q.jam -= dt; else if (!q.set) { q.a += q.w * dt; if (q.a > Math.PI) q.a -= Math.PI * 2; if (q.a < -Math.PI) q.a += Math.PI * 2; } return; } if (G.phase !== 'hold') return;
-      G.t += dt; const n = d.filter((q) => q.slip > 0).length; for (const q of d) if (q.slip > 0) { q.slip += dt; q.a += Math.sign(q.w) * 0.16 * dt; } G.sig = Math.min(100, G.sig + (G.cut ? -5 : n ? -2.6 * n : 2) * dt);
-      if ((G.wait -= dt) <= 0) { G.wait = r.range(6, 8.5) - 2 * (G.t / HOLD_SECS); const l = [0, 1, 2].filter((i) => !d[i]!.slip && i !== G.last); if (l.length) { const i = (G.last = r.pick(l)); d[i]!.slip = 1e-3; G.fresh = 'slip'; } } if (G.sig <= 0) { G.sig = 0; G.phase = 'lost'; } else if (G.t >= HOLD_SECS) G.phase = 'won'; } };
+      G.t += dt; const n = d.filter((q) => q.slip > 0).length; for (const q of d) if (q.slip > 0) { q.slip += dt; q.a += Math.sign(q.w) * 0.16 * dt; } G.sig = Math.min(100, G.sig + (G.cut ? -5 : n ? -1.7 * n : 2) * dt);
+      if ((G.wait -= dt) <= 0) { G.wait = r.range(7, 9.5) - 2 * (G.t / HOLD_SECS); const l = [0, 1, 2].filter((i) => !d[i]!.slip && i !== G.last); if (l.length) { const i = (G.last = r.pick(l)); d[i]!.slip = 1e-3; G.fresh = 'slip'; } } if (G.sig <= 0) { G.sig = 0; G.phase = 'lost'; } else if (G.t >= HOLD_SECS) G.phase = 'won'; } };
   return G;
 }
 export type Seize = ReturnType<typeof seize>;

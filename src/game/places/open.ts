@@ -283,7 +283,7 @@ export abstract class OpenPlace implements Place {
   blocked(p: V3) { this.seat.local(p, a); return this.S.inside(a.x, a.y, a.z) || !!this.bulk?.inside(a.x, a.y, a.z, 0.05); }
 
   /** Something E does, at a spot in patch metres. */
-  protected act(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null } = {}): Act { return { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), reach, label, do: fn, ...o }; }
+  protected act(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null; first?: boolean } = {}): Act { return { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), reach, label, do: fn, ...o }; }
   /** Of things side by side, the one being looked at, so that three switches in a row are three switches and not a dance. */
   protected faced<T extends { x: number; z: number }>(list: readonly T[], within: number): T | null {
     const w = this.c.walker; if (!w) return null;

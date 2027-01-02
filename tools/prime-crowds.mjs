@@ -1,4 +1,5 @@
-// Who is in the streets of Venar Prime. Parts: count (people on screen and what a frame of them costs, by ward), and the rest below.
+// Who is in the streets of Venar Prime. Parts: count (people on screen and what a frame of them costs, by ward: W=strip,stacks), haps (IDS=band,raid: each event, a picture),
+// play (the events that can be done quickly, by real keys), work (each job by real keys), hour (loudspeakers), curfew, tests the crowd being talked to, scared and run into (folk).
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), want = (p) => !args?.length || args.includes(p);
@@ -21,5 +22,10 @@ export default async (page, shot, base, args) => {
       return { ws: F(G.world.renderer.domElement.width,0), people: all.length, ahead150: seen.length, ahead40: seen.filter((q) => q.p.distanceTo(f) < 40).length, within25: all.filter((q) => q.p.distanceTo(f) < 25).length, stepMs: mid(t), peopleMs: mid(p), calls: G.world.renderer.info.render.calls, tris: G.world.renderer.info.render.triangles, ...more, ...extra };
     });
   }
+  const begin = async (sun, w = W[0]) => { await go(`there ${w}`, async ([w, sun]) => { await prime(w, { back: 92, side: 0.6, sun }); await run(5); window.STREET.hirers.forEach((h) => h.end()); return window.CROWDS.stats(); }, [w, sun]); };
+  const SET = async (id) => await go(`set ${id}`, async (id) => {
+    const T = STREET, F = CROWDS; for (const h of T.haps) h.end(); T.haps.length = 0; T.wait = 1e9; let H = null; const near = [...F.near].sort((a, b) => a.d - b.d); for (let k = 0; k < 60 && !H; k++) H = T.start(id, near[k % Math.min(5, near.length)], 1000 + k * 37 + 5, 12, 150); if (!H) return 'no room'; window.H = H; const S = H.S, m = H.at; const from = S.pt(-4.2, S.w * 0.72); stand(from, level(m.clone().sub(from), from)); await run(id === 'band' || id === 'column' ? 9 : id === 'funeral' ? 14 : 2.5); const c = H.at, back = S.pt(-4.6, S.w - 0.5).sub(S.at).add(c); stand(back, level(c.clone().sub(back), back)); face(c.clone().setLength(c.length() + 1)); await run(0.6); return { hint: H.hint, who: H.who.length, w: S.w, prompt: prompts(), toasts: toasts() };
+  }, id);
+  if (want('haps')) { await begin(+(process.env.SUN ?? 0.9)); for (const id of (process.env.IDS ?? 'band,column,corners,raid').split(',')) { const r = await SET(id); if (r !== 'no room') await look(`hap-${id}`); } }
   done();
 };

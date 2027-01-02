@@ -15,7 +15,7 @@ export type Roof = 'gable' | 'cross' | 'flat' | 'hip' | 'cone';
 /** `r` turns it as Kit.at does: its front looks along (sin r, cos r). `f` floors over the shop, each a little further out than the last and not quite over it. */
 export interface House { id: string; x: number; z: number; r: number; hx: number; hz: number; h: number; lean: P2; tone: number; tile: number; roof: Roof; shop: boolean; seed: number; /** On a lane, with a front one can see. */ front: boolean }
 export interface Draft { lanes: readonly Lane[]; courts: readonly Court[]; known: readonly Known[]; /** Ground nobody may build on: x0, x1, z0, z1. */ keep?: readonly (readonly [number, number, number, number])[]; seed: number; /** How high they go, and how many back houses there are room for. */ lo: number; hi: number; fill: number }
-export interface Town { lanes: readonly Lane[]; courts: readonly Court[]; houses: readonly House[]; known: Record<string, House> }
+export interface Town { lanes: readonly Lane[]; courts: readonly Court[]; houses: readonly House[]; known: Record<string, House>; /** Where nobody has built: a pear tree, a bean row, somebody's chair. */ gardens: readonly Court[] }
 
 /** A line drawn by hand through a few points, every metre and a half of it. */
 export function wind(p: readonly P2[], step = 1.5): P2[] {
@@ -68,6 +68,7 @@ export function settle(d: Draft): Town {
     }
     t += done ? done * 0.93 : 1.3;
   } } }
-  for (let i = 0; i < d.fill * 9 && houses.length < 210; i++) { const big = i < d.fill * 4, b: Box = { x: r.range(-78, 78), z: r.range(-78, 78), r: r.range(0, 6.28), hx: big ? r.range(4, 7) : r.range(2.4, 4), hz: big ? r.range(4, 6) : r.range(2.4, 3.6) }; if (room.at(b.x, b.z) < 3 || !room.fits(b, 0.9) || !free(b, 0.7)) continue; put(b, r.range(d.lo + 2, d.hi + 4), { front: false }); }
-  return { lanes: d.lanes, courts: d.courts, houses, known };
+  const most = houses.length + d.fill * 0.9; for (let i = 0; i < d.fill * 9 && houses.length < most; i++) { const big = i < d.fill * 5, b: Box = { x: r.range(-78, 78), z: r.range(-78, 78), r: r.range(0, 6.28), hx: big ? r.range(4.6, 7.6) : r.range(2.4, 4), hz: big ? r.range(4, 6) : r.range(2.4, 3.6) }; if (room.at(b.x, b.z) < 3 || !room.fits(b, 0.9) || !free(b, 0.7)) continue; put(b, r.range(d.lo + 2, d.hi + 4), { front: false }); }
+  const gardens: Court[] = []; for (let i = 0; i < 700 && gardens.length < 34; i++) { const x = r.range(-80, 80), z = r.range(-80, 80), e = Math.min(6.5, room.at(x, z) - 0.6, 82 - Math.max(Math.abs(x), Math.abs(z)), ...houses.map((h) => Math.hypot(Math.max(0, Math.abs(Math.cos(h.r) * (x - h.x) - Math.sin(h.r) * (z - h.z)) - h.hx), Math.max(0, Math.abs(Math.sin(h.r) * (x - h.x) + Math.cos(h.r) * (z - h.z)) - h.hz)) - 0.2)); if (e > 1.7 && gardens.every((g) => Math.hypot(g.x - x, g.z - z) > (g.r + e) * 0.86)) gardens.push({ x, z, r: e }); }
+  return { lanes: d.lanes, courts: d.courts, houses, known, gardens };
 }

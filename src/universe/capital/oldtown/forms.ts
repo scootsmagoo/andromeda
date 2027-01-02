@@ -58,4 +58,4 @@ export const form = (id: OldId): PlotForm => (o) => {
   if (id === 'belltower') bell(p); else if (id === 'archive') { records(p); p.set({ r: 0, lean: level }); p.next(); p.c(STONE).drum(BASIN.x + 2, BASIN.z, 1.3, 0, 1.3, S.Carved, 0.8); } else if (id === 'bend') straight(p);
 };
 /** A few trees and benches in the courts; the rest is hung by hand (game/capital/oldtown). */
-export const fit = (id: OldId) => (P: Plan) => { const r = new Rng(0x7733 ^ id.length); for (const q of townOf(id).courts) { if (q.r < 5.5 || q.r > 13.5 || (id === 'crookstreet' && q.x === -2)) continue; P.put('tree', q.x + r.range(-1, 1) * 1.5, -(q.z + r.range(-1, 1) * 1.5), 0.6, 0.6, 0.11, false, 0); } };
+export const fit = (id: OldId) => (P: Plan) => { const r = new Rng(0x7733 ^ id.length); for (const q of townOf(id).courts) { if (q.r < 5.5 || q.r > 13.5 || (id === 'crookstreet' && q.x === -2)) continue; P.put('tree', q.x + r.range(-1, 1) * 1.5, -(q.z + r.range(-1, 1) * 1.5), 0.6, 0.6, 0.11, false, 0); } for (const q of townOf(id).gardens) if (q.r > 2.2) P.put('tree', q.x, -q.z, 0.6, 0.6, 0.06 + q.r * 0.012, false, 0); };

@@ -4,7 +4,7 @@ import { Rng, hash32 } from '../../../core/rng';
 import type { PlanetBody } from '../../../render/planet';
 import { Kit, K } from '../../../render/stationkit';
 import { BRASS, IRON, swag } from '../../../render/capital/folk';
-import { HONEY, ROSE, WARM, cat, dress, front, glowworm, moon, paveCourt, paveLane, table, washing, type P3 } from '../../../render/capital/oldtown';
+import { HONEY, ROSE, WARM, cat, dress, front, garden, glowworm, moon, paveCourt, paveLane, table, washing, type P3 } from '../../../render/capital/oldtown';
 import { css } from '../../../render/steads/nightlife-room';
 import { WARDS } from '../../../universe/capital';
 import { along, longOf, nearest, type House, type Lane, type Town } from '../../../universe/capital/oldtown/lanes';
@@ -50,12 +50,12 @@ export abstract class OldPlace extends PlotPlace {
   protected bareOf(_h: House): boolean { return false; }
 
   begin(): this {
-    const least = this.c.world.least; this.most = least ? 9 : this.c.world.pipe.spec.shadow > 1024 ? 24 : 16; const g = this.build(), step = () => { if (!g.next().done) this.soon(step); }; this.later(step); this.finish(this.k, 0.02);
+    const least = this.c.world.least; this.most = least ? 9 : this.c.world.pipe.spec.shadow > 1024 ? 24 : 16; const g = this.build(), step = () => { if (!g.next().done) this.soon(step); }; this.later(step); this.later(() => { for (const l of this.lamps) l.p *= 3.2; }); this.finish(this.k, 0.05);
     this.later(() => { this.near.push(this.group.children[this.group.children.length - 1]!); this.settled = true; this.feel(); }); return this;
   }
   private *build(): Generator<void, void> {
     const k = this.k, T = this.T, g = this.ground, ways = T.lanes.filter((l) => !l.water && !l.road), r = this.r, lean = this.c.world.lean < 1 || this.c.world.least;
-    for (const [i, l] of ways.entries()) yield* paveLane(k, l, g, hash32(this.stead.seed, i)); for (const [i, c] of T.courts.entries()) if (c.r < 20 && !c.bare) yield* paveCourt(k, c, g, hash32(this.stead.seed, 99, i)); yield;
+    for (const [i, l] of ways.entries()) yield* paveLane(k, l, g, hash32(this.stead.seed, i)); for (const [i, c] of T.courts.entries()) if (c.r < 20 && !c.bare) yield* paveCourt(k, c, g, hash32(this.stead.seed, 99, i)); for (const [i, q] of T.gardens.entries()) { garden(k, q, g, hash32(this.stead.seed, 7, i)); if (i % 6 === 5) yield; } yield;
     const inner = (h: House) => ways.some((l) => l.pts.some(([x, z]) => Math.hypot(x - h.x, z - h.z) < l.half + Math.max(h.hx, h.hz) + 2.5)) || T.courts.some((c) => Math.hypot(c.x - h.x, c.z - h.z) < c.r + h.hz + 2);
     let n = 0; for (const h of T.houses) { if (!h.front || this.bareOf(h)) continue; dress(k, h, g, this.lamps, { sign: true, lean: lean || !inner(h) }); if (++n % 4 === 0) yield; }
     // Over the lanes: lanterns on a line, washing on the next, by turns, wherever there is a wall on either side to tie it to.

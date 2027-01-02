@@ -20,7 +20,8 @@ describe('the clock', () => {
   it('has somebody for every minute at Window 4', () => { for (const q of CASES) for (const w of [q.ask, q.book, q.yes, q.no, q.bend, q.bent]) expect(w.length).toBeGreaterThan(8); });
 });
 describe('the Mile', () => {
-  const d = generateSystem(capitalStars()[DOMINION]!.star).planets.find((p) => p.prime)!, L = new CityLayout(new Terrain(d), 'iron'), M = metropole(L)!, [x, y] = corner(M, 'palace'), P = M.plots.filter((p) => p.ward === 'palace');
+  // The Bureau of Room stands beside the Mile, not on it.
+  const d = generateSystem(capitalStars()[DOMINION]!.star).planets.find((p) => p.prime)!, L = new CityLayout(new Terrain(d), 'iron'), M = metropole(L)!, [x, y] = corner(M, 'palace'), P = M.plots.filter((p) => p.ward === 'palace' && p.def.id !== 'bureau');
   it('is six blocks on one line', () => { expect(P).toHaveLength(6); expect(new Set(P.map((p) => p.cx)).size).toBe(1); const ys = P.map((p) => p.cy).sort((a, b) => a - b); ys.forEach((v, i) => expect(v).toBe(ys[0]! + i)); void x; void y; });
   it('is the same on both sides, but for the set square', () => { for (const p of P) { if (p.def.id === 'ministry') continue; const o = L.block(M.face, p.cx, p.cy)!; for (const v of o.vols) expect(o.vols.some((w) => Math.abs(w.x + v.x) < 1e-6 && Math.abs(w.z - v.z) < 1e-6 && w.t === v.t && w.hx === v.hx), `${p.def.id} ${v.x} ${v.z}`).toBe(true); } });
   it('has terraces the ground does not come through', () => { for (const p of P) { const id = p.def.id as keyof typeof DECK, top = DECK[id]; if (top === undefined) continue; const o = L.block(M.face, p.cx, p.cy)!; for (let u = -40; u <= 40; u += 20) for (let v = -75; v <= 75; v += 15) { const q = [0, 1, 2].map((i) => o.dir[i]! * d.radius + o.eu[i]! * u + o.ev[i]! * v) as [number, number, number], l = Math.hypot(...q); expect(L.terrain.height(q[0] / l, q[1] / l, q[2] / l) - o.ground, `${id} ${u} ${v}`).toBeLessThan(top); } } });

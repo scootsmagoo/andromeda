@@ -79,7 +79,7 @@ export function nextOf(c: City, t: Tale, here: WardId | null = null): Next | nul
   if (ch === 4) {
     if (!has(t, 'desk')) return go('The Straight Mile: knock at the back of the big screen, where Pip said', { scene: 'screen' }, 'desk');
     if (!has(t, 'train') && !has(t, 'curtain')) return here === 'palace' ? go('The Court of Attention: ride the cleaners’ cradle up the left-hand pylon, and draw the curtains on him', { plot: 'court' }, 'curtain') : go('The Launch Fields: meet Tam Wend under the line, and bring a train of settlers home', { scene: 'train' }, 'train');
-    if (n >= NEED.loose && !moonsOut(c)) { const s = SKY.find(([i]) => !c.moon(i))!, d = DEEDS.find((q) => q.key === s[1])!; return go(`Something has to be done about one of the moons, or the whole street will be looking up. ${d.name}: ${low(d.todo)}`, { moon: s[0] }, d.key); }
+    if (n >= NEED.loose && !moonsOut(c)) { const s = SKY.find(([i]) => !c.moon(i))!, d = DEEDS.find((q) => q.key === s[1])!; return go(`Something has to be done about one of the moons, or the whole street will be looking up. ${d.name}: ${low(d.todo.replace(/\.$/, ''))}. It is on your Places list, under Venar Prime`, { moon: s[0] }, d.key); }
     return ward();
   }
   if (ch === 5) return go('Go to the room behind the screen on the Straight Mile. Everybody is there', { scene: 'screen' }, 'eve');

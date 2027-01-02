@@ -8,6 +8,7 @@ import { properName } from '../../../universe/names';
 import { MotorPlace, V, type Ctx, type Opt, type Person, type PlotStead, type V3 } from '../motor/base';
 import type { Soul } from '../../places/open';
 import { garrison } from './save';
+import { Legion } from '../../../render/legion';
 
 export { K, Kit, V, hash32, Rng, clamp, properName, THREE };
 export type { Act } from '../../field';
@@ -35,6 +36,19 @@ export abstract class Post extends MotorPlace {
   }
   /** What the lights follow, when they follow something. */ protected hunt: V3 | null = null;
 
+  // ---- Six of them, in step, round the block
+  private beat: { L: Legion; a: number; q: number; f: number } | null = null;
+  /** Out on patrol along the pavement, `q` metres from the middle. */
+  protected patrol(q = 81) { this.later(() => { const L = new Legion(this.c.world, this.group, { cohorts: [{ x: 0, z: 0, files: 2, ranks: 3, ry: 0 }], sentries: [], round: null }, new THREE.Vector4(0, 0, 0, 0), [1, 0.95, 0.9]); L.stroll = new Float32Array(6); this.beat = { L, a: hash32(this.stead.seed, 9) % 600, q, f: 0 }; }); }
+  private step(dt: number) {
+    const b = this.beat; if (!b) return; const on = this.far < 260 && !this.c.room, v = on ? (this.slack ? 0 : 1.5) : 0, side = b.q * 2, l = ((b.a % (side * 4)) + side * 4) % (side * 4), s = Math.floor(l / side), e = l - s * side - b.q; b.a += v * dt; if (this.slack) b.a = side * 2.22;
+    // Clockwise, and square about it. Once nobody is counting they stand in the sun by the gate instead.
+    const x = s === 0 ? e : s === 1 ? b.q : s === 2 ? -e : -b.q, z = s === 0 ? -b.q : s === 1 ? e : s === 2 ? b.q : -e, ry = [-Math.PI / 2, Math.PI, Math.PI / 2, 0][s]!; b.f += Math.atan2(Math.sin(ry - b.f), Math.cos(ry - b.f)) * Math.min(1, dt * 4); const c = Math.cos(b.f), sn = Math.sin(b.f);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) { const o = i * 3 + j, g = b.L.list[o]!, u = (i - 0.5) * 1.1, w = (j - 1) * 1.5, sl = this.slack ? 1 : 0; g.x = x + u * c + w * sn + sl * Math.sin(o * 2.7) * 0.8; g.z = z - u * sn + w * c + sl * Math.cos(o * 1.9) * 0.6; g.y = on ? this.ground(g.x, g.z) : -500; g.ry = b.f + sl * (o * 2.1); b.L.stroll![o] = v; }
+    const day = 1 - this.night * 0.82; b.L.key(day, day * 0.95, day * 0.9); b.L.update(this.t, this.me); if (on && v && Math.floor(this.t * 1.9) !== Math.floor((this.t - dt) * 1.9)) { const n = this.ear(x, z, 34); if (n > 0) this.c.audio.rap('drum', n * 0.5, 0.35); }
+  }
+  override dispose() { this.beat?.L.dispose(); super.dispose(); }
+
   // ---- Things that stand about. Each on its own bit of ground
   protected at(x: number, z: number, fn: (k: Kit) => void, r = 0, y = this.ground(x, z)) { this.kit.at(x, y, z, () => fn(this.kit), r); return y; }
   protected solid(x: number, z: number, hx: number, hz: number, h: number, r = 0, top = false, y = this.ground(x, z)) { this.S.box({ x, z, r, hx, hz, y0: y - 1, y1: y + h, top }); }
@@ -59,7 +73,7 @@ export abstract class Post extends MotorPlace {
     for (let i = this.after.length - 1; i >= 0; i--) { const q = this.after[i]!; if ((q.t -= dt) <= 0) { this.after.splice(i, 1); q.f(); } }
     for (const q of this.beams) { const on = this.night > 0.3 && this.far < 700 && !this.c.room, h = this.hunt; q.m.visible = on; if (!on) continue; q.u.uK!.value = this.night * (this.slack ? 0.35 : 1); let yaw = q.a + Math.sin(this.t * q.v + q.a * 3) * q.w, tip = 0.36 + 0.06 * Math.sin(this.t * 0.31 + q.a); if (h && Math.hypot(h.x - q.x, h.z - q.z) < 90) { yaw = Math.atan2(h.x - q.x, h.z - q.z); tip = Math.atan2(q.y - h.y, Math.hypot(h.x - q.x, h.z - q.z)); } q.m.position.set(q.x, q.y, q.z); q.m.rotation.set(tip, yaw, 0, 'YXZ'); }
     if (this.far < 220 && !this.c.room) for (const q of this.passing) if (!q.s.gone && !q.s.goal && q.s.hp > 0 && (q.wait -= dt) < 0) { const [x, z] = q.r.pick(q.spots); q.wait = q.r.range(2, 12); q.s.pace = q.pace; q.s.goal = V(x + q.r.range(-1.2, 1.2), 0, z + q.r.range(-1.2, 1.2)); }
-    super.tick(dt);
+    this.step(dt); super.tick(dt);
   }
   /** How near something is, 0 to 1, for the ear. */ ear(x: number, z: number, far = 70) { return clamp(1 - Math.hypot(x - this.me.x, z - this.me.z) / far, 0, 1); }
   protected gone_(x: number, z: number) { return Math.hypot(x - this.me.x, z - this.me.z); }

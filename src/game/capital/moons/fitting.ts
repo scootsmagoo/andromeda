@@ -3,7 +3,7 @@ import { smoothstep } from '../../../core/math';
 import { patchLit } from '../../../render/lit';
 import { Burst } from '../../../render/sunder';
 import type { Shot } from '../../../render/ordnance';
-import { CORE, DEEP, GONE, HIS, MOONS, MOTORS, SLANT, TRENCH, slatAt } from '../../../universe/capital/moons/plan';
+import { CORE, DEEP, GONE, HIS, MOONS, MOTORS, SLANT, TRENCH, YOURS, slatAt } from '../../../universe/capital/moons/plan';
 import { DOMINION } from '../../../universe/civ';
 import type { Foe } from '../../combat';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
@@ -50,7 +50,7 @@ export class Fitting extends MoonThing {
     if (!this.triadGun) L.alarm = S === 'idle' || S === 'end' || S === 'drill' ? 0 : 1;
     // Lamps on what there is to shoot, so that it can be found.
     for (const o of this.list) if (o.hull > 0) { const p = this.seat.get(o)!; const big = o.radius > 200, k = 0.6 + 0.4 * Math.sin(c.time * 7 + p.x); L.spots.push([p.x, p.y, p.z, big ? 1500 : 520, 9 * k, 1.5 * k, 0.5 * k, 0]); }
-    if (this.film >= 0) { this.watch(dt, c); return; } if (!his) return;
+    if (this.film >= 0) { this.watch(dt, c); return; } if (!his && S !== 'drill') return;
     const inside = Math.abs(l.y) < TRENCH * 1.15 && q < R + 250 && q > FLOOR - 50;
     if (S === 'idle') { if (inside && c.flying) this.begin(); return; }
     if (S === 'drill') { this.practise(dt, c); return; }
@@ -107,7 +107,7 @@ export class Fitting extends MoonThing {
     if (s === 'flee') this.fuse = 60; if (s === 'duel') { for (const o of this.ace) if (o.hull > 0) o.pos.copy(G(gate(0.5, V()).add(V(0, 4000, 0)))); } c.combat.rest(); this.after(0.8, () => { this.say(pick(THRALE.down)); c.say('Your ship gave out', 'It has been patched up. You are back at the start of this part'); }); return true;
   }
   override goal() {
-    const s = this.stage, n = (l: Foe[]) => l.filter((o) => o.hull > 0).length, T = this.def.name; if (this.state_ !== HIS) return null;
+    const s = this.stage, n = (l: Foe[]) => l.filter((o) => o.hull > 0).length, T = this.def.name; if (this.state_ !== HIS && s !== 'drill') return null;
     if (s === 'trench') return { title: T, step: `Follow the trench and shoot out the tilt motors. ${n(this.motors)} left.` }; if (s === 'open') return { title: T, step: 'Fly in between the slats, where the marker is.' }; if (s === 'clasps') return { title: T, step: `Shoot the clasps off the core. ${n(this.clasps)} left.` }; if (s === 'duel') return { title: T, step: 'Beat Group Captain Thrale.' }; if (s === 'core') return { title: T, step: 'Shoot the open core, then be ready to leave.' }; if (s === 'flee') return { title: T, step: `Get out between the slats. ${Math.max(0, Math.ceil(this.fuse))} seconds.` };
     if (s === 'drill' && this.drill) return { title: 'Gunnery practice', step: this.drill.fire > 0 ? 'Stand clear of the line.' : `Fly up to a target and mark it with G. ${this.drill.marks.filter((m) => !m.hit).length} left.` }; return this.R.side !== 'regime' && this.R.his && this.c.within ? { title: T, step: 'Fly down into the trench at its waist to put its slats out of order.' } : null;
   }
@@ -122,7 +122,7 @@ export class Fitting extends MoonThing {
   // ------------------------------------------------------------ talking, and working for him
 
   hail() {
-    const R = this.R, s = this.state_; if (s !== HIS) { this.talk(THRALE.after, [['Goodbye', null]]); return; } const met = R.did('moons.thrale'); R.do('moons.thrale');
+    const R = this.R, s = this.state_; if (s === YOURS) { this.talk(pick(THRALE.mine), [...(R.side === 'regime' && !R.end ? [['I am here for the gunnery practice', () => { this.bye(); this.startDrill(); }, 'For the Paramount'] as [string, () => void, string]] : []), ['Tell me about your moustache', () => this.talk(THRALE.moustache, [['It suits him', null]])], ['Carry on, Group Captain', null]]); return; } if (s !== HIS) { this.talk(THRALE.after, [['Goodbye', null]]); return; } const met = R.did('moons.thrale'); R.do('moons.thrale');
     this.talk(met ? pick(THRALE.again) : THRALE.hello, [
       ['What does a Group Captain do up here?', () => this.talk(THRALE.what, [['And the slats?', () => this.talk(THRALE.slats, [['What tilts them?', () => this.talk(THRALE.tiltTalk, [['Good to know', null]])], ['Goodbye', null]])], ['Goodbye', null]])],
       ['Tell me about your moustache', () => this.talk(THRALE.moustache, [['It suits him', null]])],

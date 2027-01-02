@@ -13,7 +13,7 @@ import type { WardId } from '../kit';
 export interface Room { x: number; z: number; hx: number; hz: number; a: number; kind: RoomKind; seed: number; /** Nothing taller than a person, or nearly: it is in front of what people come to see. */ low: boolean; /** Mirror image of another. */ flip?: boolean }
 export interface Keep { x: number; z: number; r: number }
 /** What a plot may say about its yard. */
-export interface YardWish { /** It sees to its own ground. */ off?: boolean; /** Kept clear: circles, in patch metres, for what moves, or for a spot somebody has to stand in. */ keep?: readonly Keep[]; /** And straight lanes from one point to another, so wide each side. */ lanes?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, half: number])[]; /** Another ward's manner. */ as?: WardId; /** At most so many spaces. */ most?: number; /** How much room in front stays low, as a slope: 0 none. */ view?: number }
+export interface YardWish { /** It sees to its own ground. */ off?: boolean; /** Kept clear: circles, in patch metres, for what moves, or for a spot somebody has to stand in. */ keep?: readonly Keep[]; /** And straight lanes from one point to another, so wide each side. */ lanes?: readonly (readonly [x0: number, z0: number, x1: number, z1: number, half: number])[]; /** Nobody in it, and nothing for sale. */ quiet?: boolean; /** Another ward's manner. */ as?: WardId; /** At most so many spaces. */ most?: number; /** How much room in front stays low, as a slope: 0 none. */ view?: number }
 
 export const N = 192, HALF = N / 2;
 const cell = (v: number) => Math.floor(v + HALF);

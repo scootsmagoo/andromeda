@@ -21,6 +21,7 @@ const a = V(), PASSING = ['There is a second room. I keep going back to check.',
 
 /** Belvedere: twelve towers with the lamps on and nobody home. */
 export class Reserve extends PlotPlace {
+  grounds = { /* Laid out for people who have not been let in. */ as: 'heights' as const, quiet: true };
   private u3 = { uN: { value: 0 }, uFree: { value: 0 }, uPow: { value: 3 } }; private leaves: THREE.Group[] = []; private k = 0; private bar = { x: 0, z: WALL.half, r: 0, hx: LEAF, hz: 0.3, y0: 0, y1: 6.6 }; readonly war: Skirmish; private pass = false; private warn = 0; private told = 0; private up = false; private settlers: Soul[] = []; private linen: THREE.InstancedMesh | null = null; private spoke = 0; private off: () => void; private was = false; private drum = 0;
   constructor(stead: PlotStead, body: PlanetBody, c: Ctx) {
     super(stead, body, c); this.most = 30; this.war = new Skirmish(c, { seat: this.seat, guards: this.posts(), truce: true, difficulty: 0.9, seed: stead.seed, dress: undefined, cover: [], onAlarm: () => { if (!this.told) { this.told = 1; c.shout('Gate guard', 'Shots at the gate! At the gate! We have never had anybody at the gate!'); } } }); this.off = onWay((w) => { if (w === 'belvedere') { this.pass = false; this.warn = 0; } });

@@ -8,6 +8,7 @@ import { Race, asNow, type Result } from './race';
 const ON: readonly CourseId[] = ['block', 'block', 'over', 'over', 'arch', 'arch'];
 /** The Quarry Street Loop: a stand full of people who ought to be in bed, pits behind it, and a desk where one puts one’s name down. */
 export class Circuit extends MotorPlace {
+  grounds = { /* The start, and the way out of the pits. */ lanes: [[-96, 84, 96, 84, 11], [-60, -8, 60, -8, 7]] as [number, number, number, number, number][] };
   private jess!: Person; private penny!: Person; private fans: { s: Soul; y: number; n: number }[] = []; private cheer = 0; private bet: { id: string; n: number; at: number } | null = null;
   constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c, 8); this.most = 26; this.later(() => this.stand2()); this.later(() => this.pits()); this.later(() => this.gantry()); this.finish(this.kit, 0.032); this.later(() => this.folk()); }
   private stand2() {

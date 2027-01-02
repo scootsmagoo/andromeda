@@ -20,6 +20,7 @@ const SIDES = [['west', -80, 0], ['east', 80, 0], ['north', 0, -80], ['south', 0
 const BELL = [9, -33] as const, STEWARD = [6, -31] as const;
 type Mine = null | 'lamp' | 'beast' | 'ring';
 export class Festival extends FolkPlace {
+  grounds = { /* They dance here, and the permits come in from the four sides. */ keep: [{ x: 0, z: 0, r: 40 }], lanes: [[0, -96, 0, 96, 6], [-96, 0, 96, 0, 6]] as [number, number, number, number, number][] };
   readonly who = 'tessar' as const; readonly sides = ['tessar', 'nuumi', 'kyth', 'tessar'] as const; feast!: Feast; parade!: Parade; private lit: boolean[] = POSTS.map(() => false); private glow: THREE.InstancedMesh | null = null; mode: Mine = null; private walked = 0; private game: Rhythm | null = null; private ring: Soul[] = []; private guests: Soul[] = []; private said = 0;
   /** The inspectors, if they are about: which way they come from, how long they have been at it, and what state everything is in. */
   raid: { side: number; t: number; part: 'watch' | 'coming' | 'queue' | 'away'; men: Soul[]; n: number; rung: boolean; asked: boolean } | null = null; private report: string[] | null = null; private lull = 0;

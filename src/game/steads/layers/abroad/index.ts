@@ -25,7 +25,7 @@ class Abroad implements Layer {
     const s = this.nearest(L, a.copy(c.near).divideScalar(l)); if (P && (!s || s.plan.key !== P.spot.plan.key) && P.far > 420) this.drop(); if (!s) return;
     // Whichever pad the ship came down on, or is about to: the way out of its door is what all this is turned to.
     const at = c.parked && c.parked.distanceTo(c.near) < 200 ? c.parked : c.near, q = new Seat(this.b, s.dir, s.h, s.turn).local(at, V()), pad: [number, number] = [q.x < 0 ? -1 : 1, q.z < 0 ? -1 : 1];
-    if (this.P && c.parked && !c.feet && c.parked.distanceTo(c.near) < 20 && (this.P.pad[0] !== pad[0] || this.P.pad[1] !== pad[1])) this.drop(); if (!this.P) this.P = new Port(s, this.b, c, pad);
+    if (this.P && c.parked && c.parked.distanceTo(c.near) < 22 && (this.P.pad[0] !== pad[0] || this.P.pad[1] !== pad[1])) this.drop(); if (!this.P) this.P = new Port(s, this.b, c, pad);
   }
   private nearest(L: CityLayout, d: THREE.Vector3): Spot | null {
     const p = L.pad(d.x, d.y, d.z, 520); if (!p) return null; const q = L.toCell(...p.dir); if (wardAt(L, q.face, q.cx, q.cy)) return null; if (this.P?.spot.key === `${q.face}.${q.cx}.${q.cy}`) return this.P.spot;

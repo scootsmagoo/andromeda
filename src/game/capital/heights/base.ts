@@ -60,6 +60,13 @@ export abstract class High extends PlotPlace {
   protected wait(key: string, every: number): number { const p = this.c.deals.p, t = kinSave(p).last[`hts${key}`]; return t === undefined ? 0 : Math.max(0, t + every - p.clock); }
   protected stamp(key: string) { const p = this.c.deals.p; kinSave(p).last[`hts${key}`] = p.clock; }
 
+  /** What stands by the way in: two of his banners while he has the ward; and, once he has lost it, washing, paper lamps and a board somebody has painted. */
+  protected tides(x: number, z: number, w: number, line: string) {
+    this.later(() => { const k = new Kit(), q = new Kit(); for (const s of [-1, 1]) { k.at(x + s * w, 0, z, () => { k.mat(BRASS).rod([0, 0, 0], [0, 13.4, 0], 0.13, 8); k.rod([-1.1, 12.6, 0], [1.1, 12.6, 0], 0.06, 6); k.mat([0.2, 0.02, 0.024], K.leaf).box(0, 3.4, 0, 2, 9.2, 0.05, 0.01); k.mat(BRASS).box(0, 3.3, 0, 2.06, 0.1, 0.08); k.ball(0, 13.5, 0, 0.24, 9); }); this.S.box({ x: x + s * w, z, r: 0, hx: 0.16, hz: 0.16, y0: 0, y1: 13 }); this.emblem(x + s * w, 10.6, z + 0.05, 0.8); }
+      const at = (t: number, h: number): P3 => [x - w + 2 * w * t, h - 2.2 * (1 - (2 * t - 1) ** 2), z]; for (const s of [-1, 1]) q.mat(WOOD).rod([x + s * w, 0, z], [x + s * w, 8, z], 0.1, 6); for (const [h, n] of [[7.8, 15], [6.2, 11]] as const) for (let i = 0; i < n; i++) { q.mat(DARK).rod(at(i / n, h), at((i + 1) / n, h), 0.015, 3); const p = at((i + 0.5) / n, h); if (h > 7) { q.glow(([[1, 0.5, 0.2], [0.4, 0.9, 0.7], [1, 0.75, 0.3]] as Rgb[])[i % 3]!, 3).ball(p[0], p[1] - 0.24, p[2], 0.2, 8); } else { q.mat(([LINEN, [0.3, 0.14, 0.06], [0.08, 0.25, 0.3], [0.5, 0.4, 0.14]] as Rgb[])[i % 4]!, K.leaf).box(p[0], p[1] - 1.3, p[2], 1.1, 1.25, 0.04, 0.01); } } this.banner = this.mesh(k, undefined, this.many()); this.wash = this.mesh(q, undefined, this.many()); const b = this.hang(7, 1.3, 1024, x, 3.1, z + 0.1, 0, words(line, '#3a1a0c', '#d8c79a'), 0.9); this.loose.push(b.mesh, this.wash); this.freed = undefined; });
+  }
+  private banner: THREE.Mesh | null = null; private wash: THREE.Mesh | null = null; private loose: THREE.Object3D[] = []; private freed: boolean | undefined;
+
   // ---- What they are all built with
 
   /** A rail round a deck, of brass and nothing much, open where `gap` says. */
@@ -95,7 +102,7 @@ export abstract class High extends PlotPlace {
 
   tick(dt: number) {
     const u = this.sun.copy(this.stead.dir).applyQuaternion(this.body.quat).dot(this.body.sunDir); this.night = Math.max(0, Math.min(1, 0.5 - u * 4)); this.w.u.uTime.value = this.c.time % 3600; this.w.u.uNight.value = this.night; this.dim1.value = (this.u.uDim!.value as THREE.Color).r;
-    if (this.flying !== this.his) { this.flying = this.his; for (const f of this.flags) f.visible = this.flying; } if (this.far < 420) this.go(dt);
+    if (this.flying !== this.his) { this.flying = this.his; for (const f of this.flags) f.visible = this.flying; } const fr = this.grip < 25 || !this.his; if (this.freed !== fr && this.banner) { this.freed = fr; this.banner.visible = !fr; for (const q of this.loose) q.visible = fr; for (const f of this.flags) f.visible = this.his; } if (this.far < 420) this.go(dt);
   }
   protected abstract go(dt: number): void;
 }

@@ -11,7 +11,7 @@ const PART: Record<Part, readonly [name: string, what: string]> = { speed: ['Eng
 /** Seven arches: tuning, a taxi office, a way through, a cafe, parts, and under the last one whoever is hiding there this week. */
 export class Viaduct extends MotorPlace {
   private moll!: Person; private wick!: Person; private nan!: Person; private sparkT = 0; private y: number[] = []; private weld = { x: 0, y: 0, z: 0 };
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c, 8); this.most = 10; for (let i = 0; i < ARCH.n; i++) if (i !== 3) this.later(() => this.arch(i)); this.later(() => this.yard()); this.finish(this.kit, 0.032); this.later(() => this.folk()); }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c, 8); this.most = 10; for (let i = 0; i < ARCH.n; i++) if (i !== 3) this.later(() => this.arch(i)); this.later(() => this.yard()); this.finish(this.kit, 0.07); this.later(() => this.folk()); }
   /** A floor, a lit vault, a sign over it, and somebody's whole working life. */
   private arch(i: number) {
     const k = this.kit, x = archX(i), z = ARCH.z, w = ARCH.wide / 2 - 2.4, y = (this.y[i] = this.pad(x, z, w, ARCH.hz - 0.4, i === 4 ? [0.3, 0.24, 0.18] : [0.16, 0.155, 0.15], i === 4 ? K.wall : K.wall)), B = z - ARCH.hz + 1.1, F = z + ARCH.hz; this.clear([{ x, z: F, r: 12 }]);

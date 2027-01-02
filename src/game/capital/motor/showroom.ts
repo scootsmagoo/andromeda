@@ -23,7 +23,7 @@ const words = (v: Van, k: number) => { const f = feelOf(vanSeed(v, k)), w = (x: 
 /** Camber and Daughters: a round hall with eight for sale in it, a tower with the rest, and a lift up the outside. */
 export class Showroom extends MotorPlace {
   private lots: Lot[] = []; private y = 0; private sell!: Person; private lift = { at: 0, go: 0, mesh: null as ReturnType<MotorPlace['mesh']> | null, slab: null as { y: number } | null, y0: 0 }; private roof: Lot | null = null;
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c, 10); this.later(() => this.hall()); this.later(() => this.tower()); this.finish(this.kit, 0.032); this.later(() => this.platform()); this.later(() => this.folk()); }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c, 10); this.later(() => this.hall()); this.later(() => this.tower()); this.finish(this.kit, 0.07); this.later(() => this.platform()); this.later(() => this.folk()); }
   private hall() {
     const k = this.kit, h = SHOW.hall, R = h.r - 2, y = (this.y = Math.max(this.top(h.x, h.z, R * 0.7, R * 0.7), this.top(h.x, h.z, R * 0.98, 5), this.top(h.x, h.z, 5, R * 0.98)) + 0.08); this.clear([{ x: h.x, z: h.z, r: h.r + 3 }]);
     const disc = (x: number, z: number, r: number, y0: number, y1: number, n = 48) => k.at(x, y0, z, () => k.lathe([[r, 0], [r, y1 - y0], [0, y1 - y0]], n)); k.mat([0.2, 0.18, 0.15], K.wall); disc(h.x, h.z, R + 1.2, y - 2.2, y - 0.42); k.mat([0.34, 0.3, 0.25], K.wall); disc(h.x, h.z, R, y - 2.2, y); k.mat([0.5, 0.2, 0.05]); k.at(h.x, y + 0.005, h.z, () => k.lathe([[R - 1, 0], [R - 1, 0.02], [R - 1.25, 0.02], [R - 1.25, 0]], 48));

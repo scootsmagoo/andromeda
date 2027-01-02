@@ -9,7 +9,7 @@ const SLOT = 17.5, PACE = 0.55, B = WORKS.belt, HEAT: Rgb = [1, 0.42, 0.1];
 export class Works extends MotorPlace {
   private y = 0; private run = 0; private bare: THREE.Mesh[] = []; private arms: { m: THREE.Mesh; x: number; s: number }[] = []; private line: Stood[] = []; private done4 = new Set<number>(); private foreman!: Person; private plumb!: Person; private walk = { x: 40, dir: -1, busy: 0, warned: 0, cool: 0 }; private bus: boolean; private fxT = 0;
   constructor(s: PlotStead, b: PlanetBody, c: Ctx) {
-    super(s, b, c, 20); this.moving = true; this.bus = !!this.reign.end && this.reign.end !== 'straight'; this.later(() => this.hall()); this.later(() => this.belt()); this.later(() => this.yard()); this.finish(this.kit, 0.032); this.later(() => this.machines()); this.later(() => this.folk());
+    super(s, b, c, 20); this.moving = true; this.bus = !!this.reign.end && this.reign.end !== 'straight'; this.later(() => this.hall()); this.later(() => this.belt()); this.later(() => this.yard()); this.finish(this.kit, 0.07); this.later(() => this.machines()); this.later(() => this.folk());
   }
   private hall() {
     const k = this.kit, H = WORKS.hall, mx = 0, mz = (H.z0 + H.z1) / 2; const y = (this.y = Math.min(this.top(mx, mz, 76, 24), 1.4) + 0.06); let low = 0; for (const x of [-76, 0, 76]) low = Math.min(low, this.ground(x, H.z1 + 2) - y); this.clear([{ x: -50, z: 0, r: 34 }, { x: 0, z: 0, r: 34 }, { x: 50, z: 0, r: 34 }]);

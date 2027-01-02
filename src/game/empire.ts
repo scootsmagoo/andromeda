@@ -7,7 +7,7 @@ import type { War } from './war';
 
 export interface EmpireHooks {
   fans(): FansSave; /** What has been done at the parade. */ parade(): readonly string[] | undefined;
-  /** Whether he has been put out of his palace on Venar Prime. */ ousted(): boolean;
+  /** Whether he has been put out of his palace on Venar Prime. */ ousted?(): boolean;
   /** Whose space the player is in, or -1. */ whose(): number;
   /** Free to listen: nothing on fire, nobody talking. */ quiet(): boolean;
   shout(name: string, line: string): void; say(title: string, sub?: string, bad?: boolean): void;
@@ -18,7 +18,7 @@ export interface EmpireHooks {
 export class Empire {
   private wait = 25; private n = 0; private tick = 0;
   constructor(private deals: Dealings, private war: War, private on: EmpireHooks) {}
-  get fell(): Fall | null { const s = this.on.parade() ?? []; return s.includes('killed') ? 'killed' : s.includes('beaten') ? 'beaten' : s.includes('laughed') || this.on.ousted() ? 'laughed' : null; }
+  get fell(): Fall | null { const s = this.on.parade() ?? []; return s.includes('killed') ? 'killed' : s.includes('beaten') ? 'beaten' : s.includes('laughed') || this.on.ousted?.() ? 'laughed' : null; }
   get since() { return this.war.w.fell ?? 0; }
   get joined() { return !!this.on.parade()?.includes('joined'); }
   get save() { return this.on.fans(); }

@@ -134,7 +134,7 @@ export class Triad {
     }
     const L = G.thing.look, from = L.globe(L.muzzle(), V()), long = G.foe ? 4 : FILL; if (G.fired < 0) {
       G.t += dt; L.charge = Math.min(1, G.t / long); L.alarm = 1; const left = long - G.t;
-      if (!G.foe && (!c.flying || alt < 70e3 || !this.clear(from, me, G.thing))) { L.charge = 0; L.alarm = 0; this.gun = null; this.rest = 22; G.thing.say(pick(PASS.lost)); return; }
+      if (!G.foe && (!c.flying || this.busy || alt < 70e3 || !this.clear(from, me, G.thing))) { L.charge = 0; L.alarm = 0; this.gun = null; this.rest = 22; G.thing.say(pick(PASS.lost)); return; }
       if (G.foe && G.foe.hull <= 0) { L.charge = 0; L.alarm = 0; this.gun = null; this.rest = 15; return; }
       if (!G.locked) { G.at.copy(G.foe ? G.foe.pos : me).addScaledVector(G.foe ? G.foe.vel : c.flight.vel, LOCK + 0.1); if (left < LOCK) { G.locked = true; if (!G.foe) { ping(c.audio.desk, 1320, 0.25, 0.3, 'square'); ping(c.audio.desk, 1320, 0.25, 0.3, 'square', 0.18); } } }
       const beat = Math.floor(G.t * (1 + 3 * L.charge)); if (!G.foe && beat !== this.beat) { this.beat = beat; ping(c.audio.desk, 180 + 420 * L.charge, 0.12, 0.25, 'sawtooth'); }

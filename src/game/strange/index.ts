@@ -62,7 +62,7 @@ export class Strangeness {
       member: () => me.on.member(), finish: () => { if (me.has(id, 'over')) return; me.done(id, 'over'); me.done(id, 'gift'); me.on.gift(def); },
       put: (p: V3, f: V3, dark?: boolean) => { me.on.put(p, f); if (dark) me.on.dark(); }, dark: () => me.on.dark(), leave: () => me.on.out(),
     };
-    return Object.defineProperties(own, Object.fromEntries((['cam', 'look', 'input', 'world', 'audio', 'armed', 'deals', 'pack', 'talk', 'crew', 'say', 'read', 'announce', 'shout', 'hurt', 'shove', 'shake', 'craft'] as const).map((k) => [k, g(k)]))) as unknown as StrangeCtx;
+    return Object.defineProperties(own, Object.fromEntries((['bag', 'keep', 'cam', 'look', 'input', 'world', 'audio', 'armed', 'deals', 'pack', 'talk', 'crew', 'say', 'read', 'announce', 'shout', 'hurt', 'shove', 'shake', 'craft'] as const).map((k) => [k, g(k)]))) as unknown as StrangeCtx;
   }
 
   /** Every frame, with where the ship is. `feet` in the realm's axes. */

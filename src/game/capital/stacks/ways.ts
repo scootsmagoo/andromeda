@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Seat } from '../../../render/seat';
-import type { Ctx } from '../../field';
+import type { Act, Ctx } from '../../field';
+import type { PlotPlace } from '../kit';
 import { rollOf } from '../../steads/roll';
 import { stacks } from './save';
 
@@ -24,4 +25,9 @@ export function surface(c: Ctx, w: Way): boolean {
   const S = new Seat(b, s.dir, s.h, s.turn), p = w === 'belvedere' ? S.global(38, 0, -70, new THREE.Vector3()) : S.global(0, 0, -q.at, new THREE.Vector3()); p.setLength(b.def.radius + b.heightAt(p.clone().normalize()) + 0.1); const to = S.global(0, 0, 0, new THREE.Vector3()).sub(p); to.addScaledVector(p, -to.dot(p) / p.lengthSq()).normalize();
   // Whoever leaves a room gets a new pair of feet, so the place has to go out with the leaving.
   if (c.room) c.leave({ pos: p, face: to }); else { const me = c.walker; me.pos.copy(p); me.vel.set(0, 0, 0); me.turnTo(to, 0.1); } last = { w, t: c.time }; for (const f of ears) f(w); c.audio.grind(0.8, 0.8); return true;
+}
+/** What is at the grating behind a plot once its bolt is drawn, for whoever runs the place to add to its acts: back down to the line, and a hatch of the place's own beside it that nobody watches. */
+export function gratings(P: PlotPlace, w: Exclude<Way, 'belvedere'>, hatch?: { label: string; do(): void }): Act[] {
+  const c = P.c, z = -WAYS[w].at; if (c.room || !wayOpen(c, w) || Math.hypot(P.me.x, P.me.z - z) > 7) return []; const act = (key: string, x: number, label: string, go: () => void): Act => { const pos = P.seat.global(x, 0, z, new THREE.Vector3()); pos.setLength(P.body.def.radius + P.body.heightAt(pos.clone().normalize())); return { key: `${P.site.id}${key}`, pos, reach: 2.8, label, do: go }; };
+  return [act('line', -2.4, 'Climb down to the line', () => { void import('./line').then((m) => { if (!c.room && c.walker) c.enter(m.halt(c, P, w), P.site); }); }), ...(hatch ? [act('hatch', 2.4, hatch.label, hatch.do)] : [])];
 }

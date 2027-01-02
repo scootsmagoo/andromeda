@@ -1,3 +1,4 @@
+import { gratings } from '../stacks/ways';
 import * as THREE from 'three';
 import { Rng } from '../../../core/rng';
 import type { Rgb } from '../../../core/math';
@@ -83,7 +84,7 @@ export class Vault extends Plot {
     this.later(() => { this.person(44.6, 0.9, 6.4, 0.3, 1, 5121, [0.18, 0.26, 0.3], { cast: 3 }); this.person(-5, 0.9, 51, 0, 1, 61, [0.06, 0.06, 0.07], { cast: 1, hat: 1, curious: false }); this.person(5, 0.9, 51, 0, 1, 62, [0.06, 0.06, 0.07], { cast: 1, hat: 1, curious: false }); });
   }
   protected go(dt: number) { this.spin = (this.spin + dt * 0.12 * Math.max(0, Math.sin(this.t * 0.11))) % TAU; if (this.wheel) this.wheel.rotation.z = this.spin; }
-  acts(): Act[] { if (this.far > 110) return []; const o = [this.act('in', 0, 0.9, 46.4, 3.6, 'Go in to the Ruler’s Bank', () => this.door(bankRoom, 'The Ruler’s Bank')), this.act('bet', 44.6, 0.9, 6.4, 2.8, 'Talk to Bettany Moss', () => this.moss()), this.act('grate', -54, 0, 4, 2.4, this.A.s.k.includes('grate') ? 'Go down the drain' : 'Work the lock on the grating', () => this.grate())]; return o; }
+  acts(): Act[] { if (this.far > 110) return []; const o = [this.act('in', 0, 0.9, 46.4, 3.6, 'Go in to the Ruler’s Bank', () => this.door(bankRoom, 'The Ruler’s Bank')), this.act('bet', 44.6, 0.9, 6.4, 2.8, 'Talk to Bettany Moss', () => this.moss()), this.act('grate', -54, 0, 4, 2.4, this.A.s.k.includes('grate') ? 'Go down the drain' : 'Work the lock on the grating', () => this.grate()), ...gratings(this, 'bank', { label: 'Go up the pipe, into the vault', do: () => void this.door(bankRoom, 'The Ruler’s Bank', 'drain') })]; return o; }
   sights(): Sight[] { return [this.sign('in', 0, 7, 48, 'The Ruler’s Bank', 'Accounts, loans and boxes'), this.sign('bet', 43, 3.6, 5, 'Cleaners’ door', undefined, 40), this.A.s.k.includes('drain') ? this.sign('grate', -54, 1.4, 4, 'The drain', undefined, 90) : null].filter((q) => !!q); }
   private grate() { const c = this.c; if (this.A.s.k.includes('grate')) return this.door(bankRoom, 'The Ruler’s Bank', 'drain'); c.touch.pick({ name: 'Grating', seed: this.stead.seed, hard: 1, pos: this.seat.global(-54, 0.2, 4, V()), won: () => { this.know('grate'); c.audio.grind(0.8, 0.8); c.say('The grating lifts', 'There is a ladder, and a smell of old money'); } }); }
   /** She has cleaned here for thirty years and knows everything. She is not often asked. */

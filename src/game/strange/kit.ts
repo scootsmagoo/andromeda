@@ -12,7 +12,7 @@ type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3(), q0 = new THREE.Quaternion();
 
 /** What a strange place may ask of the game. `feet` is in the realm's own axes, null while the player is not in it. */
-export interface StrangeCtx extends Pick<Ctx, 'time' | 'dt' | 'cam' | 'look' | 'feet' | 'free' | 'walker' | 'input' | 'world' | 'audio' | 'armed' | 'deals' | 'pack' | 'talk' | 'crew' | 'say' | 'read' | 'announce' | 'shout' | 'hurt' | 'shove' | 'shake'> {
+export interface StrangeCtx extends Pick<Ctx, 'time' | 'dt' | 'bag' | 'keep' | 'cam' | 'look' | 'feet' | 'free' | 'walker' | 'input' | 'world' | 'audio' | 'armed' | 'deals' | 'pack' | 'talk' | 'crew' | 'say' | 'read' | 'announce' | 'shout' | 'hurt' | 'shove' | 'shake'> {
   readonly def: StrangeDef;
   /** The ship as it is in space: system space, metres. */ readonly craft: Ctx['craft'];
   /** Whether a word has been left in the save about this place, and leaving one. */

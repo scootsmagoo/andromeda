@@ -296,7 +296,8 @@ export class Hud {
   read(title: string, text: string) {
     if (!text) { this.readBox.classList.remove('on'); return; }
     setText(this.readT, title);
-    setText(this.readP, text);
+    setText(this.readP, text); this.readBox.classList.toggle('long', text.length > 420); const P = this.readP.style; P.fontSize = '';
+    /* A whole page has to fit under the top of a small window. */ for (let s = parseFloat(getComputedStyle(this.readP).fontSize); s > 11 && this.readBox.offsetTop < 14; ) P.fontSize = `${--s}px`;
     this.readBox.classList.add('on'); this.bark.classList.remove('on');
     clearTimeout(this.readTimer);
     this.readTimer = window.setTimeout(() => this.readBox.classList.remove('on'), 5000 + text.length * 75);

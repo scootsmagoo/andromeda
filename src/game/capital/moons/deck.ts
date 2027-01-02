@@ -1,3 +1,4 @@
+import { fools } from '../disguise';
 import * as THREE from 'three';
 import { TAU, clamp, damp, smoothstep, type Rgb } from '../../../core/math';
 import { hash32, Rng } from '../../../core/rng';
@@ -238,7 +239,7 @@ export class Deck extends RealmBase {
     out.push({ key: 'level', pos: V(BRAIN.x + 5.6, 0, BRAIN.z), reach: 3.2, label: 'Talk to LEVEL', do: () => this.speak('level') }, { key: 'frame', pos: V(FRAME.x, 0, FRAME.z), reach: 5, label: 'Look at the picture', do: () => { this.leans = true; this.c.read('The picture', SAY.portrait); } });
     if (!this.coat && !H.yours && !H.regime) out.push({ key: 'coat', pos: COAT, reach: 2.6, label: 'Put on a grey coat', do: () => { this.coat = true; rustle(this.wild.audio.desk, 0.3); this.c.say('A grey coat', 'It is a little long. Nobody will look at you twice.'); } });
     if (!this.how && !H.yours) { out.push({ key: 'hatch', pos: HATCH, reach: 2.2, label: 'Climb down the drain', hold: 0.7, do: () => this.c.put(V(HOLE.x - 1.6, 0.05, HOLE.z + 1), V(-1, 0, 0.6).normalize(), true) }, { key: 'hole', pos: HOLE, reach: 2, label: 'Climb back up the drain', hold: 0.7, do: () => this.c.put(V(HATCH.x - 1.8, 0.05, HATCH.z), V(-1, 0, 0), true) }, { key: 'board', pos: V(BATH.x + 3.5, 0, BATH.z - 13.2), reach: 1.9, label: 'Read the board', do: () => this.c.read('Valves', SAY.board) });
-      if (!H.regime) { if (this.slips === 'none') out.push({ key: 'tray', pos: TRAY, reach: 2.1, label: 'Take the leave slips', off: this.looksAway ? null : 'She is looking. Wait until the bob swings away', do: () => { this.slips = 'got'; rustle(this.wild.audio.desk); this.c.read('Leave slips', SAY.tray); } }); for (const [i, [n, dx]] of VALVES.entries()) if (!this.valves.includes(i)) out.push({ key: `valve${i}`, pos: V(BATH.x + dx, 0, BATH.z - 12), reach: 1.9, label: `Open the valve marked ${n}`, hold: 0.9, do: () => this.valve(i) }); } }
+      if (!H.regime) { if (this.slips === 'none') out.push({ key: 'tray', pos: TRAY, reach: 2.1, label: 'Take the leave slips', off: this.looksAway || fools(this.c, 2, true) ? null : 'She is looking. Wait until the bob swings away', do: () => { if (!this.looksAway && fools(this.c, 2)) this.c.say('She looks straight at you', 'She sees somebody who is allowed to, and goes back to the bob'); this.slips = 'got'; rustle(this.wild.audio.desk); this.c.read('Leave slips', SAY.tray); } }); for (const [i, [n, dx]] of VALVES.entries()) if (!this.valves.includes(i)) out.push({ key: `valve${i}`, pos: V(BATH.x + dx, 0, BATH.z - 12), reach: 1.9, label: `Open the valve marked ${n}`, hold: 0.9, do: () => this.valve(i) }); } }
     return out;
   }
   sights(f: V3): Sight[] {

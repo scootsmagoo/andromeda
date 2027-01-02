@@ -42,6 +42,7 @@ import { Weather, inTown } from '../render/weather';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars } from '../universe/civ';
+import { isPrime } from '../universe/capital';
 import { MOONS } from '../universe/capital/moons/plan';
 import { reignOf } from './capital/reign';
 import { isMoon, moonId } from './capital/moons/spots';
@@ -3549,7 +3550,7 @@ const F = up ? A.fight : null;
       if (this.field.inside) return '';
       if (this.walker.on.station) return !had('counter') ? 'Follow the markers to a shop and press E at the counter' : had('talk') ? '' : 'Press E near someone to talk';
       if (this.cars.at) return '';
-      if (!this.war.near && this.downtown.here && !had('quarter')) { if (this.downtown.inside(this.walker.pos)) this.done('quarter'); else return `Shops and side jobs are in the ${this.downtown.name}. Follow the marker, or press N`; }
+      if (!this.war.near && this.downtown.here && !had('quarter') && !(this.locals.city && isPrime(this.locals.city.layout))) { if (this.downtown.inside(this.walker.pos)) this.done('quarter'); else return `Shops and side jobs are in the ${this.downtown.name}. Follow the marker, or press N`; }
       if (this.lift && !had('drive')) return 'Press E beside a car to take it, then hold Space to fly it';
       if (this.locals.people && !had('talk') && this.locals.people.nearest(this.focus(), 25)) return 'Walk up to someone and press E to talk';
       if (this.homes.here && !had('build') && this.homes.at(this.focus(), 0)) return 'Press C to build. Start with a landing pad so settlers can arrive';

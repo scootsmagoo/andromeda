@@ -1,3 +1,5 @@
+import { fools } from '../disguise';
+import { gratings } from '../stacks/ways';
 import * as THREE from 'three';
 import { hash32 } from '../../../core/rng';
 import { Kit } from '../../../render/stationkit';
@@ -30,10 +32,12 @@ export class Golden extends StripPlace {
     this.later(() => { const k = new Kit(); k.mat([0.45, 0.36, 0.22]).box(0, 0, 0, 1.3, 0.9, 0.9, 0.05); k.mat([0.5, 0.08, 0.08]).box(0.1, 0.86, 0, 0.9, 0.18, 0.6, 0.06); k.mat([0.34, 0.27, 0.18]).box(-3, 0, -2.4, 2.9, 3.3, 2.3, 0.06); k.mat([0.42, 0.06, 0.07]).box(-3, 0, -1.24, 1.7, 2.6, 0.12, 0.02); k.glow(BULB, 3).box(-3, 2.95, -1.1, 0.7, 0.12, 0.2); k.mat([0.5, 0.36, 0.16]); for (const e of [-1, 1]) k.box(-3 + e, 0, -1.2, 0.25, 2.8, 0.26, 0.02); k.box(-2.4, 1.05, -1.14, 0.06, 0.3, 0.1, 0.02); const m = this.mesh(k); m.position.set(-61.4, L, -30); m.rotation.y = -Math.PI / 2; this.bump(-61.4, -30, 0.5, 0.7, 0, L, L + 1); this.lamps.push({ x: -63.5, y: L + 2.6, z: -32, c: [1, 0.7, 0.4], p: 3, r: 8, far: true } as never); });
     const D = DOORS.grandcasino; this.signs = [{ x: 0, y: 5, z: D.z + 2, label: 'The Golden Mean', sub: 'Casino' }, { x: -62, y: 3.4, z: -33, label: 'Service door' }];
     this.things.push({ key: 'in', x: D.x, z: D.z + 1.4, reach: 4, label: 'Go into the Golden Mean', off: () => (this.b.out > c.deals.p.clock ? 'You have been asked to take the evening off' : null), fn: () => { this.b.out = 0; visit(c, 'mean', 'The Golden Mean', '', this.under()); } },
-      { key: 'back', x: -60.8, z: -33, reach: 3.2, label: () => (this.b.job === 2 ? 'Go in by the service door, tonight' : this.b.watch === 2 ? 'Go below and wait for them' : 'Go in by the service door'), off: () => (this.b.job === 2 || this.b.watch === 2 || this.b.slant >= 1 ? null : 'Staff only. You would need a reason'), fn: () => visit(c, 'below', 'Under the Golden Mean', this.b.job === 2 ? 'job' : this.b.watch === 2 ? 'watch' : 'look', this.under()) },
+      { key: 'back', x: -60.8, z: -33, reach: 3.2, label: () => (this.b.job === 2 ? 'Go in by the service door, tonight' : this.b.watch === 2 ? 'Go below and wait for them' : 'Go in by the service door'), off: () => (this.b.job === 2 || this.b.watch === 2 || this.b.slant >= 1 || fools(c, 1, true) ? null : 'Staff only. You would need a reason'), fn: () => { if (this.b.job !== 2 && this.b.watch !== 2 && this.b.slant < 1) fools(c, 1); this.below(); } },
       { key: 'hamper', x: -62.2, z: -30, reach: 2, label: 'Take a uniform out of the hamper', when: () => this.b.job >= 1 && this.b.job < 3 && !ready(c, 'suit'), fn: () => this.dress() });
     this.later(() => this.cast_());
   }
+  private below() { visit(this.c, 'below', 'Under the Golden Mean', this.b.job === 2 ? 'job' : this.b.watch === 2 ? 'watch' : 'look', this.under()); }
+  acts(feet: THREE.Vector3) { return [...super.acts(feet), ...gratings(this, 'casino', { label: this.b.job === 2 ? 'Go in by the coal hatch, tonight' : 'Go in by the coal hatch', do: () => this.below() })]; }
   private name_() { const his = this.his, lvl = this.reign.did('strip.slant') > 0, sub = !his ? (lvl ? 'Now with a level floor' : 'Open to everybody') : lvl ? 'The floor has been looked at' : 'By appointment to the Paramount'; if (sub === this.signs0) return; this.signs0 = sub; this.sign?.removeFromParent(); this.sign = neon(this.w, 'THE GOLDEN MEAN', 46, 11, [1, 0.5, 0.12], { k: 1.2, second: sub }); this.sign.position.set(0, this.lift + 26, 4); this.group.add(this.sign); }
   private cast_() {
     const c = this.c; this.who('stoop', 4.2, 10, [0, 40], CREW.adelard, () => this.stoop(), { cloth: [0.4, 0.03, 0.05], trim: [0.9, 0.6, 0.2], hat: 1, scale: 1.1, cast: 6 });

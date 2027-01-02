@@ -88,6 +88,9 @@ export abstract class High extends PlotPlace {
   /** A lift's doors in a wall that faces +z, turned by `a`. */
   protected doors(k: Kit, x: number, y: number, z: number, a = 0, w = 2.4, h = 2.9) { k.at(x, y, z, () => { k.mat(DARK).box(0, 0, 0, w + 0.7, h + 0.5, 0.2, 0.03); for (const s of [-1, 1]) { k.mat(BRASS).box((s * w) / 4, 0.06, 0.12, w / 2 - 0.06, h, 0.06, 0.015); for (let i = 0; i < 5; i++) k.mat([0.7, 0.5, 0.2]).box((s * w) / 4, 0.4 + i * 0.5, 0.16, w / 2 - 0.3, 0.05, 0.02); } k.glow(LIT, 2.4).box(0, h + 0.2, 0.13, w, 0.07, 0.05); }, a); this.lamps.push({ x: x + Math.sin(a) * 1.6, y: y + h, z: z + Math.cos(a) * 1.6, c: LIT, p: 3.4, r: 9, far: y < 5 }); }
 
+  /** A lift with a house of its own, for a deck: its doors look the way `a` says. */
+  protected kiosk(k: Kit, x: number, y: number, z: number, a: number) { k.at(x, y, z, () => { k.mat(SHELL).box(0, 0, -0.95, 4, 3.5, 1.7, 0.05); k.mat(BRASS).box(0, 3.5, -0.95, 4.3, 0.2, 2, 0.04); }, a); this.S.box({ x: x - Math.sin(a) * 0.95, z: z - Math.cos(a) * 0.95, r: a, hx: 2, hz: 0.85, y0: y, y1: y + 3.7, top: true }); this.doors(k, x, y, z, a); }
+
   // ---- Every frame
 
   tick(dt: number) {

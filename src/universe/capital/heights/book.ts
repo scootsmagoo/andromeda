@@ -30,7 +30,7 @@ export const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
 export function house(r: Rng, first: readonly number[] = []): number[] { const l = [...first]; while (sum(l) < 75) l.push(length(r)); return l; }
 /** What comes back of a stake. A metre exactly pays half as much again; the same length is nobody's. */
 export function pays(mine: number, theirs: number, stake: number): number {
-  if (mine > METRE) return 0; if (mine === METRE && theirs !== METRE) return Math.round(stake * 2.5); if (theirs > METRE || mine > theirs) return stake * 2; return mine === theirs ? stake : 0;
+  if (mine > METRE) return 0; if (mine === METRE && theirs !== METRE) return Math.round(stake * 2.5); if (theirs > METRE || mine > theirs) return stake * 2; return 0;
 }
 
 // ---- A duel of manners: somebody is charming at you, and one answers in kind. Each opening has one answer that beats it, one that will do and one that loses.

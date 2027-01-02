@@ -18,7 +18,14 @@ export default async (page, shot, base, args) => {
   const parts = {
     async forms() { for (const id of ['hotel', 'terraces', 'stalks', 'organ']) { await go(id, ([id, sun]) => prime(id, { sun, wait: 0.2 }), [id, sun]); await bare(); await look(`${id}-street-${tag}`); await go('air', () => air(150, 250, 330, 0, 150, 0)); await bare(); await look(`${id}-air-${tag}`); } },
   };
-  const one = async (k) => { if (/^(hotel|terraces|stalks|organ)$/.test(k)) { await go(k, ([id, sun]) => prime(id, { sun, wait: 0.2 }), [k, sun]); await bare(); await look(`${k}-street-${tag}`); await go('air', () => air(150, 250, 330, 0, 150, 0)); await bare(); await look(`${k}-air-${tag}`); } else await parts[k]({}); };
+  Object.assign(parts, {
+    async hotel() {
+      await to('hotel'); await go('at the door', () => put(0, 0.1, 66, 0, 5, 30)); await bare(); await look(`hotel-front-${tag}`); await go('up', () => put(-40, 262, 2, -40, 265, -20)); await look(`hotel-dome-${tag}`); await go('in', () => put(-40, 262, -4, -44, 264, -26)); await look(`hotel-ball-${tag}`);
+      await go('bridge', () => put(-8, 262, -22, 30, 261, -20)); await look(`hotel-bridge-${tag}`); await go('roof', () => put(24, 262, -14, 44, 262, -2)); await look(`hotel-roof-${tag}`); await go('pool', () => put(39, 260.5, 4, 39, 258, 30)); await look(`hotel-pool-${tag}`); await go('suite', () => put(-38.5, 200, -1.5, -38, 199, 12)); await look(`hotel-suite-${tag}`); await go('air', () => air(20, 300, 90, 0, 262, -10)); await look(`hotel-high-${tag}`);
+    },
+    async lobby() { await to('hotel'); await go('in', async () => { await put(0, 0.5, 41, 0, 2, 30); return [await does('Go in'), (await run(1), G.field?.inside ? 1 : prompts())]; }); await bare(); await look('lobby'); await go('on', async () => { await walk?.(0, 0); return prompts(); }).catch(() => 0); },
+  });
+  const one = async (k) => { if (/^form:/.test(k) && (k = k.slice(5))) { await go(k, ([id, sun]) => prime(id, { sun, wait: 0.2 }), [k, sun]); await bare(); await look(`${k}-street-${tag}`); await go('air', () => air(150, 250, 330, 0, 150, 0)); await bare(); await look(`${k}-air-${tag}`); } else await parts[k]({}); };
   for (const k of args.length ? args : ['hotel']) await one(k); void full;
   done();
 };

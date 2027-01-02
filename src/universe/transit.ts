@@ -1,7 +1,7 @@
 import type { Rgb, Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { AVENUE, DISTRICT, roadHalf, walkWidth, type Block, type CityLayout } from './citylayout';
-import { WARDS, wardAt } from './capital';
+import { WARDS, metropole, wardAt } from './capital';
 import { PURPOSES } from './character';
 import { Streets, districtName, placeName, streetName } from './citymap';
 import { faceDir } from './cubesphere';
@@ -202,9 +202,14 @@ class Planner {
     if (!R[k]) { const q = street(l); R[k] = this.streets.road(this.s.face, q.axis, q.line, q.at) ? 1 : 2; }
     return R[k] === 1;
   }
+  /** The two streets across the palace square, before the steps and behind the crowd: nothing that runs on the ground or on legs goes through there. */ private square: Set<number> | null = null;
+  private barred(m: Mode, l: Leg) {
+    if (m !== 'tram' && m !== 'rail') return false; if (!this.square) { this.square = new Set(); const M = metropole(this.L), C = M?.face === this.s.face ? M.plots.find((p) => p.def.id === 'court') : null; if (C) for (const id of ['throne', 'mile']) { const q = M!.plots.find((p) => p.def.id === id)!; this.square.add(edgeKey(q.cx === C.cx ? { x: C.cx, y: Math.max(C.cy, q.cy), d: 0 } : { x: Math.max(C.cx, q.cx), y: C.cy, d: 1 })); } }
+    return this.square.has(edgeKey(l));
+  }
   /** What it costs to run a line of this sort along here. Trams keep off the wide roads and trains like them. */
   private toll(m: Mode, l: Leg, mine: Map<number, number>): number {
-    if (mine.has(legKey(l))) return 400;
+    if (mine.has(legKey(l)) || this.barred(m, l)) return 400;
     const wide = roadHalf(l.d & 1 ? l.x : l.y) > 8, was = this.used.get(edgeKey(l)), own = mine.has(backKey(l));
     if (was && !own) { if (was === m || (m !== 'rail' && m !== 'tram' && was !== 'tram' && was !== 'rail')) return 400; }
     const clash = was && !own ? (m === 'tram' || was === 'tram' ? 1.2 : 3) : 0;
@@ -214,7 +219,7 @@ class Planner {
   private sides(p: Place, m: Mode): Leg[] {
     const { cx, cy } = p, out: Leg[] = [];
     for (const l of [{ x: cx, y: cy, d: 1 }, { x: cx + 1, y: cy + 1, d: 3 }, { x: cx, y: cy + 1, d: 0 }, { x: cx + 1, y: cy, d: 2 }] as Leg[]) {
-      if (!this.open(l) || this.halts.has(edgeKey(l)) || (m === 'tram' && roadHalf(street(l).line) > 8)) continue;
+      if (!this.open(l) || this.barred(m, l) || this.halts.has(edgeKey(l)) || (m === 'tram' && roadHalf(street(l).line) > 8)) continue;
       const was = this.used.get(edgeKey(l)); if (was && (was === m || was === 'tram' || m === 'tram')) continue;
       out.push(l, back(l));
     }

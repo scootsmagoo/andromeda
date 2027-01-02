@@ -3373,6 +3373,7 @@ export class Game {
     if (this.mode === 'ship' && this.wild.held()) for (let k = marks.length; k--;) if (!marks[k]!.key.startsWith('wild:')) marks.splice(k, 1);
     this.gunnery.quiet(marks, f1.copy(f.pos), f2.set(0, 0, -1).applyQuaternion(f.quat), this.mode === 'ship' && f.mode === 'fly');
     h.root.classList.toggle('bare', this.wild.bare && this.mode === 'ship'); h.root.classList.toggle('aside', this.wild.beside && this.mode === 'ship');
+    const only = this.walker && this.field.only; if (only) marks.splice(0, marks.length, ...marks.filter((m) => m.key.startsWith(only)));
     if (this.wild.bare && this.mode === 'ship') { const s = new Set(this.wild.sights().map((q) => q.key)); marks.splice(0, marks.length, ...marks.filter((m) => s.has(m.key))); }
     h.setMarkers(marks, this.world.camera, this.camPos);
 

@@ -42,6 +42,7 @@ const near = (T: Throne) => T.far < 420 && !!T.c.feet && !T.c.room && T.ready;
 function begin(what: 'coup' | 'coronation', c: Ctx, R: Reign): boolean { if (R.end || up?.finale) return false; waiting = what; if (up && near(up)) tryStart(up); else c.announce(what === 'coup' ? 'To the Straight Mile' : 'The Paramount is waiting', what === 'coup' ? 'They are gathering under his balcony' : 'Go to the palace', 5); return true; }
 export const beginCoup = (c: Ctx, R: Reign = reign(c)) => begin('coup', c, R);
 export const beginCoronation = (c: Ctx, R: Reign = reign(c)) => begin('coronation', c, R);
+/** Asked for before, and never gone to: it waits again, and nothing is said about it. */ export const stillWaiting = (what: 'coup' | 'coronation') => { if (!up?.finale) waiting ??= what; };
 export const callOff = () => { waiting = null; };
 /** Asked every frame by the tower. */
 export function tryStart(T: Throne) { if ((waiting === 'coup' && T.reign.side === 'regime') || (waiting === 'coronation' && T.reign.side === 'rising')) waiting = null; /* Gone over to the others since. */ if (!waiting || T.finale || !near(T) || T.riding || T.c.talk.isOpen) return; const w = waiting; waiting = null; T.finale = new Finale(T, w); }

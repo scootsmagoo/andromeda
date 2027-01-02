@@ -12,7 +12,7 @@ import type { Act, Ctx, Layer, Sight } from '../../field';
 import type { Place } from '../../field';
 import { V, type V3 } from '../../places/open';
 import { away } from '../palace/cast';
-import { onFinale } from '../palace/finale';
+import { awaited, finaleNow, onFinale, stillWaiting } from '../palace/finale';
 import { onReign, reignOf } from '../reign';
 import { ON, payFor } from './jobs';
 import { PALL } from './decrees';
@@ -35,6 +35,7 @@ export class Life implements Layer {
     const s = regimeOf(c), R = reignOf(c), out = !!c.feet && !c.room && c.near.length() - this.body.def.radius < 3000, L = c.city?.layout, in_ = !!L && !L.empty && !!metropole(L);
     // Somebody with a card, on the first long walk that the player takes here.
     if (this.officer?.done_) { this.officer.dispose(); this.officer = null; } if (!s.card && !s.oath && !this.officer && R.side === 'none' && !R.end && out && in_ && this.walked > 50 && c.free && c.walker && wardOf(L, this.near) && !ON.run) { const q = here(c, this.body, 'regimecard', 'An officer', 71); if (q) { this.officer = new Officer(q, this.body, c); this.walked = 0; } } if (this.officer && (R.side !== 'none' || s.card && !this.officer.acts(this.near).length && this.officer.far > 60)) { this.officer.dispose(); this.officer = null; }
+    if (s.notes.includes('asked') && enlisted(c) && !R.end && !awaited() && !finaleNow()) stillWaiting('coronation');
     const on = enlisted(c) && !R.end, guard = on && R.rank() >= 4 && out && ON.run?.job !== 'parade'; if (guard && !this.guards) { const q = here(c, this.body, 'regimeguards', 'Your guards', 72); if (q) this.guards = new Guards(q, this.body, c); } else if (this.guards && (!guard || this.guards.far > 260)) { this.guards.dispose(); this.guards = null; }
     // Three doors, near the Bureau: while there is something to hand over, and for good if something has been.
     if (in_) { if (!this.plan?.length) this.plan = this.doorsteps(); for (let i = 0; i < 3; i++) { const p = this.plan[i]; if (!p) continue; const d = p.dir.angleTo(this.near) * this.near.length(), had = this.doors.get(i), want = ON.run?.job === 'notices' || s.notes.includes(`given${i}`) || s.notes.includes(`kept${i}`); if (!had && want && d < (ON.run?.job === 'notices' ? 1400 : 240) && out) this.doors.set(i, new Doorstep(doorAt(i, p.dir, p.h, p.turn), this.body, c, i)); else if (had && (!want || d > 1600)) { had.dispose(); this.doors.delete(i); } } }
@@ -84,7 +85,7 @@ export class Life implements Layer {
   acts(feet: V3): Act[] { const o: Act[] = []; for (const q of this.all()) o.push(...(q.acts?.(feet) ?? [])); return o; }
   sights(feet: V3): Sight[] { const o: Sight[] = []; for (const q of this.all()) o.push(...(q.sights?.(feet) ?? [])); return o; }
   collide(p: V3, r: number) { for (const q of this.all()) q.collide?.(p, r); }
-  goal() { const r = ON.run; if (!r || this.c.room) return null; if (r.job === 'notices') return { title: 'Hand out three notices', step: `${r.doors.filter((q) => !q).length} doors left: ${DOORS.filter((_, i) => !r.doors[i]).map((d) => d.name).join(', ')}` }; if (r.job === 'parade') return { title: 'March at the head of a parade', step: this.march ? 'Walk down the line, towards the palace' : 'Go to the Long Gallery, on the Straight Mile' }; return { title: 'Escort a settler fleet', step: 'Go to your ship and fly up. They wait over the city' }; }
+  goal() { const r = ON.run; if (!r && awaited() === 'coronation' && !this.c.room) return { title: 'The Paramount is waiting', step: 'Go to the palace, at the end of the Straight Mile, and take the lift to the top' }; if (!r || this.c.room) return null; if (r.job === 'notices') return { title: 'Hand out three notices', step: `${r.doors.filter((q) => !q).length} doors left: ${DOORS.filter((_, i) => !r.doors[i]).map((d) => d.name).join(', ')}` }; if (r.job === 'parade') return { title: 'March at the head of a parade', step: this.march ? 'Walk down the line, towards the palace' : 'Go to the Long Gallery, on the Straight Mile' }; return { title: 'Escort a settler fleet', step: 'Go to your ship and fly up. They wait over the city' }; }
   dispose() { for (const f of this.off) f(); for (const q of this.all()) q.dispose(); this.doors.clear(); this.statues.clear(); this.officer = this.guards = this.march = null; this.beams?.dispose(); this.crowd?.dispose(); this.sweep(); this.hall.removeFromParent(); this.fleet = null; }
 }
 /** Whether a spot is inside a building of the street. Planet axes. */

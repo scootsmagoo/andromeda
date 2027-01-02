@@ -172,7 +172,7 @@ export class Flow implements Others {
     for (const P of this.near) {
       const g = this.gripAt(P), full = P.shut && !loose ? 0 : crowding(P.where, this.hour, this.rain, g, end) * 1.3; a.copy(this.c.near).sub(P.mid); const x = a.dot(P.eu), z = a.dot(P.ev); let area = 0;
       // Those round the corner are there, but not so many: nobody can see them, and somebody has to be drawn in this street.
-      P.sides.forEach((S, s) => { const m = s < 2, off = Math.abs((m ? x : z) - S.edge), al = m ? z : x, d = Math.max(0, S.lo - al, al - S.hi), face = off < 36 ? 1 : smoothstep(85, 36, off) * (d < 60 ? 0.6 : 0.25) + 0.08; const close = face === 1 && d < 45; P.sw[s] = close ? 1 : face * (1 - 0.72 * smoothstep(50, this.reach, d)) * this.thin; area += (S.hi - S.lo) * S.w * P.sw[s]!; }); P.sw[4] = P.d < 30 ? 1 : (P.d < 110 ? 0.5 : 0.15) * this.thin; area += this.yard(P) * P.sw[4];
+      P.sides.forEach((S, s) => { const m = s < 2, off = Math.abs((m ? x : z) - S.edge), al = m ? z : x, d = Math.max(0, S.lo - al, al - S.hi), face = off < 36 ? 1 : smoothstep(85, 36, off) * (d < 60 ? 0.6 : 0.25) + 0.08; const close = face === 1 && d < 75; P.sw[s] = close ? 1 : face * (1 - 0.72 * smoothstep(50, this.reach, d)) * this.thin; area += (S.hi - S.lo) * S.w * P.sw[s]!; }); const deep = P.o.lu / 2 - Math.abs(x) > 8 && P.o.lv / 2 - Math.abs(z) > 8; P.sw[4] = deep ? 1 : P.d < 30 ? 0.32 : (P.d < 110 ? 0.3 : 0.1) * this.thin; area += this.yard(P) * P.sw[4];
       P.share = clamp(full / 0.3, 0, 1); P.want = full * area * 0.72; all += P.want * 1.45 + P.stood;
     }
 // Too many: those further off stay at home, and this street is as full as it ought to be.

@@ -13,7 +13,7 @@ const liftOf = (t: { x: number; z: number; r: number; y: number }) => { const dx
 
 /** What was promised her. */ export const PARTY = 'In the ballroom of the Upright, at the party. It goes on from half past six until after midnight';
 /** From the lift of the garden to her side: through the gap in the inner ring of beds that is nearest to the lift. */
-const WAY = (() => { const l = liftOf(G), a = Math.atan2(l.z - G.z, l.x - G.x), step = TAU / 9, g = 0.2 + step * (Math.round((a - 0.2) / step - 0.5) + 0.5), at = (r: number) => V(G.x + Math.cos(g) * r, G.y, G.z + Math.sin(g) * r); return [V(l.x + l.fx * 1.3, G.y, l.z + l.fz * 1.3), at(10.4), at(4.6), V(G.x + 0.1, G.y, G.z + 3.4)]; })();
+const WAY = (() => { const l = liftOf(G), a = Math.atan2(l.z - G.z, l.x - G.x), step = TAU / 9, g = 0.2 + step * (Math.round((a - 0.2) / step - 0.5) + 0.5), at = (r: number, q = g) => V(G.x + Math.cos(q) * r, G.y, G.z + Math.sin(q) * r), turn = Math.atan2(Math.sin(Math.PI / 2 - g), Math.cos(Math.PI / 2 - g)); return [V(l.x + l.fx * 1.3, G.y, l.z + l.fz * 1.3), at(10.4), at(4.8), /* Round the bench, not through it. */ at(4.8, g + turn * 0.33), at(4.8, g + turn * 0.66), at(4.8, g + turn), V(G.x + 0.1, G.y, G.z + 3.4)]; })();
 
 /** The Hanging Terraces: one stem, a garden that has lost its gardener, a pool a long way under it, and somebody who sells flats. */
 export class Terraces extends High {
@@ -51,11 +51,11 @@ export class Terraces extends High {
   /** Out of the lift, round the beds and not through them, to where she is. The first time one is up there to see it he comes then; after that he is there. */
   private homing(dt: number) {
     const A = this.cast.tell, c = this.c; if (!A || !this.boot) return; const here = this.back, was = this.b.k.includes('ambrose:home'); for (const q of this.calls) { q.t -= dt; if (q.t < 0) c.shout(q.who, q.line); } this.calls = this.calls.filter((q) => q.t >= 0); this.boot.visible = here && was && this.leg < 0;
-    if (!here) { A.gone = true; this.leg = -1; return; } if (was) { if (A.gone && this.leg < 0) { A.gone = false; A.pos.copy(WAY[3]!); A.face.set(-0.6, 0, 0.8); } return; }
+    if (!here) { A.gone = true; this.leg = -1; return; } if (was) { if (A.gone && this.leg < 0) { A.gone = false; A.pos.copy(WAY[WAY.length - 1]!); A.face.set(-0.6, 0, 0.8); } return; }
     if (Math.abs(this.me.y - G.y) > 4 || Math.hypot(this.me.x - G.x, this.me.z - G.z) > G.r + 2 || c.talk.isOpen || c.room) return; if (this.leg < 0) { this.leg = 0; this.wait0 = 2.5; } if (this.leg === 0) { if ((this.wait0 -= dt) > 0) return; A.gone = false; A.pos.copy(WAY[0]!); A.pace = 1.15; c.audio.chime(74, 0.8, 1.5); this.calls.push({ t: 2, who: 'Ambrose Tell', line: 'Nobody has done the blackspot.' }, { t: 6.5, who: this.cast.widow?.gone ? 'Tabitha Roe' : 'Hestia Loam', line: this.cast.widow?.gone ? 'He is back! Somebody go and tell her! Somebody tell EVERYBODY!' : 'Ambrose? ... You are thin. Sit down. No. You want to look at them first. Of course you do.' }, { t: 13, who: 'Ambrose Tell', line: 'I have brought my boot.' }); this.walk(1); }
   }
   private wait0 = 0;
-  private walk(i: number) { const A = this.cast.tell!; this.leg = i; A.goal = WAY[i]!.clone(); A.there = () => { if (i < 3) return this.walk(i + 1); this.leg = -1; A.there = undefined; A.face.set(-0.6, 0, 0.8); learn(this.c, 'ambrose:home'); this.c.say('Ambrose Tell is home', 'From the guarded house at Pier Nine'); this.c.audio.chime(62, 0.9, 4); }; }
+  private walk(i: number) { const A = this.cast.tell!; this.leg = i; A.goal = WAY[i]!.clone(); A.there = () => { if (i < WAY.length - 1) return this.walk(i + 1); this.leg = -1; A.there = undefined; A.face.set(-0.6, 0, 0.8); learn(this.c, 'ambrose:home'); this.c.say('Ambrose Tell is home', 'From the guarded house at Pier Nine'); this.c.audio.chime(62, 0.9, 4); }; }
   private ambrose(): void {
     const N = 'Ambrose Tell', T = 'Gardener, twenty-six years', back = { label: 'Ask something else', pick: () => this.ambrose() }, sent = this.reign.did('heights.gardener') > 0;
     this.tell(N, T, this.leg >= 0 ? 'One moment. I have to see how bad it is.' : 'A third of them have gone, and the rest have gone wild. That is not so bad. A rose that has gone wild is only a rose with an opinion.', [

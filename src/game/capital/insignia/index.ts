@@ -57,7 +57,7 @@ export class Insignia implements Layer {
   private root = new THREE.Group(); private silk: Silk | null = null; private air: Silk | null = null; private tail: Silk | null = null; private marks: Marks | null = null; private pics: Pics | null = null; private ghost: Ghost | null = null; private beams: Beams | null = null; private mat: THREE.MeshStandardMaterial | null = null; private him = new Map<string, THREE.BufferGeometry>();
   private reach = 620; private dark = 0; private moving = new Set<Item>(); private seenDeeds = -1; private hour = -1; private told = 0; private lines: { t: number; f(): void }[] = []; private hushed = 0; private tunes: { I: Item; t: number } | null = null; private dial: Dial | null = null; private pin: { I: Item; t: number; hits: number; was: number } | null = null; private wing: Wing | null = null; private mule: { m: THREE.Mesh; t: number; from: V3; dir: V3; len: number; w: WardId | null; own: boolean } | null = null; private muleWait = 9; private gaze: Item | null = null;
   /** For scripts and the curious. */ cost = 0; worst = 0;
-  constructor(readonly body: PlanetBody, private c: Ctx) { this.R = reignOf(c); this.voice = new Voice(c.audio); this.stop = onReign((w) => this.turned(w)); this.root.matrixAutoUpdate = true; }
+  constructor(readonly body: PlanetBody, private c: Ctx) { this.R = reignOf(c); this.ends = this.R.end; this.voice = new Voice(c.audio); this.stop = onReign((w) => this.turned(w)); this.root.matrixAutoUpdate = true; }
   get bag(): Bag { const x = this.c.bag<Bag>('prime-insignia', freshBag); if (!mended.has(x)) { mendBag(x); mended.add(x); } return x; }
   /** Everything there is of his about here, nearest block first. */ get items() { return this.near.flatMap((p) => p.items); }
 
@@ -119,7 +119,8 @@ export class Insignia implements Layer {
   /** Straight to it, when nobody is looking. */
   private snap(i: Item, w: Fate) { i.want = i.cur = w; i.wait = 0; i.face = faceOf(w); i.drop = i.v = i.rest = 0; i.slack = w === 'slack' ? 1 : 0; i.harm = w === 'chalk' ? 0.55 + 0.4 * i.f.seed : w === 'flicker' ? 0.7 : 0; i.on = w === 'down' ? 0 : 1; i.tip = w === 'fallen' ? 1 : 0; this.moving.delete(i); this.stir = true; }
   /** Something has happened in a ward, or to the whole planet. */
-  private turned(w: WardId | null) { this.news(); for (const P of this.patches.values()) if (P && (!w || P.w === w)) for (const i of P.items) this.ask(i); this.wait = Math.min(this.wait, 0.1); }
+  private ends: string | null = null;
+  private turned(w: WardId | null) { this.news(); const over = this.ends !== this.R.end; this.ends = this.R.end; /* What is only there under one end of it goes up, or away, all at once. */ if (over) { for (const P of this.patches.values()) if (P?.items.some((i) => i.f.more)) { for (const i of P.items) if (i.f.more) this.snap(i, this.due(i)); this.harden(P); } this.stir = true; } for (const P of this.patches.values()) if (P && (!w || P.w === w)) for (const i of P.items) this.ask(i); this.wait = Math.min(this.wait, 0.1); }
   private ask(i: Item, now = false) {
     const w = this.due(i); if (w === i.want && !now) return; const d = i.p.distanceTo(this.c.near); i.want = w; if (d > 260 || !this.L) { this.snap(i, w); this.harden(i.B); return; } i.wait = now ? 0 : 0.4 + Math.random() * 8 + (i.face && i.f.k === 'silk' ? 0 : 2); this.moving.add(i);
   }

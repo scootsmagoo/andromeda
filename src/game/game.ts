@@ -79,6 +79,7 @@ import { Talk } from '../ui/talk';
 import { Sheet } from '../ui/sheet';
 import { knotOf } from '../universe/capital';
 import { doorOf } from './capital/guide/door';
+import { seenOf } from './capital/guide/model';
 import { WAYS, openPrime } from './capital/guide/ways';
 import { openCity } from './steads/market';
 import { Armed } from './armed';
@@ -693,7 +694,14 @@ export class Game {
     const o = this.odds()[0]!; this.done('strange'); this.audio.blip(); this.hud.read('Harbour control', `Courier, a favour. There is a kitchen on ${o.ly ? 'the long range screen' : 'my screen'}, out where there should be nothing. The light is on. Nobody will go and look, because nobody wants to write the report.`);
     this.hud.toast(o.ly ? `${o.def.name} is near ${o.star.name}` : `${o.def.name} is in this system`, 'Press N and pick Lost property to go there.');
   }
-  private heard = 0; private drinks = 0; private tick = 0;
+  /** Once, in the first minutes: where most of what there is to do happens to be. */
+  private stepPrime(dt: number) {
+    if (this.save.hints.includes('prime') || this.mode !== 'ship' || this.flight.mode !== 'fly' || this.combat.foe?.hostile || this.talk.isOpen || this.fade < 0.9) return;
+    if (this.near?.body.def.prime || seenOf(this.outdoors).been.length) return this.done('prime'); if ((this.flown += dt) < 75) return;
+    this.done('prime'); this.audio.blip(); this.hud.shout('Harbour control', 'If it’s company you want, courier, try Venar Prime. It’s one enormous city: casinos, races, palaces, and a man in charge who’d like it known that he’s in charge.');
+    this.hud.toast('Venar Prime is on your list of places', 'Press N and pick it to go there. M shows its map once you are there.');
+  }
+  private flown = 0; private heard = 0; private drinks = 0; private tick = 0;
 
   private wireFlight() {
     this.flight.onEvent = (e) => {
@@ -2974,7 +2982,7 @@ export class Game {
     if (this.mode !== 'title' && this.mode !== 'warp') this.strange.update(dt, { ship: f.pos, walker: this.walker, free: this.mode === 'foot' && !this.talk.isOpen, time: this.time });
     if (this.mode !== 'title' && this.mode !== 'warp' && this.mode !== 'dead') { this.tick = dt; this.wild.update(dt, !!this.strange.inside); }
     if (this.summoned) this.stepSummons();
-    if (!this.wild.in) this.stepOdd(dt); this.nowhere.update(dt);
+    if (!this.wild.in) { this.stepOdd(dt); this.stepPrime(dt); } this.nowhere.update(dt);
     if (this.nowhere.open && this.mode === 'ship' && !this.talk.isOpen && i.pressed('KeyH')) { i.eat('KeyH'); this.nowhere.answer(); }
     // Held by one of their own powers: nothing else moves them.
     if (this.gifts.update(dt)) { if (this.mode === 'foot' && (!this.strange.inside || this.stay)) { f.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false }); this.cabin.follow(f); } }

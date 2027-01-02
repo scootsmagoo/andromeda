@@ -44,7 +44,7 @@ export function hourThere(c: Ctx): number | null { const b = c.world.planets.fin
 export const clock = (h: number) => { const m = Math.floor((((h % 24) + 24) % 24) * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
 /** When somewhere is at its best, for those with a favourite hour: from, till. Everything else is good at any time. */
-const BEST: Record<string, readonly [number, number]> = { velvet: [18, 5], underhat: [18, 4], lateshift: [19, 7], alley: [17, 5], hourglass: [20, 9], festival: [17, 4], nightgarden: [19, 6], tidestair: [17, 1], grandcasino: [17, 6], arcadia: [17, 6], eventemper: [18, 5], stillwaters: [17, 2], floor: [9, 17], vault: [9, 17], weights: [9, 17], galleria: [8, 21], bazaar: [8, 23], ministry: [9, 17], court: [7, 20], mile: [17, 22], showroom: [8, 20], halftrack: [7, 19], archive: [9, 18], terminal: [6, 23], fair: [9, 23], lobby: [16, 1], longharp: [6, 19], teahouse: [7, 22] };
+const BEST: Record<string, readonly [number, number]> = { velvet: [18, 5], underhat: [18, 4], lateshift: [19, 7], alley: [17, 5], hourglass: [20, 9], festival: [17, 4], nightgarden: [19, 6], tidestair: [17, 1], grandcasino: [17, 6], arcadia: [17, 6], eventemper: [18, 5], stillwaters: [17, 2], floor: [9, 17], vault: [9, 17], weights: [9, 17], galleria: [8, 21], bazaar: [8, 23], ministry: [9, 17], court: [7, 20], mile: [17, 22], showroom: [8, 20], halftrack: [7, 19], archive: [9, 18], terminal: [6, 23], fair: [9, 23], lobby: [16, 1], longharp: [6, 19], teahouse: [7, 22], hotel: [17, 24], terraces: [8, 20], stalks: [20, 4], organ: [18, 23], crookstreet: [9, 20], bend: [8, 20], harbour: [10, 23], farewell: [7, 22], backrow: [9, 23], lake: [17, 24], glasshouse: [9, 18], menagerie: [9, 18], arena: [14, 23], school: [8, 18], walkers: [7, 21], press: [20, 5] };
 export const inHours = (id: string, h: number) => { const b = BEST[id]; if (!b) return null; const len = (b[1] - b[0] + 24) % 24; return (h - b[0] + 24) % 24 < len; };
 /** What is on at a plot this hour, and what will be before long. */
 export interface On { s: Showing; /** Hours from now: 0 is now. */ in: number }
@@ -67,13 +67,15 @@ export interface Step { from: string; title: string; todo: string; plot?: string
 export function steps(c: Ctx): Step[] {
   const R = reignOf(c), l: Step[] = nexts(c).slice(0, 3); if (R.end) return l; if (l.length && R.side !== 'none') return l;
   const open = (side: 'rising' | 'regime') => [...DEEDS].filter((d) => d.side === side && d.ward && !R.did(d.key) && plotBy(d.plot)).sort((a, b) => Math.abs(b.sway) - Math.abs(a.sway) || a.key.localeCompare(b.key))[0];
-  const as = (d: Deed, from: string): Step => ({ from, title: d.name, todo: d.todo, plot: d.plot, side: d.side });
+  const as = (d: Deed, from: string): Step => ({ from, title: d.name, todo: whole(d.todo), plot: d.plot, side: d.side });
   if (R.side !== 'none') { const d = open(R.side); return d ? [as(d, R.side === 'rising' ? 'Getting him out' : 'In his service')] : l; }
   return l.length ? l : [
     { from: 'To get him out', title: 'Have tea at The Bent Spoon', todo: 'In the last crooked lane of Old Crook Street. The people there would like the Paramount gone.', plot: 'teahouse', side: 'rising' },
     { from: 'To work for him', title: 'Fall in with the guard', todo: 'Ask the sergeant in the Court of Attention, under the palace balcony, for a place in the guard.', plot: 'court', side: 'regime' },
   ];
 }
+/** With its full stop, which some leave to whoever prints it. */
+export const whole = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** How it stands, in a sentence. */
 export function stands(R: Reign): string {
   if (R.end === 'free') return 'The Paramount is gone. The city belongs to the people who live in it.'; if (R.end === 'straight') return 'The Paramount has the whole city, and you helped him to it.'; if (R.end === 'usurped') return 'The Paramount is gone, and you sit where he sat.';

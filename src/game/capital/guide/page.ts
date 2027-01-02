@@ -10,7 +10,7 @@ import type { Ctx } from '../../field';
 import { fetchTellers } from '../next';
 import { reignOf, type Reign } from '../reign';
 import { plotIcon, primeIcon, wardIcon } from './icons';
-import { ABOUT, MOONS, MOON_STATE, PRIZES, WARDS, WARD_IDS, bodyHere, clock, facing, gripWord, holdOf, hourThere, keyOf, midOf, onMap, plotBy, plotPos, plots, programme, seenOf, stands, steps, tips, type On, type Step, type WardId } from './model';
+import { ABOUT, MOONS, MOON_STATE, PRIZES, WARDS, WARD_IDS, bodyHere, clock, facing, gripWord, holdOf, hourThere, keyOf, midOf, onMap, plotBy, plotPos, plots, programme, seenOf, stands, steps, tips, type On, type Step, type WardId, whole } from './model';
 import { HOLD, SIDE, beside, paint, portrait, primeOf, wardBox, type Hold, type View } from './relief';
 import { WAYS, type Open } from './ways';
 
@@ -161,7 +161,7 @@ export class Page {
       el('div', 'vp-hold', el('b', '', gripWord(g), el('span', '', `${Math.round(g)}%`)), bar(g, h)), D.folk?.length ? el('p', 'dim', `Who lives here: ${D.folk.map((f) => PEOPLES[f.people].of).join(', ')}.`) : null,
       el('h3', '', 'Places'), ...mine.map((p) => { const on = this.on.find((o) => o.s.plot === p.def.id && o.in === 0); return this.line(p, on ? `On now: ${on.s.name}` : p.def.what, on ? 'on' : ''); }), jobs.length ? el('h3', '', 'What you can do about him') : null, ...jobs.map((d) => this.deed(d))];
   }
-  private deed(d: (typeof DEEDS)[number]) { const p = plotBy(d.plot), done = this.R.did(d.key), kids = [el('small', '', `${d.side === 'rising' ? 'Against him' : 'For him'}${done ? '. Done' : ''}`), el('b', '', d.name), el('span', '', d.todo)], cls = `vp-deed ${d.side}${done ? ' done' : ''}`; return p && !(this.sel.k === 'plot' && this.sel.p === p) ? btn(cls, () => this.pick({ k: 'plot', p }), ...kids) : el('div', cls, ...kids); }
+  private deed(d: (typeof DEEDS)[number]) { const p = plotBy(d.plot), done = this.R.did(d.key), kids = [el('small', '', `${d.side === 'rising' ? 'Against him' : 'For him'}${done ? '. Done' : ''}`), el('b', '', d.name), el('span', '', whole(d.todo))], cls = `vp-deed ${d.side}${done ? ' done' : ''}`; return p && !(this.sel.k === 'plot' && this.sel.p === p) ? btn(cls, () => this.pick({ k: 'plot', p }), ...kids) : el('div', cls, ...kids); }
   private travel(key: string, how: 'appear' | 'warp' = 'appear') { const W = WAYS.at; if (W) this.leave(() => W.go(key, how, this.P.star)); }
   private acts(key: string, at: PlotAt | null) {
     const W = WAYS.at; if (!W) return null; const off = W.stuck(), b = bodyHere(this.c), go = btn('primary', () => this.travel(key), 'Go there now'), fly = btn('', () => this.travel(key, 'warp'), 'Fly there'), d = at && b ? plotPos(at).distanceTo(this.c.near) : null, marked = at && this.c.bound?.name === at.def.name, M = this.P.M;

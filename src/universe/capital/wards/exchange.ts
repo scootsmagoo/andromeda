@@ -12,11 +12,11 @@ const ward: WardDef = {
     { id: 'lean', name: 'Number One, Straight Street', what: 'The newest tower in the ward. It is not finished, and it leans.', todo: 'Go up in the hoist, and decide what is to be said about it.', gain: 'A fee, or a good laugh', risk: 1, at: [5, 2], ...FORMS.lean },
   ],
   deeds: [
-    { key: 'exchange.ledger', side: 'rising', name: 'Put the Paramount’s ledger on the big boards', todo: 'Copy the settler ledger in the vault of the Ruler’s Bank, then take it to the board room at the Trading Floor', plot: 'vault', sway: -22 },
-    { key: 'exchange.run', side: 'rising', name: 'Start a run on Strutt & Slat', todo: 'Stand in the Blinds pit at the Trading Floor and sell until the Ministry’s buyer runs out of money', plot: 'floor', sway: -14 },
-    { key: 'exchange.plumb', side: 'rising', name: 'Hang a plumb line on Number One', todo: 'Ride the hoist up Number One, Straight Street, walk out along the jib and let the line down the front', plot: 'lean', sway: -9 },
-    { key: 'exchange.hush', side: 'regime', name: 'Hand in whoever has been reading the ledger', todo: 'Copy the settler ledger in the vault of the Ruler’s Bank, then give it to the Ministry’s man there and not to the public', plot: 'vault', sway: 12 },
-    { key: 'exchange.prop', side: 'regime', name: 'Hold up the price of blinds', todo: 'Stand in the Blinds pit at the Trading Floor for the Ministry and buy whatever is thrown at you', plot: 'floor', sway: 8 },
+    { key: 'exchange.ledger', side: 'rising', name: 'Put the Paramount’s ledger on the big boards', todo: 'Copy the settler ledger in the vault of the Ruler’s Bank, then take it to the board room at the Trading Floor.', plot: 'vault', sway: -22 },
+    { key: 'exchange.run', side: 'rising', name: 'Start a run on Strutt & Slat', todo: 'Stand in the Blinds pit at the Trading Floor and sell until the Ministry’s buyer runs out of money.', plot: 'floor', sway: -14 },
+    { key: 'exchange.plumb', side: 'rising', name: 'Hang a plumb line on Number One', todo: 'Ride the hoist up Number One, Straight Street, walk out along the jib and let the line down the front.', plot: 'lean', sway: -9 },
+    { key: 'exchange.hush', side: 'regime', name: 'Hand in whoever has been reading the ledger', todo: 'Copy the settler ledger in the vault of the Ruler’s Bank, then give it to the Ministry’s man there and not to the public.', plot: 'vault', sway: 12 },
+    { key: 'exchange.prop', side: 'regime', name: 'Hold up the price of blinds', todo: 'Stand in the Blinds pit at the Trading Floor for the Ministry and buy whatever is thrown at you.', plot: 'floor', sway: 8 },
   ],
 };
 export default ward;

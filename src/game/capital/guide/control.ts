@@ -8,7 +8,7 @@ const P = (l: readonly string[], n: number) => l[n % l.length]!;
 export function control(R: Reign, when: When, n: number, first: boolean, ward: WardId | null): string {
   const w = ward ? WARDS[ward].name : '', free = R.end === 'free', yours = R.end === 'usurped', loose = !!ward && R.grip(ward) < 25;
   if (when === 'high') {
-    if (first) return free ? 'Venar Prime, Metropole Control. First time down? It’s one city all the way round, and since a while ago it belongs to the people in it. Make for the lights.' : 'Venar Prime, Metropole Control. First time down? It’s one city all the way round, and one man runs it: Paramount Strutt. Everything worth seeing is in the Metropole. Make for the lights.';
+    if (first) return free ? 'This is Metropole Control. First time down? It’s one city all the way round, and since a while ago it belongs to the people in it. Make for the lights.' : 'This is Metropole Control. First time down? It’s one city all the way round, and one man runs it: Paramount Strutt. Everything worth seeing is in the Metropole. Make for the lights.';
     if (free) return P(['Metropole Control. Land where you like, and as crooked as you like.', 'Metropole Control, good to hear you. We’ve turned the music up. You’ll see.'], n);
     if (yours) return P(['Metropole Control. Oh. It’s you. The sky is clear. I cleared it myself.', 'Metropole Control, with respect. Would you like a fanfare, or just the pad?'], n);
     return P(['Metropole Control. You’re coming in straight, thank you. It’s been noticed.', 'Metropole Control. The weather is fine. It’s fine every day, we have it in writing.', 'Metropole Control, welcome back. Keep clear of the three moons. They keep clear of nobody.'], n);
